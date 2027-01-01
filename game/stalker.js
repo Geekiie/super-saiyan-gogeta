@@ -30,12 +30,14 @@ export function createStalker(boxes,options={}) {
   // Block every navigation sweep through Security, including direct paths
   // across an open door, without blocking rescues or sight in the room.
   const inSecurity=p=>p.x>5 && p.x<12 && p.z>6 && p.z<12
-  for (const {x,z,w,d,safe} of [...boxes,{x:8.5,z:9,w:7,d:6,safe:true}]) {
-    const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0,safe}
+  const lintels=doors.map(({x,z,vertical})=>({x,z,w:vertical?.16:2.2,d:vertical?2.2:.16,lintel:true}))
+  for (const {x,z,w,d,safe,lintel} of [...boxes,...lintels,{x:8.5,z:9,w:7,d:6,safe:true}]) {
+    const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0,safe,lintel,
+      high:safe || lintel || min(w,d)<.31 || max(w,d)>4.5}
     for (let j=bz(b.b);j<=bz(b.f);j++)
       for (let i=bx(b.l);i<=bx(b.r);i++) bins[j*nx+i].push(b)
   }
-  function visible(a,b,r=0) {
+  function visible(a,b,r=0,ceiling=false) {
     const dx=b.x-a.x,dz=b.z-a.z,stamp=++query
     const x0=bx(min(a.x,b.x)-r),x1=bx(max(a.x,b.x)+r)
     const z0=bz(min(a.z,b.z)-r),z1=bz(max(a.z,b.z)+r)
@@ -43,7 +45,7 @@ export function createStalker(boxes,options={}) {
       const cell=bins[j*nx+i]
       for (let k=0;k<cell.length;k++) {
         const q=cell[k]
-        if (q.stamp===stamp || (q.safe && !r)) continue
+        if (q.stamp===stamp || (q.safe && !r) || (ceiling?!q.high:q.lintel)) continue
         q.stamp=stamp
         let lo=0,hi=1
         if (abs(dx)<1e-7) {
@@ -141,10 +143,27 @@ export function createStalker(boxes,options={}) {
       const height=heightAt(base.x,base.z)
       if (heightAt(land.x,land.z)!==height ||
           heightAt(wall.x-u*.13,wall.z-v*.13)!==height) continue
-      climbs.push({base,wall,land,u,v,height,yaw:atan2(-v,u)})
+      climbs.push({base,wall,land,u,v,height,yaw:atan2(-v,u),id:climbs.length})
     }
   }
   const cover=open.filter(p=>p.edges.length>=3 && p.edges.length<8)
+  // Keep the ceiling route clear of partitions and lintels. It may cross
+  // above desks but must end over a floor patch wide enough to land on.
+  function overhead(c,focus) {
+    const start=c.land
+    let end=start,best=-Infinity
+    for (const angle of [0,-.65,.65,-1.3,1.3,-1.65,1.65]) {
+      const yaw=c.yaw+PI*.5+angle
+      for (let d=1;d<=12;d++) {
+        const q={x:start.x-d*sin(yaw),z:start.z-d*cos(yaw)}
+        if (!inside(q) || heightAt(q.x,q.z)!==c.height || !visible(start,q,.6,true)) break
+        if (d<2 || !visible(q,q,body)) continue
+        const score=.56*d+(focus?-.93*distance(q,focus):0)-abs(angle)*.42+random(0,.55)
+        if (score>best) {best=score;end=q}
+      }
+    }
+    return end
+  }
   function spawnPoint(spawn,players) {
     // Only start in the connected part of the office, never in a sealed
     // furniture pocket. Security may be absent from the active player list.
@@ -186,8 +205,9 @@ export function createStalker(boxes,options={}) {
         path:[],wait:2.4,safe:0,seenUntil:38,last,target:null,
         watched:0,dark:0,locked:0,cool:0,turn:0,speed:0,lit:0})
     }
-    if (m.roll==null) Object.assign(m,{roll:0,safe:min(m.safe,7.6),webAt:8,wallAt:13,
+    if (m.roll==null) Object.assign(m,{roll:0,safe:min(m.safe,7.6),webAt:10,wallAt:4,
       spun:{},quiet:0,blind:0,listen:0,rush:0,pause:0,spot:0})
+    m.hides??=[]
     dt=min(.1,max(0,dt))
     m.time+=dt
     m.age+=dt
@@ -195,7 +215,8 @@ export function createStalker(boxes,options={}) {
     let caught=null,weave=null
     function result() {
       const {x,y,z,yaw,tilt,mode,attack}=m
-      return {spider:{x,y,z,yaw,tilt,roll:m.roll,mode:now<m.pause?'freeze':mode,attack},caught,weave}
+      const still=now<m.pause || (mode==='climb' && m.overheadWait)
+      return {spider:{x,y,z,yaw,tilt,roll:m.roll,mode:still?'freeze':mode,attack},caught,weave}
     }
     function mode(name) {
       m.age=m.attack=m.locked=0
@@ -219,7 +240,7 @@ export function createStalker(boxes,options={}) {
       if (!path.length) return false
       mode(name)
       m.path=path
-      m.cruise=name==='scuttle'?4.35:name==='retreat'?1.75:random(1.06,1.45)
+      m.cruise=name==='scuttle'?random(8.3,10.1):name==='retreat'?2.4:random(1.13,1.57)
       m.sincePlan=now
       return true
     }
@@ -229,12 +250,13 @@ export function createStalker(boxes,options={}) {
       const d=distance(m,p)
       if (d<.025) {m.path.shift(); return}
       const yaw=bearing(m,p)
-      face(yaw,2.1)
+      const fast=m.mode==='scuttle'
+      face(yaw,fast?5.5:2.1)
       // Brake before turning a corner. Ease into the next segment instead
       // of oscillating between two equally good paths around a partition.
       const align=max(0,cos(wrap(yaw-m.yaw)))
-      const target=min(speed*align,Math.sqrt(3*d))
-      m.speed+=signLimit(target-m.speed,dt*(target<m.speed?3.4:1.6))
+      const target=min(speed*align,Math.sqrt((fast?33:4.8)*d))
+      m.speed+=signLimit(target-m.speed,dt*(fast?19:target<m.speed?4.2:2.5))
       const k=min(1,m.speed*dt/d)
       m.x=mix(m.x,p.x,k)
       m.z=mix(m.z,p.z,k)
@@ -267,14 +289,24 @@ export function createStalker(boxes,options={}) {
 
     if (stage!==m.stage) {
       m.stage=stage
-      if (alarms?.[stage]) {m.last=point(alarms[stage]);m.seenUntil=now+28}
+      if (alarms?.[stage]) {
+        m.last=point(alarms[stage]);m.seenUntil=now+28;m.rush=now+5
+        m.searchAt=now+5;m.area=false
+      }
     }
     let prey,best=-Infinity,watched=false,lit=false,inSight=false,volume=0
+    const sections=[]
+    let range=Infinity
     for (const a of players) {
       if (inSecurity(a)) continue
       const d=distance(m,a)
+      // Keep just a coarse office sector for silent workers, even when
+      // they split up. The remainder of the patrol never gets their poses.
+      const area={slot:a.slot,x:Math.floor(a.x/12)*12+6,z:Math.floor(a.z/12)*12+6}
+      sections.push(area)
+      range=min(range,distance(m,area))
       const noise=a.noise??(a.speed<.1?0:a.crouch?.06:a.speed>3.5?1:.4)
-      const ear=noise*24,eye=a.light?19:a.crouch?4.2:10
+      const ear=noise*(noise>.65?52:noise>.15?38:23),eye=a.light?19:a.crouch?4.2:10
       if (d>max(eye,ear)) continue
       const direct=visible(m,a)
       const seen=direct && d<=eye
@@ -293,6 +325,31 @@ export function createStalker(boxes,options={}) {
       m.target=prey.slot
       m.last=point(prey)
       m.seenUntil=now+(volume>.65?17:10)
+      m.searchAt=now+4
+      m.area=false
+    } else if (sections.length && now>=(m.searchAt||3) && now>=m.rush) {
+      // Investigate a section of the building rather than pursuing a silent
+      // player's exact location. Only fresh sight or sound pinpoints them.
+      let area=sections.find(a=>a.slot===m.sectorSlot)
+      if (!area || now>=m.switchAt) {
+        const pool=sections.filter(a=>a.slot!==m.sectorSlot)
+        area=pool.sort((a,b)=>distance(m,a)-distance(m,b))[0]||sections[0]
+        m.sectorSlot=area.slot
+        m.switchAt=now+random(17,24)
+      }
+      let door=null,cost=Infinity
+      for (const p of doors) {
+        if (distance(m,p)<3 || !visible(p,p,body)) continue
+        const score=distance(p,area)+.14*distance(m,p)+random(0,3)
+        if (score<cost) {cost=score;door=p}
+      }
+      for (const p of cover) {
+        if (abs(p.x-area.x)>6 || abs(p.z-area.z)>6 || distance(m,p)<3) continue
+        const score=distance(p,area)+.14*distance(m,p)+random(1.4,6)
+        if (score<cost) {cost=score;door=p}
+      }
+      if (door) {m.last=point(door);m.seenUntil=now+15;m.area=true}
+      m.searchAt=now+random(4.1,6.3)
     }
     m.watched=watched?m.watched+dt:max(0,m.watched-2*dt)
     m.lit=lit?m.lit+dt:max(0,m.lit-2*dt)
@@ -305,7 +362,7 @@ export function createStalker(boxes,options={}) {
     m.quiet=volume>.18?0:m.quiet+dt
     m.lastNoise=volume
     if (sight || sound) {
-      m.pause=now+(alert?.28:sight?1.58:.94)
+      m.pause=now+(alert?.28:sight?1.72:.77)
       m.spot=now+6
       m.listen=now+5
       if (volume>.65) m.rush=now+5
@@ -320,18 +377,30 @@ export function createStalker(boxes,options={}) {
       const a=age/(1+(c.height-3.15)*.072)
       const up=smooth(a,.66,1.55),vertical=smooth(a,1.12,2.94)
       const over=smooth(a,2.72,3.75),crawl=smooth(a,3.55,5.38)
-      const drop=smooth(a,m.drop,m.drop+.69)
       const inset=1.15*(1-up)+.91*over+1.51*crawl
       const along=-.65+1.33*smooth(a,.86,3.24)
-      m.x=c.wall.x-c.u*inset+c.v*along
-      m.z=c.wall.z-c.v*inset-c.u*along
+      const end=m.ceilingEnd||c.land, leg=m.crawlEnd||5.38
+      const progress=leg>5.38?smooth(a,5.38,leg):1
+      const travel=min(progress,m.dropProgress??1)
+      m.x=c.wall.x-c.u*inset+c.v*along+(end.x-c.land.x)*travel
+      m.z=c.wall.z-c.v*inset-c.u*along+(end.z-c.land.z)*travel
+      // Wait inverted above a threshold. If somebody passes underneath,
+      // release early, but never land on a desk or inside a partition.
+      const pursue=alert || volume>.65 || (sections.length && range>18)
+      if (a>=5.38 && pursue && a<m.drop && visible(m,m,body)) {
+        m.drop=a
+        m.dropProgress=progress
+      }
+      const drop=smooth(a,m.drop,m.drop+.69)
+      m.overheadWait=a>=leg && a<m.drop
       m.roll=PI*.5*(up+over)*(1-drop)
       m.y=(.73*up+(c.height-1.46)*vertical+.73*over)*(1-drop)
-      face(c.yaw+PI*.5*smooth(a,3.7,4.96),3.4)
-      if (alert && a>=5.38) m.drop=min(m.drop,a)
+      const turn=leg>5.38?wrap(bearing(c.land,end)-c.yaw-PI*.5):0
+      if (!m.overheadWait) face(c.yaw+PI*.5*smooth(a,3.7,4.96)+turn*smooth(a,4.9,6.1),3.4)
       if (drop===1) {
         m.perch=null
-        sit(2.5)
+        m.wallAt=now+random(4.4,8.2)
+        sit(pursue?.45:2.6)
       }
       return result()
     }
@@ -374,18 +443,30 @@ export function createStalker(boxes,options={}) {
       m.task=null
       if (task==='wall') {
         mode('climb')
-        m.drop=random(7.8,10.8)
-        m.wallAt=now+random(23,32)
+        m.lastWall=m.perch.id
+        m.ceilingEnd=overhead(m.perch,memory)
+        m.crawlEnd=5.38+distance(m.perch.land,m.ceilingEnd)/1.68
+        m.drop=m.crawlEnd+random(4.3,7.1)
+        m.dropProgress=null
+        m.overheadWait=false
       } else if (task==='door') {
         mode('weave')
-      } else sit(m.mode==='scuttle'?random(5.5,8):random(3.5,6.4))
+      } else {
+        m.hides.push(point(m))
+        if (m.hides.length>6) m.hides.shift()
+        sit(random(5.3,9.2))
+      }
     }
     function visit() {
       let best=Infinity,place=null,task=null
       function score(p,kind,site,delay) {
         const travel=distance(m,p)
-        if (travel>9 || !visible(p,p,body)) return
-        const cost=travel+(memory?.42*distance(p,memory):0)-min(6,(now-delay)*.32)
+        if (travel>10 || !visible(p,p,body)) return
+        const wall=kind==='wall'
+        const goal=wall?site.land:p
+        const cost=travel*.69+(memory?.78*distance(goal,memory):0)
+          -min(5,(now-delay)*.24)+(wall?-3.2:0)+random(0,1.65)
+          +(wall && m.lastWall===site.id?7:0)+(visible(m,p,body)?0:3.4)
         if (cost<best) {best=cost;place=site;task=kind}
       }
       if (now>=m.webAt) for (const p of doors)
@@ -394,7 +475,9 @@ export function createStalker(boxes,options={}) {
       if (!place) return false
       const goal=task==='wall'?place.base:place
       if (!plan(goal,distance(m,goal)>4?'scuttle':'stalk')) return false
-      if (distance(m.path.at(-1),goal)>.1) return false
+      let pathCost=0,from=m
+      for(const to of m.path) {pathCost+=distance(from,to);from=to}
+      if (distance(from,goal)>.1 || pathCost>15) return false
       m.task=task
       if (task==='wall') m.perch=place
       else m.door={...point(place),vertical:!!place.vertical}
@@ -405,26 +488,29 @@ export function createStalker(boxes,options={}) {
       let best=-Infinity,choice=null
       for (const p of cover) {
         const travel=distance(m,p)
-        if (travel<2.1 || travel>10) continue
+        if (travel<2.1 || travel>13 || m.hides.some(h=>distance(p,h)<2.7)) continue
         const range=distance(p,focus)
         if (range<2.35 || range>20) continue
         const hidden=!visible(p,focus)
         const peek=hidden && p.edges.some(n=>visible(n,focus))
-        const score=(hidden?3:0)+(peek?3:0)-.42*travel-.8*abs(range-5)+random(0,1.6)
+        const score=(hidden?3:0)+(peek?3:0)-.32*travel-.91*abs(range-4.5)+random(0,2.4)
         if (score>best) {best=score;choice=p}
       }
       return !!choice && plan(choice,distance(choice,m)>3.5?'scuttle':'retreat')
     }
+    const remote=memory && distance(memory,m)>13
+    const urgent=now<m.rush || volume>.65
     if (m.mode==='freeze') {
       if (inSight && age<1.3 && !watched) face(bearing(m,prey),1.3)
-      if (age<m.wait && !(now<m.rush && age>1.6)) return result()
+      if (age<m.wait && !((urgent || remote) && age>1.24)) return result()
       if (now<m.safe && m.withdraw) {
         m.withdraw=false
         if (hide()) return result()
       }
-      if (now>=m.rush && visit()) return result()
+      if (!urgent && !remote && visit()) return result()
+      if (!urgent && !remote && (!inSight || m.area) && hide()) return result()
       if (memory && (d>3.9 || !inSight)) {
-        if (plan(memory,now<m.rush || distance(m,memory)>12?'scuttle':'stalk')) return result()
+        if (plan(memory,urgent || distance(m,memory)>7?'scuttle':'stalk')) return result()
       }
       if (!hide()) sit()
       return result()
@@ -437,13 +523,13 @@ export function createStalker(boxes,options={}) {
       }
       return result()
     }
-    if (!m.task && memory && now-m.sincePlan>2 && m.path.length &&
-        distance(m.path.at(-1),memory)>4 && (volume>.65 || inSight)) {
-      if (plan(memory,volume>.65?'scuttle':'stalk')) return result()
+    if ((!m.task || urgent || remote) && memory && now-m.sincePlan>1.4 && m.path.length &&
+        distance(m.path.at(-1),memory)>5 && (urgent || inSight || remote || m.area)) {
+      if (plan(memory,urgent || remote?'scuttle':'stalk')) {m.task=null;return result()}
     }
-    walk(m.cruise)
+    walk(m.mode==='scuttle' && watched && !urgent?min(4.9,m.cruise):m.cruise)
     if (!m.path.length) arrive()
-    else if (!m.task && age>(m.mode==='scuttle'?2.85:10)) sit(random(3.7,6.5))
+    else if (!m.task && !remote && !urgent && age>(m.mode==='scuttle'?4.5:10)) sit(random(4.1,7.3))
     return result()
   }
   return {update,visible}
