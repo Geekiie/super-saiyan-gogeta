@@ -25,7 +25,10 @@ function deck(x,z){
 export function createDryTerrain(){
   let bridge=true,turn=true
   function walkable(x,z){
-    if(!Number.isFinite(x)||!Number.isFinite(z)||!bridge&&z<.43&&abs(x)<3||!turn&&z< -16.28)return false
+    if(!Number.isFinite(x)||!Number.isFinite(z))return false
+    // Hide visitors on the far bank until this keeper has raised the chain.
+    if(!bridge && (z< -1 || z<.43 && abs(x)<3))return false
+    if(!turn && z< -16.28)return false
     const r=.35
     if(!deck(x-r,z-r)||!deck(x+r,z-r)||!deck(x-r,z+r)||!deck(x+r,z+r))return false
     // The submerged dockworkers left their buckets parked by the walls.
