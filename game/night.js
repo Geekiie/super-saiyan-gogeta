@@ -164,14 +164,14 @@ export function createNight(ctx,movement,firstPerson) {
       if(spider) {
         // The root follows the surface under the feet. Offset the body into
         // the room so the same hit volume works upside down and on a wall.
-        body.set(0,.72,.05).applyEuler(orientation.set(spider.tilt,spider.yaw,spider.roll||0,'YXZ'))
+        body.set(0,.55,.04).applyEuler(orientation.set(spider.tilt,spider.yaw,spider.roll||0,'YXZ'))
         body.x+=spider.x
         body.y+=spider.y
         body.z+=spider.z
         for(const p of players) {
           if(room(p)==='Security')continue
           const dy=Math.max(0,p.y-body.y,body.y-p.y-(p.crouch?1.17:1.8))
-          const touches=Math.hypot(body.x-p.x,body.z-p.z,dy*1.7)<1.3 && ai.visible(body,p)
+          const touches=Math.hypot(body.x-p.x,body.z-p.z,dy*1.7)<1.04 && ai.visible(body,p)
           if(p.slot!==caught && !touches) continue
           s.down[p.slot]=5
           s.catches++

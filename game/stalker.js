@@ -275,7 +275,7 @@ export function createStalker(boxes,options={}) {
       if (age>=.49 && !p.checked) {
         p.checked=true
         const victim=players.find(a=>a.slot===p.slot)
-        if (victim && !inSecurity(victim) && distance(m,victim)<2.12 && visible(m,victim) &&
+        if (victim && !inSecurity(victim) && distance(m,victim)<1.68 && visible(m,victim) &&
             (distance(m,victim)<1.28 || abs(wrap(bearing(m,victim)-m.yaw))<.83)) {
           caught=p.slot
         }
@@ -318,7 +318,7 @@ export function createStalker(boxes,options={}) {
       if (m.divertUntil>now && !seen && noise<=.65) continue
       if (!seen && !heard) continue
       const rel=abs(wrap(bearing(a,m)-a.yaw))
-      const up=abs(atan2(m.y+.73*cos(m.roll)-(a.crouch?1.03:1.62),d)-(a.pitch||0))
+      const up=abs(atan2(m.y+.55*cos(m.roll)-(a.crouch?1.03:1.62),d)-(a.pitch||0))
       if (direct && rel<.89 && up<.85) watched=true
       if (direct && a.light && rel<.48 && up<.65 && d<11) lit=true
       const score=(seen?8:0)+(direct && d<3.9?28:0)+(a.slot===m.target?1.2:0)+noise*3-d
@@ -449,7 +449,7 @@ export function createStalker(boxes,options={}) {
       const drop=smooth(a,m.drop,m.drop+.69)
       m.overheadWait=a>=leg && a<m.drop
       m.roll=PI*.5*(up+over)*(1-drop)
-      m.y=(.73*up+(c.height-1.46)*vertical+.73*over)*(1-drop)
+      m.y=(.55*up+(c.height-1.10)*vertical+.55*over)*(1-drop)
       const turn=leg>5.38?wrap(bearing(c.land,end)-c.yaw-PI*.5):0
       if (!m.overheadWait) face(c.yaw+PI*.5*smooth(a,3.7,4.96)+turn*smooth(a,4.9,6.1),3.4)
       if (drop===1) {
@@ -468,7 +468,7 @@ export function createStalker(boxes,options={}) {
       if (d<1.2 || abs(wrap(turn-m.yaw))<.33) m.locked+=dt
       else m.locked=0
       if (m.locked>.17) {
-        const end=point(m),reach=max(0,d-1.14)
+        const end=point(m),reach=max(0,d-.89)
         for (let i=1;i<=16;i++) {
           const q={x:m.x-sin(m.yaw)*reach*i/16,z:m.z-cos(m.yaw)*reach*i/16}
           if (!visible(m,q,body)) break

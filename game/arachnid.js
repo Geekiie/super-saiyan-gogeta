@@ -30,6 +30,8 @@ function buildAnimal(T, scene,close=false) {
     return g
   }
   const root = group(scene)
+  const scale=close?1:.76
+  root.scale.setScalar(scale)
   root.visible = false
   const thorax = group(root)
   const abdomen = group(thorax,0,.035,.31)
@@ -368,7 +370,7 @@ function buildAnimal(T, scene,close=false) {
     for (let index=0;index<8;index++) {
       const leg=legs[index], {i,s,home,foot,from,to,phase}=leg
       hip.copy(leg.anchor).applyMatrix4(thorax.matrix)
-      target.copy(home).applyQuaternion(root.quaternion).add(root.position)
+      target.copy(home).multiplyScalar(scale).applyQuaternion(root.quaternion).add(root.position)
       // Velocity at each home position includes angular motion. A turning
       // spider plants its outside feet farther ahead than the inside pair.
       if (reset) leg.velocity.set(0,0,0)
@@ -385,9 +387,9 @@ function buildAnimal(T, scene,close=false) {
       } else {
         const advance=Math.floor(old+phase)!==Math.floor(gait+phase)
         const miss=target.distanceToSquared(foot)
-        if(leg.step>=1 && (advance || miss>.46 || (speed<.13 && miss>.102))) {
+        if(leg.step>=1 && (advance || miss>.46*scale*scale || (speed<.13 && miss>.102*scale*scale))) {
           from.copy(foot)
-          lead.copy(leg.velocity).multiplyScalar(.32).clampLength(0,.48)
+          lead.copy(leg.velocity).multiplyScalar(.32).clampLength(0,.48*scale)
           to.copy(target).add(lead)
           leg.weight=from.distanceTo(to)
           leg.rate=max(2.6,min(11,speed*2.8))
@@ -403,7 +405,7 @@ function buildAnimal(T, scene,close=false) {
           }
         }
       }
-      toe.copy(foot).sub(root.position).applyQuaternion(inv)
+      toe.copy(foot).sub(root.position).applyQuaternion(inv).multiplyScalar(1/scale)
       // Swing across a curved path in the current contact plane. During a
       // wall transition project the old stance onto the new surface so
       // planted feet never hang in the air or pass through the concrete.
