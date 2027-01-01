@@ -434,12 +434,14 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const stride=knives?36:30
     const maxStep=stride*o.r/PPM*dt*(remote?10:8)
     const push=(goal-old)*(1-exp(-dt*(e<.1?24:17)))
-    o.move=old+min(maxStep,max(-maxStep,push))
+    // The rescue is an authored aerial cut with its own timing. The
+    // blade must reach the tether at the exact frame the net comes free.
+    o.move=final?mix(old,goal,1-exp(-dt*(e<.1?39:17))):old+min(maxStep,max(-maxStep,push))
     const move=o.move
     const travel=clamp(move/1.18)
     const overhead=remote&&heavy&&!o.defense&&!o.miss
     const recoil=heavy&&e<.32?ease((e-.06)/.12)*(1-ease((e-.19)/.14)):0
-    const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.75-.34*recoil:
+    const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.88-.31*recoil:
       heavy?.2-.35*recoil:knives?(o.strike%2?-.58:.25):action.follow
     const ready=fall?.38:(heavy?(remote?-1.38:-.63):knives?.24:remote?-.79:-.43)+.04*sin(time*2.8)
     const prep=incoming?-1.03:heavy?-1.35:knives?(o.strike%2?-.83:.45):attacks[choose(o,view.upcoming?.lane??0)].load
@@ -467,7 +469,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       t:time*(reduced?.4:1)+(remote?2:0),blink:fall>.5||(time+1.1+(remote?1.9:0))%4.1<.083,
       lean:2+travel*6-guard*burst*(evade?9:4)-o.hurt*burst*7+fall*6-anticipation*2,
       drop:bob*1.25+travel*(heavy?6:3)+guard*burst*5+fall*13+anticipation*2,
-      wake:travel+burst*.27,step:travel,arm:(overhead?-16:action.arm)*burst-guard*burst*11+fall*5,
+      wake:travel+burst*.27,step:travel,arm:(overhead?-24:action.arm)*burst-guard*burst*11+fall*5,
       footTravel:!ending&&!reduced&&stance>.98?move*PPM/o.r:undefined,stride,
       angle:o.angle,reach:mix(49,action.reach,burst),fall,together:view.peer,weapon
     }
@@ -679,6 +681,32 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       }
     }
   }
+  // The keeper on the far side strikes from outside melee reach. A
+  // pair of compression waves travels from the hammer to the creature's
+  // moving bell, knot or chain. Keep it behind the near keeper throughout.
+  function hammerWave(o,age) {
+    if(age>=.18||!o.tip||ending!=null)return
+    const tip=edgePose(o,o.frame)
+    const pitch=camera.rotation.x,h=hart?.tip?.chime
+    if(!flight&&!h)return
+    const tx=flight?.knot.x??hart.x+h.x*hart.r/PPM
+    const ty=flight?.knot.y??hart.sprite.position.y-h.y*hart.r/PPM*cos(pitch)
+    const tz=flight?.knot.z??hart.z-h.y*hart.r/PPM*sin(pitch)+.07
+    const fade=1-ease((age-.07)/.11)
+    const separation=tx-tip.x
+    if(separation<.24)return
+    const a=Math.atan2(ty-tip.y,separation)
+    if(!reduced)for(let i=0;i<2;i++){
+      const u=(age+.012-i*.032)/.119
+      if(u<=0||u>=1)continue
+      const x=mix(tip.x,tx,u),y=mix(tip.y,ty,u),z=mix(tip.z,tz,u)
+      const r=.33+u*.31,opacity=sin(PI*u)*fade*(quiet?.48:.9)
+      const cx=x-cos(a)*r,cy=y-sin(a)*r
+      sweep(cx,cy,z,a-.69,1.38,r,.09,i?violet:gold,opacity)
+      sweep(cx,cy,z,a-.53,1.06,r+.008,.022,white,opacity)
+    }
+    if(!quiet)gleam(tx,ty,tz,.18+.094*sin(age*30),gold,fade)
+  }
   function effects(dt){
     if(!flight){spirits();crossing()}
     for(let j=impacts.length-1;j>=0;j--){
@@ -705,6 +733,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       if(e.weapon==='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
         // Weight carries the head through impact. Keep the short shock ring
         // attached until the shaft recoils, then let it expand on its own.
+        if(e.remote&&!e.chord)hammerWave(actor,age)
         if(age<.095)Object.assign(e.contact,edgePose(actor,actor.frame))
         x=e.contact.x;y=e.contact.y;z=e.contact.z
       }

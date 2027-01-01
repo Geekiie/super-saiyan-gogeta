@@ -239,6 +239,9 @@ export function drawBellhart(brush,pose){
   l('coin',-11,5,1,-2)
   l('cream',-5,1,-3,-1)
   d('jade',-8,2,2,2)
-  bell(brush,-32-dip*2,y+1+dip*5,.12*Math.sin(t*2.8)-.47*dip)
+  const angle=.12*Math.sin(t*2.8)-.47*dip
+  const bx=-32-dip*2,by=y+1+dip*5
+  bell(brush,bx,by,angle)
   hartHead(brush,hx,hy,-.09-dip*.65+rear*.22,dip,t,blink,pose.freed)
+  return {chime:{x:bx-5*Math.sin(angle),y:by+5*Math.cos(angle)}}
 }
