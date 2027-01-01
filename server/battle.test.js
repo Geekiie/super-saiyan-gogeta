@@ -69,7 +69,7 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
     await wait(100)
     async function start(offset = false) {
       a.send({ type: 'attack', kind: 'kame', side: 1, pose: home })
-      const counter = offset ? { ...away, x: 1.9 } : away
+      const counter = offset ? { ...away, x: .62 } : away
       b.send({ type: 'attack', kind: 'galick', side: -1, pose: counter })
       await a.read('attack')
       await b.read('attack')

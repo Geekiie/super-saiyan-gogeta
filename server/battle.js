@@ -53,17 +53,20 @@ function meetingTime(first, second) {
   const dx = b.x-a.x, dy = b.y-a.y, dz = b.z-a.z
   const distance = Math.hypot(dx, dy, dz)
   if (distance < .1 || distance > 50) return false
-  function ray({ yaw, pitch }, sign) {
+  if (first.beam.landed || second.beam.landed) return false
+  function ray({ yaw, pitch }, sign, radius) {
     const x = -Math.sin(yaw)*Math.cos(pitch), y = Math.sin(pitch), z = -Math.cos(yaw)*Math.cos(pitch)
     const forward = sign*(x*dx + y*dy + z*dz)/distance
-    if (forward < .35) return null
+    // Check each shot's own miss distance at the opponent. A large beam
+    // can't turn the other fighter's stray shot into a counter.
+    const miss=distance*Math.sqrt(Math.max(0,1-forward*forward))
+    if (forward < .9 || miss > radius+.28) return null
     return { x, y, z, t: distance/(2*forward) }
   }
-  const u = ray(a, 1), v = ray(b, -1)
-  if (!u || !v || u.x*v.x + u.y*v.y + u.z*v.z > -.1) return false
+  const u = ray(a, 1, beamRadius(first.beam.level)), v = ray(b, -1, beamRadius(second.beam.level))
+  if (!u || !v || u.x*v.x + u.y*v.y + u.z*v.z > -.8) return false
   const radii = beamRadius(first.beam.level) + beamRadius(second.beam.level)
-  const aim = 1.25 + Math.min(.8, distance * .04)
-  if (Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) > radii + aim) return false
+  if (Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) > radii) return false
 
   // Credit up to 400 ms of the earlier beam's travel. This lets a later
   // counter meet an advancing beam before it reaches the midpoint.
@@ -345,6 +348,7 @@ export class Battle extends DurableObject {
       if (kind === 'ki' && (!p.kiAt || now - p.kiAt > 3000)) return
       if (beams.has(kind) && (kind !== p.kind || !p.beam?.firing || now > p.beam.expires)) return
       if (kind === 'punch') p.punchAt = 0
+      if (beams.has(kind)) p.beam.landed = true
       p.hitAt = now
       socket.serializeAttachment(p)
       const power = p.beam?.level || 1
