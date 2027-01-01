@@ -71,6 +71,20 @@ body:has(.rh-play:not([hidden])) #update.in-game {
 body:has(.rh-play:not([hidden])) #update.in-game svg {height:1em;width:1em;color:#f5cc78}
 body:has(.rh-play:not([hidden])) #update.in-game div {display:flex;align-items:baseline;flex-wrap:wrap;gap:.42em}
 body:has(.rh-play:not([hidden])) #update.in-game small {margin:0;font-size:.9em}
+/* Keep live install and reconnection feedback below the health bars.
+   A tutorial hint still takes priority in the center. */
+body:has(.rh-play:not([hidden])) #hud:not([hidden]) ~ #toast {
+  top:max(11vh,4vh + 3vw + 9px);bottom:auto;right:3vw;left:auto;transform:none;
+  width:fit-content;max-width:49vw;font:600 clamp(11px,1vw,16px)/1.3 Barlow,sans-serif;
+  padding:.38em .72em;color:#ffe1a5;background:#091427ed;border:1px solid #dcb57380;
+  border-radius:.36em;box-shadow:0 .14em .28em #08101b3b
+}
+body:has(.rh-play:not([hidden]) .rh-hint:not([hidden])) #hud:not([hidden]) ~ #toast {
+  top:max(23vh,13vh + 4em);right:3vw
+}
+@media(max-width:720px){
+  body:has(.rh-play:not([hidden])) #hud:not([hidden]) ~ #toast {top:max(14vh,3vh + 66px)}
+}
 body:has(.rh-results:not([hidden])) #update.in-game {top:1vh;right:1vw;padding:.38em .7em;font-size:11px}
 body:has(.rh-results:not([hidden])) #update.in-game small {display:inline;margin-left:.7em}
 @media(max-height:760px) {
