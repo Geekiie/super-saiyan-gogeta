@@ -8,7 +8,7 @@ export function defaults() {
       6:['KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL'],
       7:['KeyS','KeyD','KeyF','Space','KeyJ','KeyK','KeyL'],
     },
-    approach:1600, hitPosition:.8, laneWidth:1, noteSize:1, highwayPosition:0,
+    layoutVersion:2,approach:2220, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.25,
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
     visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58,
     colorblind:false, reduceMotion:false, reduceFlashes:false,
@@ -31,7 +31,7 @@ function assignable(code) {
   return typeof code === 'string' &&
     (/^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(code) || Object.hasOwn(aliases,code))
 }
-function legend(code) {
+export function legend(code) {
   return aliases[code] ?? code.replace(/^(Key|Digit)/,'').replace('Numpad','N')
 }
 const shapes = ['gem','bar','circle']
@@ -39,9 +39,17 @@ const clamp = (value,min,max) => Math.max(min,Math.min(max,value))
 
 export function normalizeSettings(settings) {
   const fresh = defaults()
+  // Replace stock v1 values once. Preserve hand-tuned offsets and sliders,
+  // including deliberate choices equal to the old defaults after migration.
+  if (settings.layoutVersion!==2) {
+    for (const [key,previous] of Object.entries({approach:1600,laneWidth:1,noteSize:1,highwayPosition:0}))
+      if (settings[key]===previous) settings[key]=fresh[key]
+  }
   for (const [key,value] of Object.entries(fresh)) {
     const saved = settings[key]
-    if (key === 'bindings') {
+    if (key==='layoutVersion') {
+      settings.layoutVersion=value
+    } else if (key === 'bindings') {
       for (const [k,codes] of Object.entries(value)) {
         const keys = saved?.[k]
         if (Array.isArray(keys) && keys.length === codes.length &&

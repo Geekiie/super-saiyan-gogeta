@@ -44,15 +44,21 @@ export function createHud(ctx,parent,actions) {
         <button id="rh-learn">${shield} Learn</button>
         <button id="rh-settings">${tune} Tuning</button>
         <button id="rh-import" title="Choose local osu!mania beatmaps and audio">${plus} Import song</button>
+        <button id="rh-library" hidden>Songbook</button>
+        <button id="rh-codex">Codex</button>
+        <button id="rh-passport" hidden>Keeper</button>
+        <button id="rh-solo" hidden>Fight solo</button>
         <button id="rh-best" hidden>Best replay</button>
         <button id="rh-duet" hidden title="Both players choose the same private beatmap. No music is shared.">Practice duet</button>
         <button id="rh-decline" hidden>Decline</button>
       </div>
       <input type="file" id="rh-files" multiple hidden accept=".osz,.osu,.mp3,.ogg,.wav,.flac,.m4a,.opus">
       <div class="rh-status" role="status"></div>
+      <button id="rh-explore">${glyph('<circle cx="12" cy="12" r="9"/><path d="M17 7l-3.5 6.5L7 17l3.5-6.5Z M12 1v4M12 19v4M1 12h4M19 12h4"/>')} Back to world</button>
     </div>
     <div class="rh-corner"><kbd>Esc</kbd> World menu</div>
   </div>
+  <button class="rh-route" hidden></button>
   <div class="rh-play" hidden role="region" aria-label="Battle">
     <div class="rh-stats"><span>Score <b></b></span><span>Accuracy <b></b></span></div>
     <div class="rh-vitals">
@@ -136,6 +142,9 @@ export function createHud(ctx,parent,actions) {
   $('#rh-settings').onclick=actions.settings
   $('#rh-learn').onclick=actions.learn
   $('#rh-import').onclick=()=>file.click()
+  $('#rh-explore').onclick=actions.explore
+  $('#rh-solo').onclick=actions.solo
+  $('.rh-route').onclick=()=>{actions.back();actions.explore()}
   $('#rh-best').onclick=actions.best
   $('#rh-duet').onclick=actions.duet
   $('#rh-decline').onclick=actions.decline
@@ -157,6 +166,7 @@ export function createHud(ctx,parent,actions) {
     lock(busy||waiting)
     $('#rh-best').hidden = !best
     $('#rh-duet').hidden = !(peer && canSync && !waiting)
+    $('#rh-solo').hidden = !peer || !!chart.local || waiting
     set($('#rh-duet'),privateInvite?'Join duet':'Practice duet')
     $('#rh-decline').hidden = !invited || waiting
     set(start.firstElementChild,busy?'Preparing…':waiting?'Cancel request':chart.local?'Play locally':
@@ -165,6 +175,11 @@ export function createHud(ctx,parent,actions) {
   function phase(name) {
     ready.hidden=name!=='ready'
     play.hidden=name!=='playing' && name!=='intro'
+    $('.rh-route').hidden=name!=='approach'
+  }
+  function travel(distance,pad) {
+    const route=$('.rh-route')
+    if (!route.hidden) set(route,'Reedwake Causeway  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   function battle({stats,song,title,clock,total,mode,loop,hint}) {
     $('.rh-hint').hidden=!hint
@@ -181,6 +196,6 @@ export function createHud(ctx,parent,actions) {
     set(count,clock<0?String(Math.ceil(-clock/1000)):'')
     set($('#rh-stop'),loop?'End loop':'Return')
   }
-  return {select,phase,battle,status,readyView,get modal(){return modal.open},
+  return {select,phase,battle,status,readyView,travel,get modal(){return modal.open},
     rehearse:()=>modal.showModal(),buttons:()=>buttons.filter(b=>!b.closest('[hidden]')&&!b.disabled), dispose(){ui.remove();style.remove()}}
 }

@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { readFile } from 'node:fs/promises'
+import { createAccountHost } from './accountHost.js'
 
 const workers = []
 async function stop() {
@@ -30,8 +31,11 @@ try {
     workers.push(host)
     await host.ready
   }
+  process.env.HAVEN_LOCAL_ROOMS='1'
+  const accounts=await createAccountHost(Number(process.env.PORT||5173))
+  workers.push(accounts)
+  globalThis.havenDevHost=accounts
   await import('../dev.js')
-  console.log('Local rooms · http://127.0.0.1:' + (process.env.PORT || 5173) + '/?localRooms')
 } catch (error) {
   await stop()
   throw error

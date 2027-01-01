@@ -1,0 +1,255 @@
+const doors=new Set(['mill','tavern'])
+const arrows=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight']
+const clamp=n=>Math.max(0,Math.min(1,n))
+// Shared sky clock. Eighteen minutes per solar day. No abrupt crossfade
+// when a traveller joins a different room during a shower.
+export function weather(seconds) {
+  const time=seconds/1080%1, sun=Math.sin(time*Math.PI*2)
+  const cloud=Math.cos(seconds*(2*Math.PI/431))
+  const rain=clamp((cloud-.79)*5)
+  const light=clamp(.74+.74*sun)
+  const daylight=.08+light*(.92-.18*rain)
+  const watch=rain>.3?'Rain':time<.065||time>.94?'Dawn':time<.44?'Day':time<.59?'Dusk':'Night'
+  return {daylight,rain,watch}
+}
+
+export function createExplore(ctx,root,s,ensemble,onAction) {
+  const {modules,state,renderer}=ctx, settings=state.settings.haven
+  const mod=name=>modules['haven/'+name+'.js']
+  const name=state.self.name||state.name||'Guest'
+  const journey=s.journey??={zone:'dunlin',pos:null}
+  const unsaved=new Set()
+  function chapter(id) {
+    const key='haven.'+id+'.1.'+name
+    if (!journey[id]) {
+      try { journey[id]=JSON.parse(localStorage.getItem(key)) }
+      catch { unsaved.add(id) }
+    }
+    return {saved:journey[id],onSave(snapshot) {
+      journey[id]=snapshot
+      try { localStorage.setItem(key,JSON.stringify(snapshot));unsaved.delete(id) }
+      catch { unsaved.add(id) }
+    }}
+  }
+  const town=mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction})
+  let signal=0,signalAt=-Infinity,kilns,bells
+  const wood=mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){
+    signal=n
+    signalAt=Math.max(signalAt+1,performance.now())
+    bells??=ctx.sfx.bank('haven')
+    bells.play('shipbell',{rate:[0,.68,1,1.4][n],gain:.64*settings.effects})
+  }})
+  const current=()=>journey.zone==='alder'?wood:town
+  const both=fn=>[current(),current()===town?wood:town].flatMap(c=>c[fn]())
+  const story={
+    get dialogue(){return current().dialogue},
+    get objective(){return current().objective},
+    choose:id=>current().choose(id),talk:id=>current().talk(id),close:()=>current().close(),
+    journal:()=>both('journal'),inventory:()=>both('inventory')
+  }
+  const stages=new Map(),keys=new Set()
+  const camera=mod('fieldCamera')
+  const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
+  let duellists,route,returnAge=99
+  let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
+  let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
+  const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
+    interact,journal,return:()=>onAction('return'),saving:()=>!unsaved.size})
+  const release=()=>{keys.clear();padX=padY=0;run=false}
+  function goto(zone,pos) {
+    release()
+    hud.close()
+    near=null
+    if (!stages.has(zone)) {
+      const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
+        mod('alder').createAlder(ctx):mod('interiors').createInterior(ctx,zone)
+      const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
+      if (zone==='dunlin') duellists=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
+      stages.set(zone,{stage,people})
+    }
+    ;({stage,people}=stages.get(zone))
+    travel=mod('dunlinTravel').createTravel(stage,{spawn:pos})
+    journey.zone=zone
+    if(zone==='alder')kilns??=ctx.sfx.bank('alder')
+    journey.pos=travel.player
+    lastPacket=-Infinity
+  }
+  const savedRoom=journey.zone,savedPosition=journey.pos
+  goto('dunlin',savedRoom==='dunlin'?savedPosition:journey.outside)
+  if (savedRoom!=='dunlin') goto(savedRoom,savedPosition)
+  function walkToHart() {
+    if (journey.zone!=='dunlin') goto('dunlin',journey.outside)
+    release()
+    hud.close()
+    const path=mod('wayfinding').createRoute(stage,travel.player,camera.home)
+    if (path.failed) return Promise.resolve(false)
+    if (!path.input(travel.player)) return Promise.resolve(true)
+    return new Promise(done=>{route={path,done}})
+  }
+  function cancelWalk() {
+    route?.done(false)
+    route=null
+  }
+  function show(flag) {
+    if (flag===shown) return
+    shown=flag
+    hud.visible(flag)
+    release()
+    if (!flag) near=null
+  }
+  function receive(msg) {
+    if (msg.op==='travel' && msg.zone===journey.zone) {
+      if (travel.receive(msg)) otherWeapon=msg.weapon
+    } else if (msg.op==='travel'||msg.online===false) travel.receive(null)
+  }
+  function send(player) {
+    if (!state.channel?.online || !state.channel.peer) return
+    const now=performance.now(), idle=player.speed<.01
+    if (now-lastPacket<(idle&&stopped?840:75)) return
+    lastPacket=now
+    stopped=idle
+    const {x,z,yaw,speed}=player
+    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon})
+  }
+  function nearby(npcs) {
+    if (journey.zone==='dunlin' && Math.hypot(travel.player.x-43,travel.player.z-6)<3.72)
+      return {id:'causeway',verb:'Approach ',name:'the Bellhart'}
+    const person=travel.closest(npcs,2.16)
+    const fixtures=stage.landmarks.filter(p=>p.id!=='tavi' && p.id!=='dessa' && !npcs.some(n=>n.id===p.id))
+    const point=travel.closest(fixtures,2.04)
+    const d=a=>Math.hypot(a.x-travel.player.x,a.z-travel.player.z)
+    if (person && (!point || d(person)<d(point)+.26 && !(doors.has(point.id)&&d(point)<1.25)))
+      return {...person,verb:person.id==='dog'?'Pet ':'Talk to '}
+    if (point) return {...point,verb:point.id==='exit'?'Return to ':doors.has(point.id)?'Enter ':'Inspect '}
+    return null
+  }
+  function interact() {
+    if (!shown || state.paused || hud.modal || !near) return
+    release()
+    if (near.id==='exit') return goto('dunlin',journey.outside)
+    if (doors.has(near.id)) {
+      journey.outside={...travel.player,yaw:0}
+      return goto(near.id)
+    }
+    story.talk(near.id)
+    hud.drawDialog()
+  }
+  function journal() {release();hud.journal()}
+  function keyEvent(e) {
+    const code=e.code,down=e.type==='keydown'
+    if (!down) {keys.delete(code);return}
+    if (code==='Escape'&&!hud.modal) return false
+    if (e.ctrlKey||e.metaKey||e.altKey) return
+    if (code==='Tab') return
+    if (arrows.includes(code) && !hud.modal) {
+      e.preventDefault()
+      if (!e.repeat) keys.add(code)
+      return true
+    }
+    if (code==='Enter' && !hud.modal && e.target.closest?.('button')) return true
+    if (code==='Enter' && hud.modal && e.target.closest?.('.rh-choices button,.rh-close')) return true
+    e.preventDefault()
+    if (e.repeat) return true
+    if (code==='Escape') hud.close()
+    else if (code==='KeyJ') journal()
+    else if (hud.modal) {
+      if (/^Arrow(Down|Right)$|^Key[SD]$/.test(code)) hud.navigate(1)
+      else if (/^Arrow(Up|Left)$|^Key[WA]$/.test(code)) hud.navigate(-1)
+      else if (!hud.reading && /^Digit[1-9]$/.test(code)) hud.choose(+code.slice(5)-1)
+      else if (!hud.reading && ['Enter','Space','KeyE'].includes(code)) hud.choose()
+    } else if (['Enter','Space','KeyE'].includes(code)) interact()
+    else if (code==='KeyC') onAction('return')
+    return true
+  }
+  function pad(b,prev,dir,x,y) {
+    const fresh=i=>b[i]&&!prev[i]
+    if (fresh(1)) return hud.modal?hud.close():onAction('return')
+    if (fresh(3)) return journal()
+    if (hud.modal) {
+      if (dir) hud.navigate(dir)
+      if (fresh(0)&&!hud.reading) hud.choose()
+      return
+    }
+    if (fresh(0)) return interact()
+    padX=x||+!!b[15]-+!!b[14]
+    padY=y||+!!b[13]-+!!b[12]
+    run=b[5]
+  }
+  function sound(player,sky,dt,playing) {
+    const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
+    const wild=journey.zone==='alder',outdoors=journey.zone==='dunlin'||wild
+    music.loop('theme','canal',{gain:playing||wild?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
+    const bank=wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
+    foley.loop('canal','surf2',{gain:gain*(.05+.28*bank),rate:.86,pan:-Math.sign(player.x)*.25})
+    foley.loop('birds','birds',{gain:outdoors?gain*sky.daylight*(1-sky.rain)*.21:0,rate:.84,fade:1})
+    if (sky.rain>0 && outdoors) rain??=ctx.sfx.bank('night')
+    rain?.loop('rain','rain',{gain:gain*sky.rain*(outdoors?.33:.08),rate:.93,fade:.8})
+    pace+=player.speed*dt/(.83+.345*clamp((player.speed-3)/2.4))
+    if (pace>=1) {
+      pace%=1
+      const wood=!outdoors||player.z>=12.55
+      foley.play('step'+(step++%4),{gain:gain*.2,pan:step%2?.055:-.055,rate:(wood?.76:.92)+.04*(step%3)})
+    }
+  }
+  function frame(dt,t,view,watching) {
+    if (state.paused) release()
+    const playing=['intro','playing','results'].includes(view.phase)
+    const move=(a,b)=>Number(keys.has(a)||keys.has(b))
+    let auto=null
+    if (route && !state.paused) {
+      auto=route.path.input(travel.player)
+      if (!auto) {
+        route.done(!route.path.failed)
+        route=null
+      } else view.distance=Math.ceil(route.path.distance)
+    }
+    const player=travel.step(dt,auto??(!shown||state.paused||hud.modal||view.blocked?{}:{
+      right:padX+move('KeyD','ArrowRight')-move('KeyA','ArrowLeft'),
+      down:padY+move('KeyS','ArrowDown')-move('KeyW','ArrowUp'),
+      run:run||!!move('ShiftLeft','ShiftRight')}))
+    const partner=travel.partner
+    player.weapon=s.weapon
+    if (partner) partner.weapon=otherWeapon
+    send(player)
+    const seconds=ensemble.worldTime/1000
+    const sky=weather(seconds)
+    const npcs=current().npcs(stage,seconds,player)
+    near=shown?nearby(npcs):null
+    const {reduceMotion,reduceFlashes}=settings
+    returnAge=playing?0:returnAge+dt
+    const aim=journey.zone==='dunlin'&&(playing||returnAge<.71)?
+      camera.frameCamera(view,playing?view.elapsed:returnAge,t):null
+    const spectator=!playing&&watching
+    if (spectator && near?.id==='causeway') near=null
+    const acting=playing||spectator
+    const bell=journey.zone==='alder'?{siphon:wood.siphon,signal:performance.now()-signalAt<650?signal:0,signalAt}:null
+    stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,shake:view.shake})
+    people.update(dt,t,{player:playing?null:player,
+      partner:spectator||view.peer?null:partner,npcs,reduceMotion,ground:stage.ground,
+      visitorFade:playing && partner && partner.z>=5.9 && Math.abs(partner.x-43)<3.85?.7:0,
+      ...(!doors.has(journey.zone)?sky:{})})
+    duellists.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:camera.mark,
+      phase:spectator?'watching':view.phase,visible:journey.zone==='dunlin'&&(acting||player.x>=23),
+      weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
+      stance:spectator?clamp((spectator.age-.11)/.72):aim?.stance??0,
+      fullCombo:spectator?.fullCombo??view.fullCombo})
+    renderer.render(stage.scene,stage.camera)
+    sound(player,sky,dt,playing)
+    hud.frame({player,partner,zone:journey.zone,near,invited:ensemble.invited,
+      watch:sky.watch,pad:state.gamepad,watching:!!spectator})
+  }
+  function dispose() {
+    cancelWalk()
+    duellists.dispose()
+    for (const {people,stage} of stages.values()) {people.dispose();stage.dispose()}
+    music?.dispose()
+    kilns?.dispose()
+    bells?.dispose()
+    foley?.dispose()
+    rain?.dispose()
+    hud.dispose()
+  }
+  return {show,receive,key:keyEvent,pad,release,frame,dispose,encounter:town.encounter,actors:duellists,
+    walkToHart,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
+}

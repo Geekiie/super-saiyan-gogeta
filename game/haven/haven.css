@@ -4,6 +4,10 @@
 .rh-root :is(button,select,input,dialog){pointer-events:auto}
 .rh-root .rh-stage {font-size:clamp(13px,1.14vw,23px);line-height:1.35}
 .rh-ready,.rh-play{position:absolute;inset:0}
+.rh-forming .rh-play{visibility:hidden}
+.rh-detail{overflow-wrap:anywhere}
+.rh-route{position:absolute;bottom:5vh;left:50%;translate:-50% 0;font:1.06em Georgia,serif;
+  color:#ffebbe;padding:.78em 1.45em;background:#091a2dee;border:1px solid #b59364;white-space:pre}
 .rh-ready {background:linear-gradient(90deg,#09141ff7 0%,#0a1627ee 18%,#0c192bd1 29%,#101c3070 38%,transparent 53%),
   linear-gradient(0deg,#060c1998,transparent 17%,transparent 87%,#0b102117);display:flex;align-items:center}
 .rh-intro {width:min(32.5vw,58vh);margin-left:5.35vw;position:relative;font-size:clamp(12px,1.17 * var(--rh-unit),26px)}

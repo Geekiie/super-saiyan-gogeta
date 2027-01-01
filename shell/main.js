@@ -108,7 +108,7 @@ function install(build, previous) {
   const uiChanged = sharedChanged || uiFiles.some(changed)
   let nextRuntime, nextUI
   const element = document.createElement('div')
-  const ctx = { ...shared, renderer, modules, sources }
+  const ctx = { ...shared, renderer, modules, sources, localRooms:!!local }
   try {
     if (sceneChanged) {
       nextRuntime = modules['runtime.js'].createRuntime(ctx)

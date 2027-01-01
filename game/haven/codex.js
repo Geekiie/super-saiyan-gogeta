@@ -1,0 +1,293 @@
+// The keeper's book is a view onto the last confirmed character snapshot.
+// Reading, paging and dismissing it have no authority to record a sighting.
+const unknown={
+  name:'An empty plate',title:'Tracks in the silt',plate:'First impression',art:'shadow',
+  image:'A black silhouette stands at the edge of the water. Something hangs from its many branches.',
+  paragraphs:[
+    'A double print, sharp at the toes. I followed it out to the last arch. There the prints simply stopped.',
+    'A little later I heard the ring of bronze, though nobody in Dunlin had pulled the rope.'
+  ],
+  note:'Finish a duel at Reedwake Causeway to identify this creature.'
+}
+
+const leaves=[
+  {
+    title:'The Bellhart',plate:'At the landing',art:'hart',
+    image:'A white stag watches from the shallows, three bells hanging from its copper antlers.',
+    paragraphs:['At dusk the white hart walks out to meet a boat that sank nine years ago. Each evening, it rings for one last passenger.'],
+    note:'A Bell Beneath the Reeds'
+  },{
+    title:'The last arch',plate:'The lower town',art:'map',
+    image:'A street map of Dunlin. From the fish steps, the red line crosses the southern bridge and heads east to the causeway.',
+    paragraphs:[
+      'The fish steps are on the west bank. Take the southern bridge east and follow the road between the orchard and the fruit stalls.',
+      'Look between the last three arches. The water hides a landing, and the hart’s shadow ends where the old boards do.'
+    ],
+    note:'Ask Tavi at the fish steps what a crossing costs.'
+  },{
+    title:'A fork of gold',plate:'Antler & hoof',art:'antler',
+    image:'A detailed study of a golden fork pendant and two impressions of a split hoof.',
+    paragraphs:[
+      'What looks like gold is a skin of bronze. I found a sliver on the mooring post. Inside it the antler was white and full of little holes.',
+      'The two halves of a hoof spread on mud and close on stone. Listen for the change. The quiet steps come just before the charge.'
+    ],
+    note:'The post is polished smooth at the height of a child’s hand.'
+  },{
+    title:'A borrowed beat',plate:'The first answer',art:'charge',
+    image:'The stag lowers its head to charge. The bell on the forward tine swings out toward the keeper.',
+    paragraphs:[
+      'The boarding call keeps four beats to a bar at 120 BPM. In Prelude, the fiddle climbs at eight seconds. Four seconds later the hart answers in reverse.',
+      'Guard the reply with the same four keys. After a miss, two clean guards put you back on the attack when the forced defense ends.'
+    ],
+    note:'Try “Antlers lowered” on the copper pans at the Knotted Oar.'
+  },{
+    title:'A boat of lights',plate:'The Halfpenny',art:'boat',
+    image:'The unmoored ferry under a sunset arch. Twenty-three pale lights span its canopy.',
+    paragraphs:[
+      'When the hart tires, the link under its forward tine hangs loose. Strike the chain. The animal will find its own way home.',
+      'Once, in the instant after the bell hit the stones, I saw an entire boat under the arch. Twenty-three lamps burned along its rail.'
+    ],
+    note:'Win with a full combo to keep a print of the crossing in your satchel.'
+  },{
+    title:'The second shore',plate:'Two chalk rubbings',art:'chalk',
+    image:'Matching zigzags in the chalk inside the bell and on a dock timber below the waterline.',
+    paragraphs:[
+      'I took a rubbing inside the bell and another from a streak of white under the dock. Lay one over the other and every turn falls into place.',
+      'Isle chalk keeps the shape of a sound. Something on the far side of the lock has struck the same pattern often enough to leave a mark.'
+    ],
+    note:'After the chain breaks, follow the west bank north to the shuttered lock.'
+  },{
+    title:'Paid in salt',plate:'The missing fare',art:'ticket',
+    image:'Two halves of a brass passenger token fit together. A narrow fare slip bears the number twenty-four.',
+    paragraphs:[
+      'Dessa cut twenty-three names into the tavern wall. At the foot of the fare board on Latch road I found a twenty-fourth.',
+      '“Tavi, line boy, age ten. Paid in salt.” A wet hoof had pressed clean through the next leaf. He had gone ashore to catch his mother’s line.'
+    ],
+    note:'Compare the fare board to the name slab inside the Knotted Oar.'
+  },{
+    title:'The open hand',plate:'From Nera’s book',art:'palm',
+    image:'On the back of a fare sheet, a small boy in a storm cap offers salt from his open hand to the young white hart.',
+    paragraphs:[
+      '“Tavi says that if he holds still enough, he can feel the whiskers count the grains. We were late away again.”',
+      'Below the sketch is a second note in the same hand, written nine years later.',
+      '“I ring for him every dusk. I think the old hart is still waiting for us both.”'
+    ],
+    note:'Nera, pilot of the Halfpenny  ·  Reverse of a fare sheet'
+  }
+]
+
+const instruments={longsword:'Longsword',daggers:'Daggers',hammer:'Hammer'}
+const comma=n=>n.toLocaleString('en-US')
+export function readCodex(progress,mastery) {
+  const entry=progress?.enemies?.bellhart
+  const rank=entry?.seen===true?mastery.grades.indexOf(entry.mastery):-1
+  if (rank<0) return {name:unknown.name,rank:'',pages:[unknown],best:null,next:unknown.note}
+  const {best}=entry
+  const nextGrade=mastery.grades[rank+1]
+  const gate=nextGrade && Math.round(100*mastery.thresholds[rank+1])
+  return {
+    name:'The Bellhart', rank:entry.mastery,
+    pages:leaves.slice(0,rank+1),
+    clears:Number.isSafeInteger(entry.clears)&&entry.clears>=0?comma(entry.clears):'0',
+    best:best && Number.isInteger(best.score) && best.score>=0 && best.score<=1e6 &&
+      Number.isFinite(best.accuracy) && best.accuracy>=0 && best.accuracy<=1 &&
+      Object.hasOwn(instruments,best.weapon) ? {
+        score:comma(best.score),accuracy:(best.accuracy*100).toFixed(2)+'%',
+        weapon:instruments[best.weapon],fullCombo:best.fullCombo===true
+      }:null,
+    next:nextGrade?`${nextGrade} mastery  ·  ${gate}% accuracy${gate>=80?' and a personal clear':''}`:''
+  }
+}
+
+const glyph=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
+const crest=`<svg viewBox="0 0 86 38" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+ <path d="M7 3q0 16 16 16l12 2m-20-5L3 12m14 5L13 5m11 14q-6-7-3-15m6 14l2-8m0 3l5-6M79 3Q79 19 63 19L51 21m20-5l12-4m-14 5 4-12M62 19q6-7 3-15m-6 14-2-8m0 3-5-6"/>
+ <path d="M43 1l3 5-3 5-3-5zM33 25q3-2 3-8a7 7 0 0 1 14 0q0 6 3 8Zm-2 3h24m-15 1q3 8 6 0M26 24l17 13 17-13"/><path d="M40 20v-4l2-3"/></svg>`
+function fibers() {
+  // A paper grain tile is shared across both leaves, independent of the ink.
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=180
+  const c=tile.getContext('2d')
+  let seed=63
+  const random=()=>((seed=Math.imul(16807,seed)>>>0)/4294967296)
+  for (let i=0;i<11500;i++) {
+    c.fillStyle=i%2?'#95643810':'#fffcd644'
+    c.fillRect(Math.floor(random()*180),Math.floor(random()*180),i%19?1:2+random()*4,1)
+  }
+  return tile.toDataURL()
+}
+
+export function createCodex(ctx,root,progress) {
+  const mastery=ctx.modules['haven/mastery.js']
+  const style=document.createElement('style'),book=document.createElement('dialog')
+  style.textContent=ctx.sources['haven/codex.css']
+  book.className='rh-codex'
+  book.setAttribute('aria-label','Keeper’s codex')
+  book.innerHTML=`
+    <div class="rc-label"><span>Keeper’s codex</span>
+      <span class="rc-owner"></span>
+      <button type="button" class="rc-close" aria-label="Close codex">Close ${glyph('M5 5l14 14M5 19 19 5')}</button>
+    </div>
+    <div class="rc-cover" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End">
+      <div class="rc-bound">
+        <div class="rc-left">
+          <div class="rc-running"><i></i>Floor 01  ·  Reedwake<i></i></div>
+          <figure>
+            <canvas width="216" height="180" role="img"></canvas>
+            <figcaption></figcaption>
+          </figure>
+        </div>
+        <article class="rc-right">
+          <div class="rc-running"><i></i><span></span><i></i></div>
+          <div class="rc-copy" aria-live="polite" aria-atomic="true"></div>
+          <div class="rc-flourish" aria-hidden="true">${crest}</div>
+        </article>
+      </div>
+    </div>
+    <nav aria-label="Codex pages">
+      <button type="button" class="rc-back" aria-label="Previous page">${glyph('M20 12H4m7-7-7 7 7 7')} Previous</button>
+      <div class="rc-count">
+        <span class="rc-turn" aria-live="polite"></span>
+        <button class="rc-scroll" aria-label="Read further down the page" hidden>Read ${glyph('M5 8l7 7 7-7')}</button>
+      </div>
+      <button type="button" class="rc-forward" aria-label="Next page">Next ${glyph('M4 12h16m-7-7 7 7-7 7')}</button>
+    </nav>`
+  root.append(style,book)
+  const $=s=>book.querySelector(s)
+  const copy=$('.rc-copy'),canvas=$('canvas'),bound=$('.rc-bound')
+  const prev=$('.rc-back'),next=$('.rc-forward'),exit=$('.rc-close')
+  const scroll=$('.rc-scroll')
+  let artist
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let data,index,disposed=false,animation
+  function scrollHint(){
+    if (!book.open) return
+    const end=bound.scrollHeight<=bound.clientHeight+bound.scrollTop+1
+    if (end && document.activeElement===scroll) {
+      const target=next.disabled?(prev.disabled?exit:prev):next
+      target.focus({preventScroll:true})
+    }
+    scroll.hidden=end
+    $('.rc-turn').hidden=!end
+  }
+  const resize=new ResizeObserver(scrollHint)
+  resize.observe(bound)
+  resize.observe(copy)
+  bound.onscroll=scrollHint
+  scroll.onclick=()=>bound.scrollBy(0,bound.clientHeight*.7)
+  function add(tag,text,cls='',parent=copy) {
+    const el=document.createElement(tag)
+    el.textContent=text
+    el.className=cls
+    parent.append(el)
+    return el
+  }
+  function summary() {
+    const {best,rank,clears}=data
+    const block=add('div','','rc-personal')
+    const seal=add('div',rank,'rc-seal',block)
+    seal.setAttribute('aria-label','Mastery '+rank)
+    seal.setAttribute('role','img')
+    const right=add('div','','rc-numbers',block)
+    add('div','Mastery   ·   '+clears+(clears==='1'?' clear':' clears'),'rc-sub',right)
+    if (best) {
+      add('div',best.score+'   ·   '+best.accuracy,'rc-best',right)
+      add('div','Best with '+best.weapon+(best.fullCombo?'  ·  Full combo':''),'',right)
+    }
+    if (data.next) {
+      const line=add('div','','rc-next')
+      add('span','Next leaf','rc-sub',line)
+      add('span',data.next,'',line)
+    } else add('div','All Bellhart leaves collected','rc-next',copy)
+  }
+  function paint() {
+    const leaf=data.pages[index],count=data.pages.length
+    const canMove=!ctx.state.settings?.haven?.reduceMotion && !reduced.matches
+    $('.rc-right .rc-running span').textContent=index?data.name:'Field notes'
+    $('figcaption').textContent='Plate '+String(index+1).padStart(2,'0')+'   ·   '+leaf.plate
+    copy.replaceChildren()
+    add('h2',leaf.title)
+    if (!index && data.rank) add('div',leaf.note,'rc-track')
+    for (const line of leaf.paragraphs) add('p',line)
+    if (!index && data.rank) summary()
+    else add('div',leaf.note,'rc-note')
+    canvas.setAttribute('aria-label',leaf.image)
+    artist??=ctx.modules['haven/codexPlates.js'].createPlates(ctx,canvas)
+    artist.view(leaf.art,canMove)
+    prev.disabled=index===0
+    next.disabled=index===count-1
+    prev.hidden=next.hidden=count===1
+    $('.rc-turn').textContent=count>1?`Leaf ${index+1} of ${count}`:
+      data.rank?'First leaf':'Unidentified'
+    bound.scrollTop=0
+    scrollHint()
+    animation?.cancel()
+    if (canMove) animation=bound.animate([{opacity:.76,transform:'translateY(.16em)'},{opacity:1,transform:'none'}],{duration:150,easing:'ease-out'})
+  }
+  function turn(delta) {
+    if (!book.open || index+delta<0 || index+delta>=data.pages.length) return
+    index+=delta
+    const focused=document.activeElement
+    paint()
+    if (focused===prev && prev.disabled) next.focus({preventScroll:true})
+    if (focused===next && next.disabled) prev.focus({preventScroll:true})
+  }
+  function open() {
+    if (book.open||disposed) return
+    const current=progress()
+    data=readCodex(current,mastery)
+    const owner=$('.rc-owner')
+    owner.textContent=(current?.name||'Keeper')+'   ·   '+(current?.authenticated?'Character':'Guest')
+    owner.title=owner.textContent
+    if (!book.style.getPropertyValue('--grain')) book.style.setProperty('--grain','url('+fibers()+')')
+    index=0
+    book.showModal()
+    paint()
+    exit.focus({preventScroll:true})
+  }
+  function stop() {
+    animation?.cancel()
+    artist?.stop()
+  }
+  exit.onclick=()=>book.close()
+  book.onclose=()=>{if (!book.open) stop()}
+  prev.onclick=()=>turn(-1)
+  next.onclick=()=>turn(1)
+  book.onkeydown=e=>{
+    if (e.altKey||e.ctrlKey||e.metaKey||e.isComposing) return
+    if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      e.preventDefault()
+      turn(e.key==='ArrowLeft'?-1:1)
+    } else if (e.key==='Home'||e.key==='End') {
+      e.preventDefault()
+      const delta=(e.key==='Home'?0:data.pages.length-1)-index
+      if (delta) turn(delta)
+    } else if (/^(ArrowDown|ArrowUp|PageDown|PageUp)$/.test(e.key)) {
+      e.preventDefault()
+      bound.scrollBy(0,(e.key.endsWith('Up')?-1:1)*(e.key.startsWith('Page')?bound.clientHeight*.85:60))
+    }
+  }
+  function pad(b,old,dir) {
+    if (!book.open) return
+    const pressed=n=>b[n]&&!old[n]
+    if (pressed(1)) return book.close()
+    if (pressed(12)||pressed(13)) {
+      bound.scrollBy(0,pressed(12)?-120:120)
+      return
+    }
+    if (pressed(4)) turn(-1)
+    else if (pressed(5)||pressed(0)) turn(1)
+    else if (dir) turn(Math.sign(dir))
+  }
+  function dispose() {
+    if (disposed) return
+    disposed=true
+    resize.disconnect()
+    if (book.open) book.close()
+    stop()
+    artist?.dispose()
+    style.remove()
+    book.remove()
+  }
+  return {open,get isOpen(){return book.open},pad,dispose}
+}

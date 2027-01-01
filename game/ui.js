@@ -292,7 +292,9 @@ export function createUI(ctx) {
   }
   $('#invite').onclick = async () => {
     try {
-      const url = 'https://geekiie.github.io/super-saiyan-gogeta/#' + net.code
+      const base = new URLSearchParams(location.search).has('localRooms')
+        ? location.href.split('#')[0] : 'https://geekiie.github.io/super-saiyan-gogeta/'
+      const url = base + '#' + net.code
       await navigator.clipboard.writeText(url)
       toast('Invite link copied')
     } catch { toast('Share the six-character lobby code instead') }

@@ -1,5 +1,28 @@
 import { chart as song } from '../game/haven/bellhart.js'
 import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdict.js'
+import { createDunlinTerrain } from '../game/haven/dunlin.js'
+import { createInteriorTerrain } from '../game/haven/interiors.js'
+import { createAlderTerrain } from '../game/haven/alder.js'
+import { performanceEvent } from './haven-presence.js'
+
+const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),alder:createAlderTerrain()}
+const travelWeapons=new Set(['longsword','hammer','daggers'])
+// Presence only. Never use poses for rewards, story decisions or scoring.
+function travel(socket,p,peer,msg,now,send) {
+  if (p.world!=='haven' || p.travelAt>now+120 || peer?.deserializeAttachment()?.world!=='haven') return
+  const {zone,x,z,yaw,speed,weapon}=msg
+  if (!['dunlin','tavern','mill','alder','away'].includes(zone)) return
+  const data={type:'haven',op:'travel',zone}
+  if (zone!=='away') {
+    if (![x,z,yaw,speed].every(Number.isFinite) || Math.abs(yaw)>Math.PI+.001 ||
+        speed<0 || speed>5.61 || !travelWeapons.has(weapon)) return
+    if (!districts[zone].walkable(x,z)) return
+    Object.assign(data,{x,z,yaw,speed,weapon})
+  }
+  p.travelAt=Math.max(p.travelAt||0,now)+50
+  socket.serializeAttachment(p)
+  send(peer,data)
+}
 
 // Official rounds always use the bundled chart. Private practice has a
 // separate consent path, with no file transfers or competitive outcomes.
@@ -52,6 +75,8 @@ function visual(event, round, now) {
 export function handleHaven(socket, p, peer, msg, now, send, storage) {
   if (msg.type !== 'haven') return
   const { op, token } = msg
+  if (op==='travel') return travel(socket,p,peer,msg,now,send)
+  if (op==='performance') return performanceEvent(socket,p,peer,msg,now,send)
   if (op === 'ping') {
     if (!Number.isFinite(msg.stamp) || p.probeAt > now + 300) return
     p.probeAt = Math.max(p.probeAt || 0, now) + 100

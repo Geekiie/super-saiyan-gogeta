@@ -1,0 +1,209 @@
+import { DurableObject } from 'cloudflare:workers'
+import { selection, scoreFor } from './haven-verdict.js'
+import { chartInfo, defaultRules, replayJudge } from '../game/haven/timing.js'
+import { advance } from '../game/haven/mastery.js'
+
+// This endpoint follows havenIdentity in haven-service. Route by the
+// authenticated account only. The accountId in the JSON body is a guard
+// against a second tab signing in a different user during an encounter.
+const reply = (body, status = 200) => Response.json(body, {
+  status, headers:{'Cache-Control':'no-store'}
+})
+const error = (code, status = 400) => reply({error:code}, status)
+const fields = {
+  view:['accountId'], create:['accountId','name'],
+  start:['accountId','chart'], finish:['accountId','attempt','replay']
+}
+const descriptor = ['id','version','keys','duration','weapon','seed','algorithmVersion']
+const replayFields = [
+  'version','commitMs','graceMs','chartId','chartVersion','keys','staminaRatio','chartChecksum',
+  'weapon','practice','seed','generatorVersion','modifiers','finished','time'
+]
+const windowFields = Object.keys(defaultRules.windows)
+const only = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.keys(value).every(k => names.includes(k))
+const maxAge = 2 * 60 * 60 * 1000
+const retryWindow = 24 * 60 * 60 * 1000
+
+async function boundedJson(request, limit) {
+  if (Number(request.headers.get('Content-Length')) > limit) return
+  const reader = request.body?.getReader()
+  if (!reader) return
+  const decoder = new TextDecoder('utf-8',{fatal:true})
+  let text = ''
+  try {
+    for (;;) {
+      const {done,value} = await reader.read()
+      if (done) return JSON.parse(text + decoder.decode())
+      limit -= value.length
+      if (limit < 0) { await reader.cancel(); return }
+      text += decoder.decode(value,{stream:true})
+    }
+  } catch { return }
+}
+
+function keeperName(value) {
+  if (typeof value !== 'string' ||
+    /[<>\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u.test(value)) return
+  const name = value.normalize('NFC').trim()
+  if (/[^\p{M}\p{Z}]/u.test(name) && [...name].length <= 24) return name
+}
+
+export async function handleCharacter(request, env, identity) {
+  if (!identity?.id) return error('sign_in',401)
+  const path = new URL(request.url).pathname
+  const action = /^\/haven\/character\/(view|create|start|finish)$/.exec(path)?.[1]
+  if (!action) return error('not_found',404)
+  if (request.method !== 'POST') return error('method',405)
+  const body = await boundedJson(request,action === 'finish' ? 65536 : 2048)
+  if (!only(body,fields[action])) return error('invalid_request')
+  if (body.accountId !== identity.id) return error('sign_in',401)
+  if (action === 'create') {
+    body.name = keeperName(body.name)
+    if (!body.name) return error('invalid_name')
+  }
+  if (action === 'start' && (!only(body.chart,descriptor) || !selection(body.chart)))
+    return error('invalid_chart')
+  if (action === 'finish') {
+    if (typeof body.attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(body.attempt))
+      return error('invalid_attempt',409)
+    if (!validShape(body.replay)) return error('invalid_replay')
+  }
+  delete body.accountId
+  const namespace = env.HAVEN_CHARACTERS
+  const stub = namespace.get(namespace.idFromName(identity.id))
+  // No cookies, connection details or credentials inside the keeper object.
+  return stub.fetch('https://character/' + action,{method:'POST',body:JSON.stringify(body)})
+}
+
+// Check before forwarding, even for retries. Avoid nonfinite values being
+// silently converted to null when crossing the Durable Object boundary.
+function validShape(record) {
+  return only(record,[...replayFields,'windows','inputs']) &&
+    replayFields.every(k => record[k] === null || Number.isFinite(record[k]) ||
+      typeof record[k] === 'string' || typeof record[k] === 'boolean') &&
+    only(record.windows,windowFields) && windowFields.every(k => Number.isFinite(record.windows[k])) &&
+    Array.isArray(record.inputs) && record.inputs.length <= 2048 &&
+    record.inputs.every(e => Array.isArray(e) && e.length === 3 && e.every(Number.isFinite))
+}
+
+// Enforce the shipped rules and a physical down/up edge sequence. The
+// replay engine independently checks chart identity, input ordering and
+// lane bounds. This verifies a journal, not the identity of the performer.
+function verify(chart, replay, elapsed) {
+  const expected = {...chartInfo(chart),...defaultRules}
+  if (!windowFields.every(k => replay.windows[k] === defaultRules.windows[k]) ||
+      !Object.keys(expected).every(k => k === 'windows' || replay[k] === expected[k]) ||
+      replay.finished !== true || !Number.isFinite(replay.time) ||
+      replay.time < chart.duration || replay.time > Math.max(chart.duration,elapsed + 500)) return
+  const held = new Uint8Array(chart.keys)
+  for (const [ms,lane,pressed] of replay.inputs) {
+    if (ms < -6000 || ms > Math.min(chart.duration,elapsed + 500) ||
+        ms !== Math.round(ms*1000)/1000 || !Number.isInteger(lane) || lane < 0 ||
+        lane >= chart.keys || pressed !== 1 - held[lane]) return
+    held[lane] = pressed
+  }
+  try { return replayJudge(chart,replay).stats }
+  catch { return }
+}
+
+// Retain a short-lived idempotency receipt, never the input sequence.
+// Ordering of object properties may change across retries.
+async function receipt(replay) {
+  const data = JSON.stringify([
+    replayFields.map(k => replay[k]),windowFields.map(k => replay.windows[k]),replay.inputs
+  ])
+  const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+}
+
+export class HavenCharacter extends DurableObject {
+  constructor(ctx,env) {
+    super(ctx,env)
+    this.sql = ctx.storage.sql
+    ctx.blockConcurrencyWhile(async () => ctx.storage.transactionSync(() => {
+      this.sql.exec('CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY)')
+      const {version} = this.sql.exec('SELECT COALESCE(MAX(version),0) AS version FROM schema_versions').one()
+      if (version > 2) throw Error('Unsupported keeper schema')
+      if (!version) this.sql.exec(`
+        CREATE TABLE keeper (
+          slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL, name TEXT NOT NULL,
+          revision INTEGER NOT NULL DEFAULT 1, points INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE codex (enemy TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE attempts (
+          id TEXT PRIMARY KEY, issued INTEGER NOT NULL, descriptor TEXT NOT NULL,
+          finished INTEGER, receipt TEXT
+        );
+        CREATE INDEX attempts_finished ON attempts(finished);
+        INSERT INTO schema_versions VALUES(1)
+      `)
+      // Independent of the current best or seasonal clear count. Preserve
+      // claims that predate the ledger when upgrading a v1 keeper.
+      if (version < 2) this.sql.exec(`
+        CREATE TABLE first_clears (enemy TEXT PRIMARY KEY, awarded_at INTEGER);
+        INSERT INTO first_clears(enemy)
+          SELECT enemy FROM codex WHERE json_extract(record,'$.clears') > 0;
+        INSERT INTO schema_versions VALUES(2)
+      `)
+    }))
+  }
+
+  async fetch(request) {
+    const action = new URL(request.url).pathname.slice(1)
+    if (request.method !== 'POST' || !Object.hasOwn(fields,action)) return error('invalid_request')
+    const body = await request.json()
+    const digest = action === 'finish' ? await receipt(body.replay) : null
+    // No storage reads precede asynchronous work. A concurrent create,
+    // start or finish sees either the whole previous commit or none of it.
+    return this.ctx.storage.transactionSync(() => {
+      const now = Date.now()
+      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints FROM keeper').toArray()[0]
+      if (action === 'create') {
+        if (keeper) return error('already_created',409)
+        const id = crypto.randomUUID()
+        this.sql.exec('INSERT INTO keeper(slot,id,name) VALUES(1,?,?)',id,body.name)
+        return reply({character:{id,name:body.name,version:1,revision:1,skillPoints:0,enemies:{}}})
+      }
+      if (!keeper) return action === 'view' ? reply({character:null}) : error('character_required',409)
+      if (action === 'start') {
+        // Starting a new duel retires the keeper's last unfinished attempt.
+        this.sql.exec('DELETE FROM attempts WHERE finished IS NULL OR finished <= ?',now - retryWindow)
+        const attempt = crypto.randomUUID()
+        this.sql.exec('INSERT INTO attempts(id,issued,descriptor) VALUES(?,?,?)',
+          attempt,now,JSON.stringify(body.chart))
+        return reply({attempt})
+      }
+      if (action === 'finish') {
+        const prior = this.sql.exec('SELECT * FROM attempts WHERE id=?',body.attempt).toArray()[0]
+        if (!prior || (prior.finished === null ? prior.issued + maxAge : prior.finished + retryWindow) <= now)
+          return error('invalid_attempt',409)
+        if (prior.finished !== null) {
+          if (digest !== prior.receipt) return error('invalid_attempt',409)
+        } else {
+          const elapsed = now - prior.issued
+          if (elapsed < 55000) return error('too_early',409)
+          const chosen = selection(JSON.parse(prior.descriptor))
+          if (!chosen) return error('invalid_chart',409)
+          const chart = scoreFor(chosen)
+          const stats = verify(chart,body.replay,elapsed)
+          if (!stats) return error('invalid_replay')
+          const row = this.sql.exec('SELECT record FROM codex WHERE enemy=?',chart.id).toArray()[0]
+          const old = row ? JSON.parse(row.record) : undefined
+          const next = advance(old,{chart,stats})
+          if (next === old) return error('invalid_replay')
+          this.sql.exec('INSERT OR REPLACE INTO codex(enemy,record) VALUES(?,?)',chart.id,JSON.stringify(next))
+          if (next.clears > (old?.clears ?? 0)) {
+            const grant = this.sql.exec('INSERT OR IGNORE INTO first_clears VALUES(?,?) RETURNING enemy',chart.id,now)
+            if (grant.toArray().length) keeper.skillPoints++
+          }
+          this.sql.exec('UPDATE keeper SET revision=?, points=?',++keeper.revision,keeper.skillPoints)
+          this.sql.exec('UPDATE attempts SET finished=?, receipt=? WHERE id=?',now,digest,body.attempt)
+        }
+      }
+      const rows = this.sql.exec('SELECT enemy,record FROM codex').toArray()
+      const enemies = Object.fromEntries(rows.map(({enemy,record})=>[enemy,JSON.parse(record)]))
+      return reply({character:{...keeper,version:1,enemies}})
+    })
+  }
+}

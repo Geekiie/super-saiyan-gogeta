@@ -1,0 +1,64 @@
+.rh-passport {
+  --port-ink:#101f2e;
+  --port-line:#ddbd8059;
+  --port-gold:#edcb8c;
+  --port-pale:#fff3d8;
+  background:var(--port-ink); color:var(--port-pale);
+  width:min(30em,94vw); max-width:94vw; max-height:94dvh;
+  border:1px solid #ddba78; padding:2em 2.1em 1.45em;
+  font:clamp(15px,1.14vw,22px)/1.45 Barlow,sans-serif;
+  box-shadow:inset 0 0 0 4px #0b1724,inset 0 0 0 5px var(--port-line),0 2em 7em #03080ea8;
+  scrollbar-width:thin; scrollbar-color:#a38a5f transparent; overscroll-behavior:contain
+}
+.rh-passport::backdrop {background:#050d18bd;backdrop-filter:blur(5px)}
+.rh-passport :is(.rp-heading,.rp-actions,.rp-session,.rp-keeper){display:flex;align-items:center}
+.rh-passport .rp-heading{gap:.95em}
+.rh-passport .rp-heading svg{height:3.9em;width:3.46em;color:var(--port-gold)}
+.rh-passport small{display:block;color:var(--port-gold);font-size:.75em;letter-spacing:.16em;font-weight:650;text-transform:uppercase}
+.rh-passport :is(h2,h3){font:normal 2.1em/1.06 Georgia,serif;letter-spacing:-.034em;margin:.1em 0 0;text-transform:none}
+.rh-passport h3{font-size:1.9em;overflow-wrap:anywhere}
+.rh-passport :is(.rp-close,.rp-link,.rp-leave){font-weight:600;color:var(--port-gold);min-height:2.2em}
+.rh-passport .rp-close{position:absolute;top:.53em;right:.65em;font:normal 1.58em/1 Georgia,serif;width:1.34em;min-height:1.34em}
+.rh-passport button:hover{transform:none}
+.rh-passport :is(.rp-close,.rp-link,.rp-leave):hover{color:var(--port-pale)}
+.rh-passport button.rh-gold{height:auto;padding:.8em 1em;font-size:1em;line-height:1.22}
+.rh-passport:is(.rp-pad) :focus,.rh-root .rh-passport :is(input,button):focus-visible {outline:2px solid #ffdfa0;outline-offset:3px}
+.rh-passport .rp-body{margin-top:1.32em;border-block:1px solid var(--port-line);padding:1.28em 0;position:relative}
+.rh-passport .rp-body:before,.rh-passport .rp-body:after{content:"";position:absolute;background:var(--port-gold);height:.32em;width:.32em;transform:rotate(45deg)}
+.rh-passport .rp-body:before{top:-.18em;left:0}
+.rh-passport .rp-body:after{bottom:-.18em;right:0}
+.rh-passport p{font:1.11em/1.53 Georgia,serif;margin:0}
+.rh-passport .rp-actions{gap:1.15em;flex-wrap:wrap;margin-top:1.4em}
+.rh-passport .rp-actions .rh-gold{min-width:min(13em,100%);flex-grow:1}
+.rh-passport .rp-help{font:normal .98em/1.45 Barlow,sans-serif;color:#cad8df;margin-top:1.06em}
+.rh-passport .rp-leave{margin:1em auto 0}
+.rh-passport .rp-status{color:#ffdb95;margin-top:1em;overflow-wrap:anywhere}
+.rh-passport .rp-body:not(:has(> [data-rp]:not([hidden]))) .rp-status{margin-top:0}
+.rh-passport .rp-status:empty{display:none}
+.rh-passport #rh-passport-retry{margin-top:.6em}
+.rh-passport label{display:block;font-size:1em;color:var(--port-pale);font-weight:600}
+.rh-passport input:not([type]){font:normal 1.2em/1.2 Georgia,serif;width:100%;min-width:0;background:#071523;padding:.57em .72em;
+  color:var(--port-pale);border:1px solid var(--port-line);margin-top:.5em;user-select:text}
+.rh-passport .rp-owner{color:#c5d4dc;overflow-wrap:anywhere}
+.rh-passport .rp-owner bdi{color:var(--port-pale);font-weight:600}
+.rh-passport .rp-keeper{margin-top:1.15em;gap:.9em}
+.rh-passport .rp-keeper canvas{display:block;width:38%;height:auto;image-rendering:pixelated;
+  background:radial-gradient(ellipse closest-side,#ae945b55 0%,transparent 98%);margin-left:-.86em}
+.rh-passport .rp-keeper [data-rp]{flex:1;min-width:0}
+.rh-passport .rp-keeper .rp-help{margin-top:.56em}
+.rh-passport .rp-keeper .rh-gold{width:100%;margin-top:.95em}
+.rh-passport .rp-details{color:#e0c488;margin-top:.5em;font-size:.96em;letter-spacing:.055em}
+.rh-passport .rp-session{gap:1.28em;flex-wrap:wrap;margin-top:.8em}
+.rh-passport .rp-session label{display:flex;align-items:center;gap:.58em;font-size:.95em;color:#e2e7e6;cursor:pointer}
+.rh-passport input[type=checkbox]{accent-color:#e5bb71;width:1em;height:1em}
+@media(max-width:440px), (max-height:510px) {
+ .rh-passport{padding:1.3em 1.4em .95em;font-size:15px}
+ .rh-passport .rp-heading svg{width:2.9em;height:auto}
+ .rh-passport :is(h2,h3){font-size:1.76em}
+ .rh-passport .rp-body{margin-top:.92em;padding:.95em 0}
+ .rh-passport .rp-actions{margin-top:1em;gap:.58em;justify-content:center}
+ .rh-passport .rp-leave{margin-top:.5em}
+ .rh-passport .rp-keeper{margin-top:.7em}
+ .rh-passport .rp-keeper canvas{width:31%}
+ .rh-passport .rp-actions .rp-link{padding:.4em}
+}

@@ -18,6 +18,7 @@ const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome'
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows']})
 const errors=[]
+const selections=new WeakMap()
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const shot=(page,id)=>page.screenshot({path:path+'/'+id+'.png'})
 async function open(code) {
@@ -27,15 +28,16 @@ async function open(code) {
   page.on('pageerror',e=>{if(errors.length<3) console.error(e); errors.push(e.message)})
   page.on('websocket',socket=>{
     if (!socket.url().startsWith('ws://127.0.0.1:')) errors.push('Unexpected external socket')
+    socket.on('framesent',({payload})=>{
+      if (!mixed || typeof payload!=='string' || !payload.startsWith('{')) return
+      const m=JSON.parse(payload)
+      if (m.type==='haven' && m.op==='ready' && m.chart) selections.set(page,m.chart)
+    })
   })
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
   // Observe the scheduled source time, not internal judge state. Synthetic
   // timing is a regression fixture. It says nothing about human play feel.
-  await page.addInitScript(mixed=>{
-    if (mixed) {
-      const random=crypto.getRandomValues.bind(crypto)
-      crypto.getRandomValues=b=>b instanceof Uint32Array && b.length===1?b.fill(123):random(b)
-    }
+  await page.addInitScript(()=>{
     const real=AudioBufferSourceNode.prototype.start
     window.songs=[]
     AudioBufferSourceNode.prototype.start=function(...args){
@@ -55,7 +57,7 @@ async function open(code) {
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-  },mixed)
+  })
   await page.goto(url)
   await page.fill('#nickname',code?'Rowan':'Aster')
   if (code) {
@@ -104,22 +106,32 @@ CircleSize:7
 }
 async function play(p,number){
   await p.waitForFunction(()=>window.songs.length>0)
+  if (mixed) {
+    const selection=selections.get(p)
+    assert.equal(selection?.weapon,number?'hammer':'daggers')
+    assert.ok(Number.isInteger(selection.seed))
+  }
   const notes=imported?[{time:1504,lane:0},{time:2005,lane:2},{time:2515,lane:4,end:3010},{time:3515,lane:6}]:
-    mixed?arrange(chart,{weapon:number?'hammer':'daggers',seed:123}).notes:
+    mixed?arrange(chart,selections.get(p)).notes:
     quick?chart.notes.slice(0,chart.phrases[0].count):chart.notes
   await p.evaluate(({notes,keys})=>{
     window.frameTimes.length=0
     window.scheduled=[]
     for(const n of notes) for(const [type,at] of [['keydown',n.time],['keyup',n.end??n.time+75]]) {
-      const code='Key'+keys[n.lane]
+      const code=keys[n.lane]===' '?'Space':'Key'+keys[n.lane]
       setTimeout(()=>{
         window.scheduled.push(window.elapsed()-at)
         window.dispatchEvent(new KeyboardEvent(type,{code,key:code.at(-1).toLowerCase(),bubbles:true}))
       },Math.max(0,at-window.elapsed()))
     }
   },{notes,keys:imported?'SDF JKL':'DFJK'})
+  await p.waitForFunction(()=>window.elapsed()>860)
+  const lanes=await p.locator('canvas[aria-label^="Rhythm lanes"]:visible').boundingBox()
+  const {width,height}=p.viewportSize()
+  assert.ok(Math.abs(lanes.x-width*.039125)<1 && Math.abs(lanes.width-width*.2835)<1)
+  assert.ok(Math.abs(lanes.height-height*.92)<1)
+  console.log('Note field',lanes)
   if (!number) {
-    await p.waitForFunction(()=>window.elapsed()>860)
     await shot(p,'onset')
     if (!quick && !imported) {
       for (const [t,id] of [[8100,'attack'],[12600,'guard'],[33200,'hold'],[53500,'coda'],[55530,'finish'],[56500,'release']]) {
@@ -158,6 +170,9 @@ try {
   const pages=[p,q].filter(Boolean)
   await shot(p,'worlds')
   await p.click('#haven-world')
+  await p.waitForSelector('#rh-return')
+  await shot(p,'town')
+  await Promise.all(pages.map(x=>x.click('#rh-return')))
   await Promise.all(pages.map(x=>x.waitForSelector('#rh-start')))
   await p.waitForTimeout(1100)
   if (imported) for (const x of pages) await loadSong(x)
@@ -176,6 +191,7 @@ try {
     await p.selectOption('#rh-phrase','4')
     await p.click('#rh-rehearse')
     await p.waitForFunction(()=>window.songs.length>1)
+    await p.waitForSelector('.rh-play')
     assert.match(await p.locator('.rh-foot').textContent(),/Brass on the wind/)
     await p.waitForFunction(()=>window.elapsed()>24010)
     await p.keyboard.down('f')

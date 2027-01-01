@@ -242,8 +242,8 @@ function crown(g, box, next, change, combo) {
 
 function dimensions(width, height, dpr, lanes, preview, settings) {
   const area = preview ? width : width*.44
-  const w = Math.round((preview?width*.80:width*.35)*clamp(settings.laneWidth ?? 1,.7,1.25))
-  const position = clamp(settings.highwayPosition ?? 0,0,1)
+  const w = Math.round((preview?width*.80:width*.35)*clamp(settings.laneWidth ?? .81,.7,1.25))
+  const position = clamp(settings.highwayPosition ?? .25,0,1)
   const left = Math.max(0,Math.round((area-w)*position))
   const origin = preview ? 0 : Math.round(.08*height)
   const u = Math.min(w/330, height/780)
@@ -254,7 +254,7 @@ function dimensions(width, height, dpr, lanes, preview, settings) {
   const footer = Math.min(h-hit-keyH,112*u)
   const shape = settings.noteShape || 'gem'
   const noteH = Math.min(lane * (shape==='circle' ? .95 : 1.18),
-    u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? 1,.6,1.5))
+    u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? .8,.6,1.5))
   const noteW = Math.max(1,lane - Math.min(lane*.06,4*u))
   const colors = settings.colorblind ? ['#61dcff','#ffbf45'] :
     [swatch(settings.offenseColor,'#51ceff'),swatch(settings.defenseColor,'#ff766c')]
@@ -523,7 +523,7 @@ export function createHighway(ctx,parent) {
     queued.length = 0
     if (events.length>24) events.splice(0,events.length-24)
     const {w,h,edge,lane,top,hit:lineY,keyH,noteW,noteH,colors} = box
-    const velocity = (lineY-top)/Math.max(1,settings.approach ?? 1600)
+    const velocity = (lineY-top)/Math.max(1,settings.approach ?? 2220)
     const yAt = ms => lineY-(ms-time)*velocity
     const cutoff = time+(lineY-top+noteH)/velocity
     let next, first = Infinity, change

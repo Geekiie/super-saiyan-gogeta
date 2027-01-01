@@ -252,6 +252,7 @@ export function createEnsemble(state, callbacks = {}) {
     get partnerWeapon() { return s.attempt?.partnerWeapon },
     get invited() { return !!s.invite },
     get privateInvite() { return !!s.invite?.practice },
+    get worldTime() { const sample=best(); return sample?now()+sample.offset:Date.now() },
     get rtt() { return best()?.rtt ?? null }
   }
 }

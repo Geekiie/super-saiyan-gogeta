@@ -74,25 +74,41 @@ export function createRaster(T, width, height, pivotX, pivotY, palette) {
     }
   }
 
+  // Face cels already include the light in their palette. Protect those
+  // pixels from procedural highlights, even on an exposed ear or fringe.
+  let stamped
+  function stamp(runs,u,v) {
+    const cx=pivotX+Math.round(u),cy=pivotY+Math.round(v)
+    stamped??=new Uint8Array(surface.length)
+    for(let i=0;i<runs.length;i+=4){
+      const left=cx+runs[i],row=cy+runs[i+1]
+      const start=Math.max(0,left),end=Math.min(width,left+runs[i+2])
+      if(start>=end||row<0||row>=height)continue
+      const at=row*width
+      surface.fill(runs[i+3],at+start,at+end)
+      stamped.fill(1,at+start,at+end)
+    }
+  }
   // Artist-selected high edge, including flying cloth and narrow tines.
   function light() {
     const gold=colors.rim
     for(let row=1;row<height-1;row++){
       let i=row*width+1
       for(const end=i+width-2;i<end;i++){
-        if(surface[i] && !surface[i-width] && (!surface[i-1] || surface[i+width]))surface[i]=gold
+        if(surface[i] && !surface[i-width] && !stamped?.[i] && (!surface[i-1] || surface[i+width]))surface[i]=gold
       }
     }
   }
 
   function draw(artist,pose) {
     surface.fill(0)
+    stamped?.fill(0)
     at()
     const anchors=artist(brush,pose)
     light()
     texture.needsUpdate=true
     return anchors
   }
-  const brush={at,dot,line,poly}
+  const brush={at,dot,line,poly,stamp}
   return {texture,width,height,pivotX,pivotY,draw}
 }

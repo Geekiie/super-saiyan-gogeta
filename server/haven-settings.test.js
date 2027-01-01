@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaults, normalizeSettings, rebind, calibration, audibleTime } from '../game/haven/settings.js'
 
+test('the inset layout migrates only stock zoom settings and never changes judgement offsets',()=>{
+  const prior={approach:1600,laneWidth:1,noteSize:1,highwayPosition:0,audioOffset:44,inputOffset:-17}
+  const revised=normalizeSettings(prior)
+  assert.deepEqual([revised.approach,revised.laneWidth,revised.noteSize,revised.highwayPosition],[2220,.81,.8,.25])
+  assert.equal(revised.audioOffset,44)
+  assert.equal(revised.inputOffset,-17)
+  assert.equal(normalizeSettings({approach:1020}).approach,1020)
+  assert.equal(normalizeSettings({...revised,approach:1600}).approach,1600)
+})
+
 test('fresh layouts bind one unique key per lane and never share mutable keys', () => {
   const a = defaults(), b = defaults()
   for (let k=4; k<=7; k++) {

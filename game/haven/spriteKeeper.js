@@ -6,8 +6,9 @@ const palette={
   boot:'632f36',leather:'90402b',seam:'bd6334',bark:'422438',
   teal0:'102136',teal1:'153c50',teal2:'16606c',teal3:'2c9291',teal4:'61bda7',
   crimson:'8a1a34',red:'de252a',silk:'ff5330',fire:'ffa641',
-  cheek:'c9624c',skin:'f5965b',light:'ffd49c',brow:'381832',hair:'302037',
-  lock:'563144',lustre:'a1554b'
+  shade:'924552',cheek:'c9705d',skin:'efaa78',light:'ffc897',lip:'8d4846',brow:'381832',
+  lash:'24182b',iris:'153549',glint:'16857f',eyeWhite:'ffe4c7',
+  hair:'2e1a32',lock:'633242',lustre:'ab5551'
 }
 export const keeperColors=palette
 export const partnerColors={...palette,
@@ -15,92 +16,136 @@ export const partnerColors={...palette,
   teal3:'934c95',teal4:'fd93c1',hair:'6d3947',lock:'a85d56',lustre:'ffbb72',sky:'ffa7ee'
 }
 
-function head({at,poly:p,line:l,dot:d},x,y,turn,blink) {
-  at(x,y,turn)
-  // Face, temple, ear and single visible eye.
-  p('ink',-8,-7,7,-6,11,-2,11,2,12,4,11,5,10,8,5,10,-6,8,-9,3)
-  p('cheek',-6,-4,8,-4,10,0,10,3,11,4,10,5,9,8,4,9,-5,7)
-  p('skin',-4,-2,9,-2,9,4,11,4,8,7,3,7,0,5)
-  p('light',5,0,9,-1,9,3,11,4,9,5,8,8,4,8,2,5)
-  l('cheek',3,4,6,5)
-  l('brow',5,0,9,1)
-  if(!blink){
-    d('ivory',4,1,5,4)
-    d('ink',6,1,3,4)
-    d('teal3',7,4,2)
-    d('shine',6,1)
-  }else l('brow',5,2,8,3)
-  l('brow',8,6,9,6)
-  // Windswept layered haircut. The raised tuft and earring hold the silhouette.
-  p('ink',-11,-4,-15,-5,-10,-8,-12,-10,-5,-10,-9,-14,-2,-13,3,-11,5,-15,7,-11,11,-10,14,-5,11,-6,13,0,9,-2,8,-3,4,1,5,-3,1,4,0,7,-4,6,-6,9,-8,5,-14,6,-11,2,-16,2)
-  p('hair',-13,-4,-8,-7,-10,-8,-1,-9,-5,-12,2,-10,6,-12,6,-9,10,-9,12,-6,9,-8,11,-3,7,-6,5,-2,6,-6,1,1,0,4,-3,3,-6,6,-6,2,-11,4,-9,0,-13,1,-8,-4)
-  p('lock',-10,-5,-4,-8,0,-8,-2,-11,3,-9,7,-9,9,-6,4,-7,5,-5,0,-5,-4,-2,-3,-5)
-  l('lustre',-9,-6,-5,-7)
-  d('lustre',-1,-6,3)
-  d('lustre',5,-8,2)
-  l('lock',-8,0,-4,-2)
-  l('lustre',-11,2,-9,1)
-  l('bone',-6,-11,-3,-11)
-  p('cheek',-2,1,1,2,1,6,-1,5)
-  d('light',-2,1,2)
-  d('gold',-2,5,2,2)
-  d('sun',-2,5)
-  d('sky',-2,7,1,2)
-}
+const {PI,cos,sin,min,max,round,abs}=Math
+const unit=x=>max(0,min(1,x))
+const mix=(a,b,t)=>a+(b-a)*t
+function ease(t){t=unit(t);return t*t*(3-2*t)}
 
-function scarf({at,poly:p,line:l},x,y,t,wake,together) {
-  at(x,y)
-  // Wind phases travel along each free end from the knot out to its tip.
+// Twin streamers start together at the knot. The long tail lags a lunge
+// while the shorter one lifts, with a warm edge along each turning fold.
+function ribbons({at,line:l},x,y,t,ready,rush,together) {
+  at(x-5,y)
   for(let k=0;k<2;k++){
-    const end=(k?43:52)-(together?11:0)
+    const size=(k?32:40)-(together?8:0)
+    const span=mix(k?12:21,size+(k?3:6)+rush*9,ready)
     const path=[]
-    for(let j=0;j<=end;j++){
-      const u=j/end
-      const y=(k?2:7)+(k?1:17)*u-9*Math.sin(Math.PI*u) +
-        u*(4*Math.sin(t*4-j*.14+k)+3*Math.sin(t*5-j*.24))-u*wake*8+(together?u*6:0)
-      path.push([Math.round(-j-3),Math.round(y)])
+    for(let i=0;i<=size;i++){
+      const u=i/size, wave=t*4-u*5.3+k*2
+      const fold=sin(wave)
+      const dx=-span*u+3*sin(u*PI*2)*(1-ready)
+      const dy=u*mix(k?13:23,k?-2:15,ready)-ready*(8*sin(PI*u)+u*rush*13)+
+        u*(fold*4+sin(wave*1.5)*2)
+      path.push([dx,min(-y-5,dy),fold])
     }
-    for(let j=0;j<end;j++){
-      const [u,v]=path[j],[a,b]=path[j+1]
-      const width=Math.min(k?6:4,end-j+1)
-      const fold=Math.sin(t*4-j*.14+k)
-      l('ink',u,v-1,a,b+width)
-      l('crimson',u,v,a,b+width-1)
-      if(width>2)l(fold<-.2?'silk':'red',u,v,a,b+width-3)
-      if(fold<-.65)l('fire',u,v,a,b)
-      if(j===end-7 || j===end-9)l('gold',u,v,a,b+width-2)
+    for(let pass=0;pass<3;pass++) for(let i=1;i<=size;i++){
+      const [u,v,f]=path[i],[a,b]=path[i-1]
+      const w=min(k?5:6,size-i+2)
+      if(!pass)l('ink',a,b,u,v,w+2)
+      else if(pass===1)l('crimson',a,b,u,v,w)
+      else {
+        l(f<-.35?'silk':'red',a,b-1,u,v-1,max(1,w-2))
+        if(f<-.64)l('fire',a,b-2,u,v-2)
+      }
+    }
+    for(const i of [size-6,size-4]){
+      const [u,v]=path[i]
+      l('gold',u-1,v-2,u+1,v+1)
     }
   }
-  p('crimson',-7,-4,5,-3,12,0,7,5,-6,7,-10,2)
-  p('red',-8,-3,-3,-4,6,-2,11,0,4,2,1,4,-10,1)
-  l('silk',-6,-2,5,0,2)
-  l('fire',-4,-3,0,-2)
-  l('silk',0,3,7,1)
 }
 
-function leg({at,poly:p,line:l,dot:d},hipX,hipY,kneeX,kneeY,heelX,heelY,far) {
+function collar({at,poly:p,line:l,dot:d},x,y,rush) {
+  at(x,y-1,.04+rush*.12)
+  p('ink',-12,-6,-4,-4,2,-3,9,-4,11,0,5,5,-4,5,-11,2,-13,-1)
+  p('crimson',-11,-5,-5,-3,1,-2,8,-3,10,0,4,4,-4,4,-10,1,-12,-1)
+  p('red',-11,-4,-5,-3,3,-1,9,-2,7,1,2,2,-5,1,-10,0)
+  l('silk',-9,-3,-3,0,2)
+  l('fire',-10,-4,-7,-3)
+  l('silk',2,2,8,0)
+  d('fire',7,0,2)
+}
+
+function leg({at,line:l,poly:p,dot:d},hipX,hipY,kneeX,kneeY,heelX,heelY,far,lift) {
   at()
-  const cloth=far?'teal0':'teal1', bright=far?'teal1':'teal2'
-  l('ink',hipX,hipY,kneeX,kneeY,11)
-  l(cloth,hipX,hipY,kneeX,kneeY,8)
-  l(bright,hipX+2,hipY+1,kneeX+3,kneeY-1,3)
-  l('ink',kneeX,kneeY,heelX,heelY,9)
-  l('bark',kneeX,kneeY,heelX,heelY,7)
-  l(far?'boot':'leather',kneeX-1,kneeY+2,heelX-2,heelY,3)
-  l(far?'leather':'seam',kneeX+2,kneeY+4,heelX+2,heelY,1)
-  at(kneeX,kneeY)
-  p('ink',-6,-3,4,-4,6,-2,4,3,-1,5,-5,2)
-  p('leather',-5,-2,4,-3,5,-1,2,2,-1,3,-4,1)
-  l('seam',-3,-2,3,-3)
-  l(far?'brass':'gold',-4,0,4,-1)
-  d('sun',1,-1)
-  at(heelX,heelY)
-  p('ink',-4,-3,4,-2,5,0,10,1,11,4,-5,4)
-  p(far?'boot':'leather',-3,-2,3,-2,5,1,8,1,10,3,-4,3)
-  l('bark',-3,2,3,2)
-  l(far?'brass':'gold',-3,-2,3,-1)
-  d('seam',6,1,3)
-  d('bone',8,1)
+  l('ink',hipX,hipY,kneeX,kneeY,10)
+  l(far?'black':'edge',hipX,hipY,kneeX,kneeY,8)
+  l(far?'edge':'wash',hipX-1,hipY,kneeX-1,kneeY-2,3)
+  l('ink',kneeX,kneeY,heelX,heelY,8)
+  l(far?'black':'bark',kneeX,kneeY,heelX,heelY,6)
+  l(far?'bark':'boot',kneeX-1,kneeY,heelX-1,heelY,4)
+  l(far?'boot':'leather',kneeX-2,kneeY,heelX-2,heelY)
+  at(kneeX,kneeY+1,-.25*(heelX-kneeX)/10)
+  p('ink',-6,-4,3,-4,5,-2,4,4,-4,5,-6,2)
+  p('bark',-5,-3,3,-3,4,-1,3,3,-3,4,-5,2)
+  p(far?'boot':'leather',-5,-3,3,-3,4,-1,2,1,-4,1)
+  l(far?'leather':'seam',-4,-2,2,-2)
+  d(far?'brass':'gold',-3,-1,2,2)
+  if(!far)d('sun',-3,-1)
+  at(heelX,heelY,lift)
+  p('ink',-4,-5,3,-5,4,-2,8,-1,10,1,10,4,-5,4,-5,2,-4,0)
+  p(far?'bark':'boot',-3,-4,2,-4,3,-1,8,0,9,2,-4,2)
+  p(far?'boot':'leather',-3,-4,2,-4,3,0,7,0,8,1,2,1,-3,-1)
+  l(far?'leather':'seam',-3,-3,2,-3)
+  l('black',0,2,7,2)
+  d('bone',4,0,3)
+  if(!far)d('ivory',5,0,2)
+}
+
+function coat({at,poly:p,line:l,dot:d},hx,hy,sx,sy,ready,fly,twist,t) {
+  // Three independent flaps open over the stepping leg. The embroidered
+  // hem follows the coat's leading plane when it catches the wind.
+  const spread=round(mix(13,24,ready)+9*fly)
+  const hem=round(min(-hy-4,15-ready*(5+10*fly+2*sin(t*4))))
+  const tail=round(min(8-10*fly,-hy-13))
+  const flap=round(min(12-6*fly,-hy-6))
+  at(hx,hy)
+  p('ink',-8,-10,3,-6,13,3,14,flap-1,6,flap+1,-2,5,-10,tail+6,-21,tail+4,-spread-4,hem)
+  p('teal0',-7,-9,3,-5,12,4,13,flap-2,6,flap,-2,4,-10,tail+4,-20,tail+2,-spread-2,hem)
+  p('teal2',0,-6,4,-4,12,flap-2,6,flap,1,7)
+  l('gold',7,flap-1,12,flap-3)
+  p('ink',-7,0,3,-3,7,flap,-3,flap+3,-10,flap+1)
+  p('bone',-6,0,2,-2,6,flap-1,-3,flap+2,-9,flap)
+  p('shell',-3,0,1,0,4,flap,-2,flap+1,-5,flap)
+  p('ivory',-1,2,1,2,3,flap,0,flap)
+  l('brass',-6,flap-1,4,flap-2)
+  l('gold',-2,flap-1,3,flap-2)
+  const a=-spread-4
+  p('ink',-8,-14,-14,-7,a+5,hem-9,a-2,hem-5,a-4,hem+2,a+3,hem-1,
+    a+10,tail+2,a+4,tail+4,-12,tail+8,-5,5,-2,-2)
+  p('teal1',-8,-12,-13,-6,a+5,hem-8,a-1,hem-4,a-2,hem,a+3,hem-2,
+    a+12,tail+1,a+7,tail+4,-12,tail+6,-6,5,-3,0)
+  p('teal2',-8,-11,-11,-6,a+5,hem-8,a,hem-4,a-1,hem-2,a+5,hem-5,
+    a+13,tail+1,-12,tail+5,-9,4,-6,-1)
+  p('teal3',-9,-8,a+5,hem-7,a+1,hem-5,a+10,hem-6,-11,0,-14,-1)
+  l('teal4',a+4,hem-6,a+10,hem-7)
+  l('gold',a+8,tail+2,-13,tail+4)
+  l('gold',-13,tail+4,-9,3)
+  l('sun',-13,tail+3,-12,tail+2)
+  // Rotate the shoulder/hip seam with the action. Shoulder twists reveal
+  // more or less of the cream shirt beneath the leather bandolier.
+  const theta=Math.atan2(sx-hx,hy-sy),length=Math.hypot(sx-hx,hy-sy)
+  at(hx,hy,theta)
+  const top=-length,w=round(8+twist)
+  p('ink',-8,2,-w-2,top+5,-6,top-3,6,top-4,w+2,top+4,7,1,2,4)
+  p('teal1',-7,1,-w-1,top+5,-5,top-2,6,top-3,w+1,top+4,6,1,2,3)
+  p('bone',-5,top,7,top,8,top+5,5,0,-4,0)
+  p('shell',-4,top+2,7,top+2,7,top+6,4,-2,-2,-2)
+  p('ivory',0,top+3,5,top+3,6,top+8,2,top+9)
+  l('teal0',4,top+3,5,-2,2)
+  l('gold',4,top+3,5,-2)
+  l('ink',-6,top+3,6,-2,5)
+  l('leather',-6,top+3,6,-2,3)
+  l('seam',-5,top+3,6,-3)
+  d('brass',-1,top+6,3,3);d('gold',-1,top+6,2,2)
+  at(hx,hy,-.1-.12*twist)
+  p('ink',-10,-3,8,-3,9,3,-9,4)
+  p('boot',-9,-2,7,-2,8,2,-8,3)
+  l('seam',-8,-2,7,-2)
+  d('brass',2,-3,6,6);d('gold',2,-3,5,5);d('ivory',2,-3,3)
+  d('teal0',3,-2,3,3)
+  d('ink',-10,-2,7,8);d('boot',-9,-1,5,6)
+  d('leather',-9,-1,5,3);d('seam',-9,-1,5)
+  d('gold',-7,1,1,2)
 }
 
 function blade({at,poly:p,line:l,dot:d},x,y,angle,reach) {
@@ -192,103 +237,176 @@ function dagger({at,poly:p,line:l,dot:d},x,y,angle,far){
   d('sky',3,-1,2,2)
 }
 
-function sleeve({at,line:l,dot:d,poly:p},x,y,ex,ey,hx,hy,far) {
+function arm({at,line:l,poly:p,dot:d},sx,sy,ex,ey,hx,hy,far) {
   at()
-  l('ink',x,y,ex,ey,11)
-  l(far?'teal0':'teal2',x,y,ex,ey,8)
-  l(far?'teal1':'teal3',x-3,y,ex-3,ey,2)
-  l('ink',ex,ey,hx,hy,9)
-  l(far?'bark':'boot',ex,ey,hx,hy,7)
-  l('leather',ex,ey-2,hx,hy-2,3)
-  const dx=hx-ex,dy=hy-ey
-  at(ex,ey,Math.atan2(dy,dx))
-  p('ink',-3,-6,4,-6,6,0,4,5,-3,4)
-  p(far?'wash':'bone',-2,-5,3,-5,4,2,-2,3)
-  p(far?'leather':'shell',-2,-4,0,-5,2,-4,2,1,-2,1)
-  l('gold',3,-4,3,3)
-  at(hx,hy,Math.atan2(dy,dx))
-  d('ink',-4,-4,7,8)
-  d(far?'boot':'leather',-3,-3,5,6)
-  d('gold',-5,-3,2,6)
-  d('seam',-2,-2,3,2)
-  d('bone',-1,-2,2)
+  l('ink',sx,sy,ex,ey,10)
+  l(far?'teal0':'teal1',sx,sy,ex,ey,8)
+  l(far?'teal1':'teal2',sx-1,sy,ex-1,ey,5)
+  l(far?'teal2':'teal3',sx-2,sy,ex-2,ey,2)
+  l('ink',ex,ey,hx,hy,8)
+  l(far?'bark':'boot',ex,ey,hx,hy,6)
+  l(far?'boot':'leather',ex,ey-1,hx,hy-1,3)
+  l(far?'leather':'seam',ex,ey-2,hx,hy-2)
+  const dir=Math.atan2(hy-ey,hx-ex)
+  at(ex,ey,dir)
+  p('ink',-3,-5,2,-5,4,-2,3,4,-3,4)
+  p(far?'bark':'boot',-2,-4,1,-4,3,-2,2,3,-2,3)
+  l(far?'brass':'gold',1,-4,2,3)
+  if(!far)d('sun',1,-4,2)
 }
 
+function gauntlet({at,poly:p,dot:d,line:l},x,y,angle,far) {
+  at(x,y,angle)
+  p('ink',-5,-5,2,-5,4,-3,4,3,1,5,-5,4)
+  p(far?'bark':'boot',-4,-4,2,-4,3,-2,3,3,1,4,-4,3)
+  p(far?'boot':'leather',-3,-4,2,-4,3,0,0,1,-3,0)
+  l(far?'leather':'seam',-2,-3,2,-3,2)
+  l('brass',-4,-4,-4,3,2)
+  l(far?'brass':'gold',-4,-4,-4,0)
+  d('bone',0,-3,2)
+}
+
+function pauldron({at,line:l,poly:p,dot:d},x,y,angle) {
+  at(x,y,angle)
+  p('ink',-7,-2,-3,-6,3,-6,6,-3,6,3,1,6,-7,4)
+  p('bone',-6,-2,-3,-5,3,-5,5,-3,5,2,1,5,-6,3)
+  p('shell',-6,-2,-3,-5,2,-5,4,-2,2,1,-2,2,-6,1)
+  p('ivory',-5,-2,-2,-5,1,-5,3,-2,-1,-1,-5,0)
+  l('brass',-6,3,1,5)
+  l('gold',-5,2,1,4)
+  l('gold',1,4,4,2)
+  for(const u of [-3,1]){
+    d('brass',u,1,2,2)
+    d('sun',u,1)
+  }
+}
+
+// Keep the pommel fixed in the hand while the weapon rotates out of
+// depth. Foreshorten the shaft more than the hammer's broad iron faces.
+function drawFromDepth(brush,reach,width){
+  if(reach===1 && width===1)return brush
+  const size=v=>max(1,round(v*width))
+  return {
+    at:brush.at,
+    line(c,x,y,u,v,w=1){brush.line(c,x*reach,y*width,u*reach,v*width,size(w))},
+    dot(c,x,y,w=1,h=1){brush.dot(c,x*reach,y*width,size(w),size(h))},
+    poly(c,...p){
+      for(let i=0;i<p.length;i+=2){p[i]*=reach;p[i+1]*=width}
+      brush.poly(c,...p)
+    }
+  }
+}
+
+// The sharp edge remains hidden until the drawing hand clears the hip.
+function sling({at,line:l,poly:p,dot:d},x,y,weapon,pull){
+  if(weapon==='daggers'){
+    for(const side of [-1,1]) {
+      at(x+8*side,y+15,-side*.39)
+      l('ink',0,-7+pull*9,0,12,5)
+      l('brass',0,-6+pull*9,0,11,3)
+      l('teal0',0,2,0,10,2)
+      l('gold',-3,0,3,0,2)
+    }
+    return
+  }
+  at(x-2,y+10,.55+pull*.35)
+  l('ink',0,-23,0,26,6);l('boot',0,-22,0,25,4)
+  l('ink',-6,-10,6,-10,4);l('gold',-6,-10,6,-10,2)
+  l('teal0',0,-5,0,22,4);l('teal3',-1,-5,-1,22)
+  d('gold',-2,-23,5,3);d('sky',-1,-22,3,2)
+  d('gold',-2,23,4,2)
+}
+
+// Poses author the mechanical differences between attacks. The combat
+// clock still supplies aim, point of contact and the lunge along the lane.
+// Each row offsets the hip, shoulder, fist, front knee and trailing foot.
+const forms=[
+  //   hipX, hipY, spine, fistX, fistY, kneeX, kneeY, back, lift, twist
+  [       3,    4,     4,    -1,     1,     3,     0,   -4,    0,   -.7], // falling cut
+  [       0,   -3,    -3,     2,    -3,    -1,    -5,   -3,    2,    .6], // rising cut
+  [       3,    5,     5,     5,    -7,     6,    -1,   -7,    1,    -1], // thrust
+  [      -1,    2,     1,     1,    -3,    -1,    -2,    6,    0,   1.5], // return
+  [       0,   -1,     2,     1,    -4,    -3,   -11,   -4,   12,    -1], // leap
+  [       1,    2,    -4,     2,    -7,     2,    -3,    4,    0,   1.3], // riposte
+]
 export function drawKeeper(brush,pose) {
-  const {at,poly:p,line:l,dot:d}=brush
-  const {t,lean,drop,step,wake,arm,angle,reach,blink,fall}=pose
-  const baseX=Math.round(lean*.5),hipY=-28+Math.round(drop)
-  const sx=baseX+Math.round(lean),sy=hipY+Math.round(21*(1-Math.cos(lean*.025)))-17
-  const stance=Math.round(5*step)
-  const lift=Math.round(6*Math.max(0,Math.sin(step*Math.PI)))
-  leg(brush,baseX+4,hipY,11+baseX+stance,-17+drop*.66,12+stance,-4-lift,true)
-  leg(brush,baseX-4,hipY,-7+baseX*.5,-16+drop*.5,-14-stance,-4,false)
-  const knives=pose.weapon==='daggers',heavy=pose.weapon==='hammer'
-  const fx=sx+(knives?19:16),fy=sy+(knives?4:7)+arm*.33
-  if(knives)dagger(brush,fx,fy,-.72-angle*.51,true)
-  sleeve(brush,sx+6,sy+1,sx+11,sy+9,fx,fy,true)
-  // Split tail and wind-tossed mantle.
-  at(baseX,hipY)
-  const trail=Math.round(3*Math.sin(t*4)+wake*6)
-  p('ink',-11,-15,6,-11,13,7,16,11,7,17,-2,11,-11,17,-18,13,-26,16,-20,6,-28,4,-16,-4)
-  p('teal0',-10,-8,6,-9,13,6,14,11,7,15,-4,8,-14,14,-21,13)
-  p('teal2',-3,-4,5,-6,11,9,8,13,0,8)
-  l('gold',8,11,13,9)
-  p('ink',-8,-17,-16,-9,-29,-4-trail,-38,2-trail,-25,3-trail,-32,10,-23,9,-16,15,-8,12,-1,0)
-  p('teal1',-9,-15,-18,-6,-34,0-trail,-22,1-trail,-27,8,-20,7,-15,14,-10,11,-2,0)
-  p('teal2',-10,-11,-18,-4,-29,0-trail,-20,0-trail,-26,7,-14,3,-15,12,-8,8,-4,0)
-  p('teal3',-12,-9,-26,0-trail,-17,-2-trail,-23,4,-11,-2)
-  l('gold',-23,6,-16,3)
-  l('gold',-16,3,-14,9)
-  l('teal4',-14,-5,-30,-1-trail)
-  p('shell',-8,-4,-3,0,-6,9,-10,12,-15,8)
-  p('bone',-7,-3,-5,1,-8,10,-10,11)
-  l('brass',-8,8,-12,7)
-  // Main coat follows the line of the spine.
-  at(baseX,hipY,lean*.043)
-  p('ink',-10,-18,-6,-23,7,-22,11,-17,9,-12,8,2,0,6,-10,2)
-  p('teal2',-9,-18,-6,-22,6,-21,10,-16,8,-10,7,2,0,4,-9,2)
-  p('bone',-7,-19,7,-19,9,-16,6,-3,-6,-2)
-  p('shell',-8,-18,6,-19,9,-16,7,-13,8,-11,3,-7,5,-5,-4,-5)
-  p('ivory',-4,-17,7,-16,7,-12,1,-13,-2,-10)
-  l('teal0',1,-18,4,-4,2)
-  l('gold',3,-17,6,-6)
-  l('boot',-8,-13,7,-5,3)
-  l('seam',-6,-12,6,-6)
-  l('ink',-8,-1,7,-3,6)
-  l('leather',-8,-1,7,-3,4)
-  l('gold',-7,-2,7,-4)
-  d('brass',2,-6,5,6)
-  d('gold',3,-5,4,4)
-  d('teal1',4,-4,2,2)
-  d('boot',-10,-2,6,6)
-  d('leather',-10,-2,6,3)
-  d('gold',-8,-1)
-  head(brush,sx+2,sy-12,lean*.022+fall*.33,blink)
-  scarf(brush,sx,sy-5,t,wake,pose.together)
-  // Leading spaulder and vambrace rotate independently from the weapon.
-  // Keep the point clear of the paving on downward swings, including
-  // recovery from a low guard. The wrist rises as the blade rotates.
-  const hx=sx+13+Math.round(wake*3)
-  const lowest=heavy?21*Math.cos(angle)+47*Math.sin(angle):Math.sin(angle)*(reach+2)
-  const hy=Math.min(sy+12+Math.round(arm),-Math.ceil(lowest)-(fall?1:3))
-  if(heavy)hammer(brush,hx,hy,angle)
-  else if(knives)dagger(brush,hx,hy,angle,false)
-  else blade(brush,hx,hy,angle,reach)
-  sleeve(brush,sx-6,sy,sx-3+wake*3,sy+12+arm*.45,hx,hy,false)
-  at(sx-6,sy,lean*.03)
-  p('ink',-7,-3,-2,-7,4,-6,7,-2,7,4,1,7,-8,4)
-  p('bone',-6,-3,-2,-6,4,-5,6,0,6,3,0,5,-7,3)
-  p('shell',-6,-2,-2,-5,3,-4,4,-1,-1,2,-6,1)
-  p('ivory',-5,-2,-2,-5,2,-4,3,-2,-3,0)
-  l('brass',-7,2,1,5)
-  l('gold',-6,2,1,4)
-  l('gold',1,4,5,2)
-  d('brass',-2,0,3,3)
-  d('sun',-1,0,2,2)
-  // Pass the true contact point back to lighting, including elevation of
-  // the wrist near the ground. The curved knife tip has its own offset.
+  const {t,lean,drop,step,wake,arm:armOffset,reach,blink,fall,weapon,attack=0,swing=10}=pose
+  const knives=weapon==='daggers',heavy=weapon==='hammer'
+  const ready=unit(pose.stance??1), gather=sin(ready*PI)
+  const transfer=ease((ready-.2)/.64)
+  const uncoil=ease((ready-.34)/.58)
+  const scale=pose.reduced?.28:1
+  const hit=ready*scale*(1-fall)*ease((swing+.017)/.098)*
+    (1-ease((swing-(heavy?.2:knives?.064:.105))/(knives?.21:.265)))
+  const dodge=pose.evade?hit:0
+  const brace=pose.guard&&!pose.evade?hit:0
+  const stumble=pose.miss?hit:0
+  const force=pose.guard||pose.miss?0:hit
+  const [offset,sink,spine,reachX,reachY,kneeX,kneeY,trail,lift,twist]=forms[attack]??forms[0]
+  const push=unit(step+force*.2)
+  const travel=unit(.65*wake+force*.5)
+  const spin=twist*force+brace*.8-dodge
+  const high=(attack===4 && !heavy)?force:0
+  const bx=round(lean*.39*ready+offset*force-4*dodge-3*stumble)
+  const by=min(-13,-28+round(drop+gather*2+sink*force+ready*1.35+3*dodge))
+  const bend=lean*ready+spine*force+gather*6+5*fall+stumble*4
+  const sx=bx+round(bend), sy=by-16+round(16*(1-cos(bend*.062)))
+  const tilt=Math.atan2(sx-bx,by-sy)
+  const farFoot=round(mix(5,11,transfer)+7*push+5*dodge+3*brace-8*high)
+  const frontLift=round(5*gather+7*high+5*sin(PI*step))
+  const backLift=round(lift*force*(heavy?.2:.75)+2*dodge)
+  const rearFoot=round(-5-ready*8-6*push+trail*force-9*dodge+4*stumble-7*fall-8*high)
+  const foreKnee=round((bx+farFoot)*.53+4+ready*3+kneeX*force+3*brace)
+  const rearKnee=round((bx+rearFoot)*.54+1-3*ready+2*spin+3*fall)
+  leg(brush,bx+3,by,foreKnee,(by-5)*.5+kneeY*force-frontLift*.25-5*fall,
+    farFoot,-4-frontLift,true,.08*frontLift)
+  leg(brush,bx-3,by,rearKnee,(by-6)*.5-backLift*.4+2*fall,rearFoot,-4-backLift,false,.049*backLift)
+
+  // A descending blade may graze the paving but never cuts through it.
+  // The hammer's outer lip and the curled knife require different bounds.
+  const draw=ease((ready-.22)/.65)
+  const swingAim=heavy?min(pose.angle,(-sy-26)*.019):pose.angle
+  const aim=mix(swingAim,heavy?-.22:knives?.26:.19,fall)
+  const angle=mix(knives?-.65:heavy?-.89:-1.16,aim,draw)
+  const lip=sin(angle)*(angle<0?24:48)+21*abs(cos(angle))
+  const bottom=heavy?lip:knives?31*sin(angle)+4:sin(angle)*(reach+2)
+  const preGuard=unit((-angle-.75)*2)
+  const extension=heavy?1:knives?2:3
+  const readyX=16+push*extension+reachX*force+preGuard*(heavy?4:2)+spin*2+heavy*3+6*dodge
+  const readyY=12+armOffset*.69+reachY*force*.6+dodge*3+3*fall
+  const hx=min(35,sx+round(mix(-2,readyX,transfer)+12*gather+3*fall))
+  const hy=min(sy+round(mix(19,readyY,transfer)-12*gather),-Math.ceil(bottom)-(fall?1:3))
+  const back=uncoil
+  const fx=sx+round(mix(8,knives?19:heavy?10:14,back)-spin*2-3*dodge+push*3)
+  const fy=sy+round(mix(17,knives?5:heavy?9:6,back)+armOffset*.32+4*fall)
+  const offAngle=mix(-.82,-.94-angle*.46,draw)
+  const drawn=ease((ready-.20)/.35)
+  const grip=ease((ready-.08)/.18)
+  const depth=heavy?mix(.5,1,drawn):drawn
+  const gear=drawFromDepth(brush,depth,mix(.65,1,drawn))
+  const gripX=mix(sx-2,hx,grip),gripY=mix(sy+10,hy,grip)
+  if(!heavy && ready<.29) sling(brush,sx,sy,weapon,grip)
+  if(knives && drawn>0) dagger(gear,fx,fy,offAngle,true)
+  if(heavy && ready<.35) hammer(gear,gripX,gripY,angle)
+  arm(brush,sx+4,sy+2,sx+10,sy+10,fx,fy,true)
+  gauntlet(brush,fx,fy,offAngle,true)
+  ribbons(brush,sx,sy,t,uncoil,travel,pose.together)
+  coat(brush,bx,by,sx,sy,uncoil,travel,spin,t)
+  const headX=sx+round(1+3*push+2*fall+gather*2)
+  const headY=sy-11+round(1.2*abs(tilt)+2*fall)
+  const nod=tilt*.085+fall*.17+gather*.07
+  collar(brush,sx,sy,travel)
+  pose.heads.draw(brush,pose.partner?'partner':'keeper',headX,headY,0,blink,nod,force>.2||brace>.3)
+  const elbowX=sx+round(-5+transfer*3+force*(heavy?5:8)+spin*3-gather*4)
+  const elbowY=sy+round(11+armOffset*.4+reachY*force*.5-6*gather)
+  arm(brush,sx-5+spin*3,sy+1,elbowX,elbowY,hx,hy,false)
+  if(heavy && ready>=.35)hammer(gear,hx,hy,angle)
+  if(!heavy && drawn>0){
+    if(knives)dagger(gear,hx,hy,angle,false)
+    else blade(gear,hx,hy,angle,reach)
+  }
+  gauntlet(brush,hx,hy,Math.atan2(hy-elbowY,hx-elbowX),false)
+  pauldron(brush,sx-5+spin*3,sy+1,tilt*.65+spin*.08)
   const u=knives?30:heavy?35:reach-3,v=knives?-8:0
-  return {x:hx+u*Math.cos(angle)-v*Math.sin(angle),
-    y:-hy-u*Math.sin(angle)-v*Math.cos(angle)}
+  return {x:gripX+depth*(u*cos(angle)-v*sin(angle)),y:-gripY-depth*(u*sin(angle)+v*cos(angle))}
 }

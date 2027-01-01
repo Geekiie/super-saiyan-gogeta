@@ -335,7 +335,7 @@ export async function loadLibrary(files, {onWarning} = {}) {
         check(chart.notes.length <= notesLeft,'Import fewer notes at once.')
         notesLeft -= chart.notes.length
         ids.add(chart.id)
-        results.push({chart,audio:bytes})
+        results.push({chart,audio:bytes,source:buffer,audioPath:audio})
       } catch (error) { warn(error) }
     }
   }

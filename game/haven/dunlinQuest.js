@@ -1,0 +1,556 @@
+// Personal story at Dunlin. Story progress belongs to a keeper, even when two
+// keepers share a town. It has no authority over currency, rank or combat loot.
+// The caller owns storage and the action that opens a song or a rehearsal.
+const cast = {
+  tavi:['Tavi','Net maker'],
+  dessa:['Dessa','Stonecutter'],
+  cook:['Hob','Tavern cook'],
+  pilot:['Inga','Skiff pilot'],
+  trader:['Bram','Pear merchant'],
+  fishmonger:['Sella','Fishmonger'],
+  passenger:['Linn','A passenger'],
+  potter:['Perrin','Kiln hand'],
+  orro:['Orro','Road surveyor'],
+  villager:['Mile','Mill hand'],
+  dog:['Kettle','A wet spaniel']
+}
+const places = {
+  tavern:['The Knotted Oar','Hunter Tavern'], lock:['Shuttered lock','Lower grate'],
+  latch:['Latch road','Fare board'], market:['Pear market','Tide marks'],
+  mill:['Saffron Mill','The flour chute'], ferry:['Ferry landing','Mooring post'],
+  tower:['Sounding tower','The height book'], wick:['Wick End','A spoon tree'],
+  orchard:['Halfpenny orchard','A pear tree'], causeway:['Reedwake Causeway','The old crossing'],
+  board:['Hunter board','The Knotted Oar'],carving:['Name slab','The Knotted Oar']
+}
+
+// Routes are short, authored and measured relative to the same landmarks as
+// the scenery. A cycle includes two stopped actions and two smooth walks.
+// [home, x0, z0, x1, z1, start-facing, end-facing, action0, action1, period, phase]
+const routes = {
+  tavi:['tavi',-.2,.2,-.2,1.9,-1.7,1.65,'offer','work',61,0],
+  dessa:['dessa',0,-.13,-1.25,-.13,.2,-1.1,'chisel','listen',48,6],
+  pilot:['ferry',-1.65,.26,-1.65,2,-.28,2.5,'wave','work',51,4],
+  trader:['market',.25,-1.57,2.08,-.66,-.87,.8,'work','offer',45,4],
+  fishmonger:['market',-3.4,-.18,-3.37,1.72,1.3,.8,'offer','work',48,9],
+  passenger:['tavi',.76,-2.2,.76,-7.4,1.45,1.3,'fold','listen',34,2],
+  potter:['wick',1.6,-.26,3.95,-.26,-1.5,1.1,'listen','work',52,13],
+  orro:['tower',1.61,.79,5.61,.79,-.6,1.62,'work','wave',56,18],
+  dog:['lock',.22,1.8,.03,5.84,2.8,1.7,'sniff','listen',20,3]
+}
+
+function createSchedule() {
+  let site, marks, lastTime, volunteer=null
+  const actors=Object.keys(routes).map(id=>({
+    id,name:cast[id][0],role:cast[id][1],x:0,y:0,z:0,yaw:0,speed:0,action:'idle'
+  }))
+  const paused=new Map()
+  return function schedule(stage,time,player,talking,state) {
+    if (stage!==site) {
+      site=stage
+      marks=new Map(stage.landmarks.map(p=>[p.id,p]))
+      lastTime=null
+      volunteer=null
+      paused.clear()
+    }
+    const t=Number.isFinite(time)?time:0
+    if (lastTime!=null && t<lastTime) paused.clear()
+    const elapsed=lastTime==null ? 0 : Math.max(0,t-lastTime)
+    lastTime=t
+    for (const a of actors) {
+      const [home,x0,z0,x1,z1,yaw0,yaw1,act0,act1,period,phase]=routes[a.id]
+      const base=marks.get(home) ?? stage.spawn
+      const focus=a.id===talking
+      const seated=a.id==='tavi' && state.shared && !state.news
+      let offset=paused.get(a.id)??0
+      if (focus || seated) {
+        offset+=elapsed
+        paused.set(a.id,offset)
+      }
+      const local=((t-offset+phase)%period+period)%period
+      const second=local>=period/2
+      const length=Math.hypot(x1-x0,z1-z0)
+      const duration=length*(a.id==='dog'?.79:1.26)
+      const step=Math.max(0,1-(period/2-local%(period/2))/duration)
+      const progress=step*step*(3-2*step)
+      const f=second?1-progress:progress
+      a.x=base.x+x0+(x1-x0)*f
+      a.z=base.z+z0+(z1-z0)*f
+      a.y=stage.ground(a.x,a.z)
+      a.speed=length*6*step*(1-step)/duration
+      a.yaw=step>0 ? Math.atan2(x1-x0,z1-z0)+(second?Math.PI:0) : second?yaw1:yaw0
+      a.action=step>0?'walk':second?act1:act0
+      // A public appeal brings Linn out immediately. In private she has to
+      // keep working until the crew gets a signed wage. Let her cross on foot.
+      if (a.id==='passenger' && marks.has('ferry') && (state.news==='public'||state.signed)) {
+        if (!volunteer) {
+          const ferry=marks.get('ferry')
+          const road=[[-5.24,5],[ferry.x,5],[ferry.x,ferry.z-.75],[ferry.x+1.5,ferry.z-.75]]
+          volunteer={x:a.x,z:a.z,leg:elapsed>0?0:road.length,road}
+        }
+        const v=volunteer, {road}=v
+        let distance=focus?0:elapsed*1.25
+        while (v.leg<road.length && distance>0) {
+          const [x,z]=road[v.leg], dx=x-v.x,dz=z-v.z
+          const left=Math.hypot(dx,dz), f=left?Math.min(1,distance/left):1
+          v.x+=dx*f
+          v.z+=dz*f
+          if (f===1) v.leg++
+          distance-=left
+        }
+        const next=road[v.leg]
+        a.x=next?v.x:road.at(-1)[0]
+        a.z=next?v.z:road.at(-1)[1]
+        a.y=stage.ground(a.x,a.z)
+        a.speed=next?1.25:0
+        a.action=next?'walk':second?'offer':'wave'
+        a.yaw=next?Math.atan2(next[0]-a.x,next[1]-a.z):-1.15
+      }
+      if (focus || seated) {
+        a.speed=0
+        a.action=seated?'sit':a.id==='dog'?'listen':'talk'
+        if (focus && Number.isFinite(player?.x+player?.z))
+          a.yaw=Math.atan2(player.x-a.x,player.z-a.z)
+      } else if (a.speed===0) {
+        if (chain(state) && !state.letters && a.id==='dog') a.action='wave'
+        if (state.news==='public' && !state.crew && a.id==='fishmonger') a.action='wave'
+        if (state.news==='private' && !state.crew && a.id==='trader') a.action='offer'
+        if (state.spoons && !state.solved && a.id==='potter') a.action='listen'
+        if (state.paid && a.id==='pilot') a.action='bow'
+      }
+    }
+    return actors
+  }
+}
+
+// Persistent fields are intentionally small. Derived objectives, inventory,
+// dialogue cursors, other players, positions and result packets are transient.
+const flags=['manifest','fareboard','lock','drowned','link','braced','assisted',
+  'freed','crossing','letters','shared','crew','signed','paid','spoons','wet','solved','dog',
+  'tower','mill','rumor','learned','enlisted']
+function restore(saved) {
+  const state={version:1,fare:null,news:null,lessons:0}
+  for (const flag of flags) state[flag]=false
+  if (!saved || saved.version!==1) return state
+  for (const flag of flags) state[flag]=saved[flag]===true
+  if (['passage','work'].includes(saved.fare)) state.fare=saved.fare
+  if (Number.isInteger(saved.lessons) && saved.lessons>=0 && saved.lessons<=15)
+    state.lessons=saved.lessons
+  state.braced&&=state.link
+  state.assisted&&=state.braced
+  state.crossing&&=state.freed
+  state.letters&&=state.assisted||state.freed
+  state.shared&&=state.letters
+  if (state.shared && ['public','private'].includes(saved.news)) state.news=saved.news
+  state.crew&&=!!state.news
+  state.signed&&=state.crew
+  state.paid&&=state.signed
+  state.solved&&=state.spoons&&state.wet
+  return state
+}
+
+const lessons=[
+  [0,'The first toll','The middle pans go first. Tap as each sword reaches the brass line. Listen for the little bell just before my answer.'],
+  [2,'Antlers lowered','Catch that pan! Shields use the same keys as swords. Miss a shield and you lose health. Two catches in a row win back the lead.'],
+  [4,'Brass on the wind','The kettle has a trick to it. Hold from the first flash until the tail reaches the line. Lift your finger right on the last knock.'],
+  [6,'Whitewater','Carry this tray with both hands. Side by side means strike together. It gets heavier on the way back.']
+]
+const letter='“Dessa, could you measure him again? I think I’ve done the sleeves too short.”'
+const witness=s=>s.news==='public'?'Sella at the smoked eel stall':'Bram at the pear market'
+const chain=s=>s.freed||s.assisted
+const nameKnown=s=>s.manifest||s.fareboard
+function objective(s) {
+  if (s.paid) return (s.spoons||s.wet)&&!s.solved ? spoonHint(s) : 'The crew has wages. The families will decide when to sail.'
+  if (s.signed) return 'Take Inga’s pay sheet to Dessa by the Knotted Oar.'
+  if (s.crew) return 'Bring the pledge to Inga at the ferry landing in the southeast.'
+  if (s.news) return 'Speak to '+witness(s)+'.'
+  if (s.shared) return 'Decide with Dessa who should hear the news.'
+  if (s.letters) return 'Take the letters to Tavi at the fish steps.'
+  if (chain(s)) return 'Follow the west bank north. Check the grate at the shuttered lock.'
+  if (s.braced) return 'Finish the crossing with Dessa, or face the Bellhart again.'
+  if (s.link) return 'Show the broken link to Dessa by the Knotted Oar.'
+  if (s.drowned) return 'Ask Tavi about the hoofprint, or return to the causeway.'
+  if (nameKnown(s)||s.lock) return 'Take the southern bridge east to Reedwake Causeway.'
+  if (s.fare) return 'Ask Dessa by the Knotted Oar about the number on the brass.'
+  if (s.enlisted) return 'Follow the paper boats north to the grate at the shuttered lock.'
+  return 'Speak to Tavi at the fish steps, or follow the paper boats.'
+}
+function spoonHint(s) {
+  return s.solved?'Perrin can hear the old intake again.':
+    s.wet?'Tell Perrin in Wick End what the wet handle means.':
+    'Compare the spoons at the orchard across the canal.'
+}
+
+function journal(s) {
+  const rows=[]
+  function add(id,title,text,complete) {rows.push({id,title,text,complete:!!complete})}
+  add('fare','A fare for the dead',s.fare?'Tavi gave me half a brass ticket. The number is twenty-four.':
+    'Paper boats leave the fish steps and float inland.',s.fare)
+  if (s.fare||s.enlisted||s.lock||nameKnown(s)||s.drowned||s.link||chain(s))
+    add('ticket','The twenty-fourth ticket',chain(s)?(s.freed?'The Bellhart sprang free as the link gave way.':
+      'Dessa took the strain while I struck the last note.'):objective(s),chain(s))
+  if (chain(s)) add('flour','An answer in flour',s.news?
+    (s.news==='public'?'I rang the public bell. The fund froze and the crews came.':
+      'The families heard first. Their stipends are safe for now.'):objective(s),s.news)
+  if (s.news) add('ledger','The widow’s ledger',s.paid?
+    'The first watch has a wage. No boat leaves until the families agree.':objective(s),s.paid)
+  if (s.learned||s.lessons) add('hooks','Supper on four hooks',s.lessons===15?
+    'Four pans, four hooks. Hob has put my place at the Low Table.':
+    'Practice with Hob inside the Knotted Oar. '+lessons.filter((_,i)=>s.lessons&(1<<i)).length+' of 4 phrases mastered.',s.lessons===15)
+  if (s.spoons||s.wet) add('spoons','The spoons at Wick End',spoonHint(s),s.solved)
+  if (s.dog||s.tower||s.mill||s.rumor) add('customs','Things worth remembering',[
+    s.dog&&'Kettle can hear the mill through the lock.',
+    s.tower&&'Arrivals write their names under bridges.',
+    s.mill&&'A wheel can lift a boat by answering a bell.',
+    s.rumor&&'A wet spoon can find a buried inlet.'
+  ].filter(Boolean).join(' '),true)
+  return rows
+}
+function inventory(s) {
+  const items=[]
+  function item(id,name,text) { items.push({id,name,text}) }
+  if (s.fare) item('token','Passenger brass','Half a dovetailed ticket numbered 24. Tavi keeps its mate.')
+  if (s.fareboard) item('rubbing','Fare board rubbing','The last entry reads “Tavi, line boy, age ten.”')
+  if (s.link) item('link','Split link','The ferry chain bears the same dovetail as the passenger brass.')
+  if (s.letters) item('letters','Barley letters',letter)
+  if (s.crew&&!s.paid) item('pledge',s.signed?'Signed watch bill':'Crew pledge',s.news==='public'?
+    'A market tithe to replace the frozen fund.':'An advance on the autumn pear barges.')
+  if (s.paid) item('stamp','First watch seal','A fare earned from working the first paid watch.')
+  if (s.solved) item('spoon','Perrin’s spoon','Mine has a hole for a string. It whistles in a draught.')
+  if (s.lessons===15) item('cup','Low Table cup','A loop of boat string holds it fast in a rising tide.')
+  if (s.crossing) item('print','The crossing','A print of the Halfpenny under the arch, one light for each soul aboard.')
+  return items
+}
+
+// Every option is generated from the current keeper's facts. Only its public
+// identifier and label reach the UI. A stale click cannot apply a past choice.
+function conversation(id,s) {
+  const opt=(id,label,next,changes,action)=>({id,label,next,changes,action})
+  const leave=opt('leave','Take leave')
+  const duel=opt('duel','Meet the Bellhart',null,null,['duel'])
+  const practice=(i,label,changes)=>opt('practice-'+i,label,null,changes,['practice',{phrase:i}])
+  const tune=opt('tune','Check the timing',null,null,['tuning'])
+  const page=(text,...choices)=>({text,choices:choices.filter(Boolean)})
+  const fare=opt('fare','What does a crossing cost?','fare')
+  const go=opt('go','Keep walking')
+  const wait=opt('wait','Let me think.')
+  if (id==='tavi') return {
+    hello:()=>{
+      if (s.paid) return page('I’ve got my first watch. First job is to catch the line. If my hands shake, stand behind me, will you?',!s.fare&&fare,
+        opt('print',s.crossing?'I saw the boat.':'How’s your mother?','coat'),leave)
+      if (s.shared) return page(s.news?'I’ve written back. The ink ran a bit. Can she still read my name?':
+        'Dessa knows about the money. Ask her who we can tell. I need a minute to remember my mother’s voice.',
+        opt('coat','What will you tell her?','coat'),!s.fare&&fare,leave)
+      if (s.letters) return page('That bundle. She tied my lunch up the same way. If you pull the short end it all comes apart.',
+        opt('hand','Let him pull the short end.','read',{shared:true}),wait)
+      if (chain(s)) return page('Something’s come up through the grate! Follow the west bank north, past both bridges. I’ll keep the steps clear.',!s.fare&&fare,leave)
+      if (s.drowned && !s.link) return page('I pulled you out by your scarf. See the wet hoofprint? Plant your feet there next time. Listen for the bell before you move.',
+        practice(0,'Try the first toll.'),duel,!s.fare?fare:leave)
+      if (s.link) return page('The link on your belt has a notch. Same shape as a passenger’s brass. Show it to Dessa by the Knotted Oar.',!s.fare&&fare,duel,leave)
+      if (!s.fare) return page('One way, or shall I cut you a return? The paper’s free. Fold it into a boat and it’ll find your people.',
+        opt('passage','A place for someone I miss.','brass',{fare:'passage'}),
+        opt('work','Have you got work?','work',{fare:'work'}),
+        opt('paper','Why are the boats going inland?','boats'))
+      return page(nameKnown(s)?'I was ten. Mum tossed me the rope. One foot on the quay and the boat was gone. I still wake up with my hand out.':
+        'Dessa cut the names into the tavern wall. Ask her who bought number twenty-four. I can’t bear to ask her myself.',
+        opt('boats','Why are the boats going inland?','boats'),duel,leave)
+    },
+    fare:()=>page('For you? Fold one for the ones we’re waiting for. I’ll split the brass along the seam.',
+      opt('passage','Fold a ticket.','brass',{fare:'passage'}),leave),
+    work:()=>page('Find the snag that’s holding the ferry chain. Start with the stonecutter by the Knotted Oar. Here, take the passenger half.',
+      opt('brass','Turn the brass over.','brass')),
+    brass:()=>page('Twenty-four. Hold on to that. My mother checks them on the way back.',
+      opt('mother','Your mother pilots the ferry?','mother'),go),
+    mother:()=>page('Nera. You can tell it’s her even in fog. When she calls us aboard, the white hart comes all the way down for its salt.',go),
+    boats:()=>page('They head for the shuttered lock. My mother used to say that’s where the water goes to listen.',!s.fare&&fare,go),
+    read:()=>page('“Could you measure him again?” I’m taller than Dessa now. Look at the date on this one. She wrote to me this morning.',
+      opt('sit','Sit beside him.','coat'),go),
+    coat:()=>page(s.crossing?'You saw her lights too? All twenty-three? I always thought the last one was my own reflection.':
+      'I’ve taken the string off this bundle. If I mark my height on it, she’ll know how long to make the sleeves.',go)
+  }
+  if (id==='dessa') return {
+    hello:()=>{
+      if (s.paid) return page('First watch has been paid. The rest is up to the families. My wife always took the bow. I’ve kept her place.',
+        opt('manifest','Who was on the ferry?','names',{manifest:true}),leave)
+      if (s.signed) return page('A tide and a half’s pay for each hand, even if the gate stays shut. Inga’s signed for the whole crew.',
+        opt('seal','Witness the first watch.','paid',{paid:true}),wait)
+      if (s.crew) return page('Take the pledge to Inga on the southeast landing. No one takes a watch on an empty promise.',leave)
+      if (s.news) return page(s.news==='public'?
+        'Volunteers all down the quay. The pensions stopped at the first bell. Sella sells smoked eel. Ask her about the market tithe.':
+        'Every family knows. None of them can afford to put down a day’s work. Ask Bram in the pear market about paying a crew.',
+        opt('consent','When do we sail?','consent'),leave)
+      if (s.shared) return page('I cut my wife’s name in that hull. I started the fund. If I ring for survivors, every pension stops tonight. Could we pay the families to crew the watch?',
+        opt('public','Ring the public bell?','public'),opt('private','Tell the families privately?','private'),wait)
+      if (s.letters) return page('I know the hand. Nera always left the tops of her eights open. Let Tavi read them before we go any further.',leave)
+      if (chain(s)) return page('I felt the link go through the soles of my boots. Try the grate north of the high bridge, on this bank. Take a dry cloth.',leave)
+      if (s.link) return page('Hold that link up to the light. See the dovetail? I can brace the gate for the last few beats. Stay on your feet and give me 70% accuracy.',
+        practice(9,'Finish with Dessa’s help.',{braced:true}),duel,
+        opt('manifest','Whose mark is that?','names',{manifest:true}))
+      return page('I’ve cut twenty-three names for that boat. Every year Tavi lays another fare on my table. Every year I give it back.',
+        opt('manifest',s.fare?'My ticket says twenty-four.':'Was someone left out?','names',{manifest:true}),
+        opt('tips','How do I help the hart?','tips'),leave)
+    },
+    names:()=>page('Twenty-two fares and Nera, the pilot. Tavi went ashore for the line. Number twenty-four belongs to him. The bell is still calling him aboard.',
+      opt('tips','Where’s that bell?','tips'),go),
+    tips:()=>page('Take the low bridge east. Hear the white hart out to the last chord. Wear it down and take your swing at the chain on its antler.',duel,go),
+    public:()=>page('The bell brings volunteer hands by sundown. It also stops the stipends tonight. Sella may know a way to feed them. Shall I ring?',
+      opt('ring','Ring it. I’ll find Sella.','rang',{news:'public'}),opt('return','What else can we do?','hello'),wait),
+    private:()=>page('We can tell the families one by one. Their stipends keep coming. We’ll have no volunteers until Bram can promise a wage. Are you sure?',
+      opt('quiet','Tell the families first.','quiet',{news:'private'}),opt('return','What else can we do?','hello'),wait),
+    rang:()=>page('Hear the shutters opening? Tell Sella I’ll give up my share of the market tithe. We’ll need more than that.',go),
+    quiet:()=>page('I’ll start with Linn. See Bram about wages. His pears won’t bruise themselves on the way upriver.',go),
+    consent:()=>page('We ask every household first. My wife crossed once without saying goodbye. I won’t take anyone else that way.',go),
+    paid:()=>page('Here’s your seal. This time I get to cut the names of the living. When the families agree to sail, put yours beside mine.',go)
+  }
+
+  if (id==='cook') {
+    const drill=i=>practice(lessons[i][0],'Practice “'+lessons[i][1]+'”',{learned:true})
+    const explain=i=>opt('hook-'+i,(s.lessons&(1<<i)?'✓ ':'')+['Strike','Guard','Hold and release','Chords'][i],'lesson'+i,{learned:true})
+    const pages={
+      hello:()=>page(s.lessons===15?'The Low Table’s set. That cup with the extra string is yours. Still feel like a round?':
+        'Four pans. Four hooks. If you can get supper up the steps you can manage a stag. Pick a hand to start with.',
+        opt('hooks','Show me the four hooks.','hooks',{learned:true}),tune,leave),
+      hooks:()=>page('Try a short phrase. Stay on your feet with 70% accuracy and the hook is yours. No penalty for trying again.',
+        explain(0),explain(1),opt('more','Kettle and tray','more')),
+      more:()=>page('Mind your knuckles. The kettle swings and the tray takes two hands.',
+        explain(2),explain(3),opt('hooks','Back to the pans','hooks'))
+    }
+    for (let i=0;i<4;i++) pages['lesson'+i]=()=>page(lessons[i][2],drill(i),opt('hooks','Try another hook.','hooks'),leave)
+    return pages
+  }
+
+  if (id==='pilot') return {
+    hello:()=>{
+      if (s.signed) return page(s.paid?'Every hand got a wage, even the boy who stayed ashore. I offered him a place at my elbow. Said he’d think about it.':
+        'My mark’s on the watch bill. Dessa must witness it at the Knotted Oar. Keep it above the spray.',duel,leave)
+      if (s.crew) return page(s.news==='public'?'Sella’s pledged the market tithe? Then I can pay the net menders all winter.':
+        'Pear freight paid in advance. Clever. I can put the families on the watch without taking food from their tables.',
+        opt('sign','Will you sign for the crew?','sign',{signed:true}),wait)
+      return page('I’ll row you as far as the old landing. The last stretch is yours. Long ago Nera left a pinch of salt there every night.',
+        duel,opt('why','Why salt?','salt'),leave)
+    },
+    salt:()=>page('A young white hart used to lick it off Tavi’s palm. I’ve seen its antlers in the fog these last nine years. It still comes for supper.',go),
+    sign:()=>page('I’ve signed for a watch. A crossing takes the consent of every family. Take that to Dessa, word for word.',go)
+  }
+  if (id==='fishmonger') return {
+    hello:()=>{
+      if (s.news==='public'&&!s.crew) return page('Dessa rang that bell. Now I’ve seven families asking for credit. I’d rather pay them to smoke the catch.',
+        opt('tithe','Can the market tithe cover wages?','tithe'),wait)
+      return page(s.news==='public'?'I promised a tenth of every eel. The boys here keep bringing me ones the length of my arm.':
+        'See that stripe of tar by the steps? At noon my stall used to be level with the water. Now I need a ladder to wash a knife.',
+        opt('rumor','Any other changes?','rumor',{rumor:true}),leave)
+    },
+    tithe:()=>page('One tenth of eel, loaf and pear. None of it leaves this quay until the last of the families has a wage. Get Inga to sign for it.',
+      opt('pledge','Take the market pledge.','pledge',{crew:true}),wait),
+    pledge:()=>page('Inga’s down at the southeast landing. Ask her to sign for every hand, even the ones who stay ashore.',go),
+    rumor:()=>page('At Wick End the kiln hands hang spoons in the trees. Touch the handles on a dry day. One will come away wet.',go)
+  }
+  if (id==='trader') return {
+    hello:()=>{
+      if (s.news==='private'&&!s.crew) return page('Dessa let me read one of the letters. I’ve got three barges of pears to move before first frost. Think the families would take the work?',
+        opt('advance','They’d need wages now.','advance'),wait)
+      return page(s.news==='private'?'We’ve a crew for autumn. I’ve already bought the straw for the crates. Cross your fingers the pears keep.':
+        'My pears go uphill in the empty charcoal carts. Coming down, the driver has to duck under spoons hung on strings.',
+        opt('rumor','Why spoons?','rumor',{rumor:true}),leave)
+    },
+    advance:()=>page('An advance against the autumn freight. Half today, half after the first watch. Take my pledge to Inga at the southeast landing.',
+      opt('pledge','Accept the advance.','pledge',{crew:true}),wait),
+    pledge:()=>page('If I gave you a pear for the walk, you’d put it in the same pocket as my pledge. Best get going.',go),
+    rumor:()=>page('Perrin says the old intake breathes straight up through the orchard. I never saw a tree take a breath.',go)
+  }
+
+  if (id==='potter') return {
+    hello:()=>s.solved?page('A little water comes through each night now. That spoon I gave you whistles in the draught. Hold it to your ear when the mill starts.',go):
+      s.wet?page('The orchard pear, you say? Our alder has a damp spoon too. Look. Both wet handles point toward the same spot.',
+        opt('solve','Trace the old intake.','solved',{spoons:true,solved:true}),wait):
+        page('I’ve taken down every spoon but three. Even when the leaves are still I hear a knock. Can you try the ones across the canal?',
+          opt('accept','Which tree?','tree',{spoons:true}),leave),
+    tree:()=>page('The pear in Halfpenny orchard. Follow the high bridge east and head south past the mill. Compare the handles, even if you hear nothing.',go),
+    solved:()=>page('Here’s the stone lip, under a hand of moss. I can feel the water. Keep the little spoon, will you? We can make the next pots with local clay.',go)
+  }
+  if (id==='wick') return {
+    hello:()=>page('Spoons hang from a low alder branch. Two pale handles, one dark. The dark one taps its neighbour. The leaves are still.',
+      opt('alder','Take the kiln road',null,null,['alder']),
+      opt('spoons','Compare with the orchard.','tree',{spoons:true}),go),
+    tree:()=>page(s.wet?'The dark spoon here points east. The one in the orchard points back. Perrin will want to see this.':
+      'A pear tree is scratched on the back. Cross the northern bridge and turn south at the mill for Halfpenny orchard.',go)
+  }
+  if (id==='orchard') return {
+    hello:()=>page('Three spoons hang from a pear branch. Two turn in the breeze. The dark one points west.',
+      opt('feel','Touch the handles.','wet',{wet:true}),go),
+    wet:()=>page(s.solved?'A bead of water runs down the handle. It smells of clay.':
+      'The dark one is soaking wet. An alder leaf is carved on its back. Find Perrin, the kiln hand at Wick End, west of the northern bridge.',go)
+  }
+  if (id==='lock') return {
+    hello:()=>s.letters?page('A few grains of barley flour cling to the grate. A bead of water lifts one grain against the current.',
+      opt('again','Read the first letter again.','again'),go):
+      chain(s)?page('The step below you is dry. A packet tied with string rises through the grate. There’s flour caught in the knot.',
+        opt('open','Unfold the paper.','first'),wait):
+        page(s.lock?'The chain tugs again. The bell answers from Reedwake Causeway, across the canal to the southeast.':
+          'The paper boats are collecting here. Each time a bell rings, the water lifts a finger’s width behind the grate.',
+          opt('watch','Look between the bars.','bars',{lock:true}),go),
+    bars:()=>page('A length of chain has caught against the chalk. Each time it pulls tight, a bell answers from Reedwake Causeway.',go),
+    first:()=>page('A child’s coat, measured nine years ago. '+letter,opt('more','Follow the string.','bundle',{letters:true})),
+    bundle:()=>page('A whole armful. The boy grows an inch on each sheet. The last is dated today. Nera has written “For Tavi, at the fish steps.”',go),
+    again:()=>page(letter,go)
+  }
+  if (id==='latch') return {
+    hello:()=>page('The fare board has been polished smooth by thumbs. At the bottom, a shallow slot the shape of half a coin.',
+      opt('trace',s.fare?'Fit the brass. Take a rubbing.':'Take a rubbing with chalk.','line',{fareboard:true}),go),
+    line:()=>page('The last stroke is barely there. “Twenty-four. Tavi, line boy, age ten. Paid in salt.” The next page bears a hoofprint.',go)
+  }
+  if (id==='board') return {
+    hello:()=>page(s.paid?'The first watch bill hangs from a nail. Tavi has signed the top line. A space beside it is just the width of your seal.':
+      'A fork of white antler has been sketched in chalk. Below it, two notices are pinned with the same rusty nail.',
+      opt('notice','Read the keeper’s notice.','bell'),
+      opt('kiln','Read the charcoal slip.','spoon',{rumor:true}),go),
+    bell:()=>page(chain(s)?'“Gate clear. Keep the lower steps dry. All mail to Tavi at the fish steps.” A fresh salt lick has been ordered for the hart.':
+      '“Keeper wanted at Reedwake Causeway. Free the chain. Leave the hart. Ask for Dessa by the tavern door.”',duel,go),
+    spoon:()=>page(s.solved?'Perrin has crossed out the offer and drawn a smiling spoon in its place.':
+      '“Anyone finding a wet spoon on a dry day, see Perrin at Wick End. Bring it on the branch.”',go)
+  }
+  if (id==='tavern'||id==='carving') return {
+    hello:()=>page(id==='carving'?'An unfinished slab bears the names of twenty-three people. The stone below the last name is worn smooth with handling.':
+      'Twenty-three names cut into the hull. The last is Nera, pilot of the Halfpenny. A space below is exactly wide enough for one more.',
+      opt('read','Read the chalk below.','chalk',{manifest:true}),go),
+    chalk:()=>page('“Number twenty-four, ashore with the line.” Someone has pencilled a height against it each summer. Tavi’s last mark is well above your shoulder.',go)
+  }
+  if (id==='causeway'||id==='ferry') return {
+    hello:()=>page(chain(s)?'Salt has worn a hollow in the wood. The mooring chain lies slack. A white shape turns between the reeds.':
+      'A bell rings over the reeds. The chain stirs, one link at a time. Something at the other end is pulling hard.',
+      duel,practice(0,'Rehearse the opening.'),go)
+  }
+  if (id==='passenger') return {
+    hello:()=>s.news?page(s.news==='private'&&!s.signed?
+      'If I take a watch I’ll lose half a day at the nets. Who’ll put supper on the table?':
+      'I’m on the next watch. I’ll keep these tickets dry from now on. My husband will want to see the lot.',leave):
+      page(
+      'Fold the sides in first. My husband used to make these for the little ones. I send him one each year.',
+      opt('fold','Float a boat.','fold',{enlisted:true}),leave),
+    fold:()=>page('It turns against the current and slips under the bridge. Follow this bank north. The boats gather at the shuttered lock.',go)
+  }
+  if (id==='dog') return {
+    hello:()=>page('Kettle presses an ear to the lock. One ear lifts. A slow knock, then another. Wet pawprints lead back to the grate.',
+      opt('listen','Put an ear to the stone.','listen',{dog:true}),go),
+    listen:()=>page(chain(s)?'The dog sneezes. There’s a dusting of flour on its nose.':
+      'A wheel creaks inside the stone. Kettle answers with two small sneezes.',go)
+  }
+  if (id==='orro'||id==='tower') return {
+    hello:()=>page(id==='orro'?'Lost? I’m measuring the way back. Turned round once so far. Twice, counting the time I set off backwards.':
+      'A height book lies open to a survey of the high bridge. Someone has ruled the waterline nine times in nine different places.',
+      opt('study','Study the underside of the bridge.','names',{tower:true}),go),
+    names:()=>page('A column of names, written upside down. You can read them in the water. In the marshes, people sign the underside of a bridge when they arrive.',go)
+  }
+  if (id==='mill'||id==='villager') return {
+    hello:()=>page(id==='mill'?'A bronze bell hangs from the mill brake. The grain in the chute jumps once for every turn.':
+      'Our wheel lifts grain. On the old survey there’s one that lifted boats. You’d need someone on the far side to turn the other half.',
+      opt('wheel','What connects the two wheels?','lift',{mill:true}),go),
+    lift:()=>page('Through a seam of isle chalk, a knock travels farther than a voice. A wheel that answers a boarding bell can lift a boat to the next shore.',go)
+  }
+  if (id==='market') return {
+    hello:()=>page(s.news==='public'?'The fishmongers have pinned a blank pay sheet to the stall. Sella keeps looking up at the bell.':
+      'A pear crate props up a chalkboard. Today’s prices are written above yesterday’s waterline.',
+      opt('rumor','Read the note in the corner.','rumor',{rumor:true}),go),
+    rumor:()=>page('“A whistling spoon for news of the old intake. Ask for Perrin by the kiln in Wick End.”',go)
+  }
+}
+
+const rooms={hooks:'cook',miller:'villager',wheel:'mill'}
+function roomRoster(stage) {
+  const actors=stage.landmarks.filter(p=>p.id==='cook'||p.id==='miller').map(({id,x,z})=>{
+    const kind=rooms[id]??id
+    return {id,x,z,name:cast[kind][0],role:kind,y:stage.ground(x,z),yaw:0,speed:0,action:'idle'}
+  })
+  return (id,player)=>{
+    for (const a of actors) {
+      const talking=(rooms[id]??id)===a.role
+      a.yaw=talking&&Number.isFinite(player?.x+player?.z)?
+        Math.atan2(player.x-a.x,player.z-a.z):a.x>0?-.4:.4
+      a.action=talking?'talk':a.id==='cook'?'tap':'work'
+    }
+    return actors
+  }
+}
+
+// The personal story only accepts completed results from the built-in score.
+// Imported songs, replays and ordinary rehearsals cannot advance the gate.
+// A survival opens one opt-in exception for Dessa's assisted last phrase.
+// Rehearsals retain source times but world.practice filters the phrase list.
+const phraseStarts=[0,8024,12020,15959,24021,32009,35999,40003,48028,51995]
+function consequence(s,result) {
+  const {chart,stats,practice,replay,duet,won}=result??{}
+  if (replay||chart?.id!=='bellhart'||chart.version!==1||chart.keys!==4||
+      chart.local||chart.tutorial||!stats||!Number.isFinite(stats.hp)||stats.hp<0||stats.hp>100||
+      !Number.isFinite(stats.accuracy)||stats.accuracy<0||stats.accuracy>1||
+      !Number.isInteger(stats.total)||stats.total<=0||stats.judged!==stats.total||
+      !Array.isArray(chart.notes)||!chart.notes.length||!Array.isArray(chart.phrases)||duet?.pending||
+      stats.total!==chart.notes.reduce((n,p)=>n+(p?.end==null?1:2),0)) return
+  if (practice) {
+    if (chart.seed!=null||stats.hp<=0||stats.accuracy<.7) return
+    const first=chart.notes[0]?.time
+    const phrase=phraseStarts.findLastIndex(t=>t<=first)
+    if (phrase<0||!chart.phrases.some(p=>p?.start===phraseStarts[phrase]&&p.count===chart.notes.length)||
+        chart.notes.at(-1)?.time>=(phraseStarts[phrase+1]??chart.duration)) return
+    const i=lessons.findIndex(([index])=>index===phrase)
+    if (i>=0) return {learned:true,lessons:s.lessons|(1<<i)}
+    if (phrase===9 && s.braced && !chain(s)) return {assisted:true}
+    return
+  }
+  if (chart.phrases.length!==phraseStarts.length||
+      !chart.phrases.every((p,i)=>p?.start===phraseStarts[i])||
+      chart.notes.length!==chart.phrases.reduce((n,p)=>n+p.count,0)) return
+  const victory=duet?.verified===true ? duet.victory===true : won===true&&stats.stamina===0
+  if (victory && stats.hp>0) return {freed:true,crossing:s.crossing||stats.fullCombo===true}
+  if (chain(s)) return
+  return stats.hp>0 ? {link:true} : {drowned:true}
+}
+
+export function createDunlinQuest({saved,onSave,onAction}={}) {
+  const state=restore(saved)
+  const schedule=createSchedule()
+  const interiors=new WeakMap()
+  let current=null
+  const snapshot=()=>({...state})
+  function apply(changes,event) {
+    if (!changes || !Object.keys(changes).some(k=>state[k]!==changes[k])) return false
+    Object.assign(state,changes)
+    onSave?.(snapshot(),event)
+    return true
+  }
+  const close=()=>{current=null;return null}
+  function open(id,page='hello') {
+    const actor=rooms[id]??id
+    if (!Object.hasOwn(cast,actor) && !Object.hasOwn(places,actor)) return close()
+    const [speaker,role]=cast[actor]??places[actor]
+    const node=conversation(actor,state)[page]()
+    const dialogue={id,speaker,role,text:node.text,choices:node.choices.map(({id,label})=>({id,label}))}
+    current={id,page,node,dialogue}
+    return dialogue
+  }
+  function choose(choiceId) {
+    const choice=current?.node.choices.find(c=>c.id===choiceId)
+    if (!choice) return current?.dialogue??null
+    const {id,page}=current
+    close()
+    apply(choice.changes,{type:'choose',id,page,choice:choiceId})
+    if (choice.action) onAction?.(...choice.action)
+    return choice.next?open(id,choice.next):null
+  }
+  function encounter(result) {
+    const changed=apply(consequence(state,result),{type:'encounter',song:'bellhart'})
+    if (changed) close()
+    return changed
+  }
+  return {
+    npcs(stage,timeSeconds,player) {
+      if (!interiors.has(stage))
+        interiors.set(stage,stage.landmarks.some(p=>p.id==='exit')?roomRoster(stage):null)
+      const room=interiors.get(stage)
+      return room?room(current?.id,player):schedule(stage,timeSeconds,player,current?.id,state)
+    },
+    talk:id=>open(id),choose,close,encounter,snapshot,
+    get dialogue(){return current?.dialogue??null},
+    get objective(){return objective(state)},
+    journal:()=>journal(state),inventory:()=>inventory(state),
+    get rewards(){return inventory(state).filter(i=>['stamp','spoon','cup','print'].includes(i.id))}
+  }
+}

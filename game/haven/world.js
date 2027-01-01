@@ -1,13 +1,13 @@
 // Runtime boundary for the encounter. The session survives live module swaps.
 // Only the last mounted view owns the song and its player input journal.
 export function createHaven(ctx) {
-  const {state,modules,renderer,sources}=ctx
+  const {state,modules,sources}=ctx
   const mod=name=>modules['haven/'+name+'.js']
   if (!state.settings.haven || typeof state.settings.haven!=='object' || Array.isArray(state.settings.haven))
     state.settings.haven=mod('settings').defaults()
   const settings=state.settings.haven
   const session=state.havenSession ??= {
-    tracks:[{chart:mod('bellhart').chart}], index:0, phase:'ready',
+    tracks:[{chart:mod('bellhart').chart}], index:0, phase:'town',
     audio:mod('transport').createTransport(), pressed:new Set(), holds:new Map(),
     owner:null, frozen:false, selecting:false, weapon:'longsword'
   }
@@ -16,8 +16,6 @@ export function createHaven(ctx) {
   const entry=()=>s.tracks[s.index]
   const events=new AbortController()
   const {signal}=events
-  const stage=mod('causeway').createCauseway(ctx)
-  const actors=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
   const bank=ctx.sfx.bank('arena')
   const bell=ctx.sfx.bank('haven')
   const records=mod('records').createRecords(mod('timing'))
@@ -31,6 +29,7 @@ export function createHaven(ctx) {
       s.verdict=result
       if (s.phase==='results' && s.result) {
         s.result.duet=result
+        explore.encounter(s.result)
         results.duet(result)
       }
     },
@@ -40,7 +39,8 @@ export function createHaven(ctx) {
     peerHit:event=>{ if (active() && s.plan.duet) actors.strike({...event,remote:true}) }
   })
   const hud=mod('hud').createHud(ctx,root,{
-    start:begin,back,select,practice,import:importSongs,
+    start:begin,back,select,practice,import:importSongs,solo:()=>prepare({chart:s.selected}),
+    explore:()=>{ if (s.phase==='ready' && !s.selecting && !ensemble.waiting) phase('town') },
     learn:()=>{
       const chart=mod('tutor').lesson(entry().chart)
       prepare({chart,practice:true,lesson:true,end:chart.duration})
@@ -53,6 +53,28 @@ export function createHaven(ctx) {
   })
   const highway=mod('highway').createHighway(ctx,root)
   const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
+  const explore=mod('explore').createExplore(ctx,root,s,ensemble,journeyAction)
+  const signIn=root.querySelector('#rh-passport')
+  const passport=ctx.localRooms && mod('passport').passportAvailable()?
+    mod('passport').createPassport(ctx,root,{changed(account,character){
+      signIn.textContent=character?'My keeper':account?'Create keeper':'Sign in'
+    }}):null
+  if (passport) {
+    signIn.hidden=false
+    signIn.onclick=()=>passport.open()
+  }
+  const claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text)})
+  const codex=mod('codex').createCodex(ctx,root,()=>claims.progress)
+  root.querySelector('#rh-codex').onclick=()=>codex.open()
+  const actors=explore.actors
+  const observer=mod('observe').createObserver(state,{
+    begin:actors.reset,end:actors.reset,strike:actors.strike,finish:actors.finish})
+  const setlist=mod('setlist')?.createSetlist?.(ctx,root,s,{select,import:()=>root.querySelector('#rh-files').click()})
+  if (setlist) {
+    const button=root.querySelector('#rh-library')
+    button.hidden=false
+    button.onclick=()=>setlist.open()
+  }
   const results=mod('results').createResults(ctx,root,{
     retry:()=>{const {replay,...plan}=s.plan; back(); prepare(plan)},
     replay:()=>{const plan={...s.plan,duet:false,loop:false,replay:s.judge.replay()}
@@ -77,7 +99,21 @@ export function createHaven(ctx) {
   function phase(name) {
     s.phase=name
     hud.phase(name)
+    if (name==='town') {focus=null;document.activeElement?.blur?.()}
+    explore.show(name==='town')
     if (name!=='results') results.hide()
+  }
+  function journeyAction(action,{phrase=0}={}) {
+    if (!current() || s.phase!=='town') return
+    if (action==='alder') return explore.enterAlder()
+    phase('ready')
+    if (action==='return' && (!ensemble.invited || ensemble.privateInvite)) return
+    select(0)
+    const {chart}=entry()
+    if (action==='duel' && !paired()) begin()
+    if (action==='tuning') tuning.open(chart.keys)
+    if (action==='practice') practice(chart.phrases[phrase].start,
+      chart.phrases[phrase+1]?.start??chart.duration,false,'')
   }
   function arrangement(chart,weapon=s.weapon) {
     if (!weapon || chart.local || weapon==='longsword') return chart
@@ -103,11 +139,15 @@ export function createHaven(ctx) {
       if (!tracks.length) throw Error(notices[0]||'Choose a 4–7 key osu!mania map and its recording.')
       s.tracks=[s.tracks[0],...tracks]
       select(1)
+      setlist?.refresh(notices)
       hud.status('Private practice · '+tracks.length+' arrangement'+(tracks.length===1?'':'s')+' on this device.')
-    } catch(error) {hud.status(error.message)}
+    } catch(error) {hud.status(error.message);setlist?.refresh([error.message])}
     finally {if (current()) s.selecting=false}
   }
   function back() {
+    explore.cancelWalk()
+    observer.stop()
+    actors.reset()
     s.request=null
     s.selecting=false
     s.frozen=false
@@ -140,14 +180,26 @@ export function createHaven(ctx) {
     } catch(error) {hud.status(error.message)}
   }
   async function prepare(plan) {
+    if (s.selecting || s.phase!=='ready') return
+    if (observer.watching && !plan.practice && !plan.replay) {
+      hud.status('Your partner is fighting the Bellhart. Watch at the east crossing or rehearse a phrase.')
+      return
+    }
     const token=s.request={}
     s.selecting=true
     s.plan=plan
     hud.status('')
     try {
-      await audio.prepare(entry(),sources)
+      const prepared=audio.prepare(entry(),sources)
+      phase('approach')
+      const [,arrived]=await Promise.all([prepared,explore.walkToHart()])
       if (!current()||s.request!==token) return
+      if (!arrived) throw Error('The path is blocked. Approach the east crossing on foot.')
+      if (observer.watching && !plan.practice && !plan.replay) {
+        back(); phase('town'); return
+      }
       if (plan.duet && paired()) {
+        phase('ready')
         if (!ensemble.ready(plan.chart)) throw Error('Could not request a duet. Try again.')
       } else {
         ensemble.decline()
@@ -166,6 +218,7 @@ export function createHaven(ctx) {
     const hit={...event,combo:s.judge.stats.combo}
     highway.hit(hit)
     actors.strike(hit)
+    observer.strike(hit)
     if (s.plan.duet) ensemble.strike(hit)
     shaking=Math.max(shaking,event.grade==='miss'?.28:event.defense?.14:.19)
     const now=performance.now()
@@ -193,8 +246,12 @@ export function createHaven(ctx) {
     s.until=Math.min(plan.end??Infinity,s.impact+ (plan.loop?800:3200))
     s.until=Math.max(s.until,s.impact+500)
     const pickup=Math.min(from,2000)
-    const beginAt=at??performance.now()+Math.max(settings.approach+400,2200)
+    const beginAt=at??performance.now()+Math.max(settings.approach+1200,2850)
+    s.preRoll=beginAt-performance.now()
     audio.play(beginAt-pickup,from-pickup)
+    observer.start(plan)
+    claims.start(plan)
+    actors.reset()
     phase('intro')
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     if (state.paused && !plan.duet) pause(true)
@@ -217,6 +274,7 @@ export function createHaven(ctx) {
       s.finalPose=true
       const won=s.verdict?.verified?s.verdict.victory:judge.stats.hp>0 && judge.stats.stamina<=0
       actors.finish(won,judge.stats.hp>0)
+      observer.finish(won,judge.stats.hp>0,judge.stats.fullCombo)
       if (won) {
         bank.play('flash',{gain:settings.effects*.42,rate:.9})
         bank.play('slam',{gain:settings.effects*.32,delay:.18})
@@ -231,12 +289,14 @@ export function createHaven(ctx) {
     if (practice) audio.stop()
     clear()
     if (!ensemble.verifying) ensemble.cancel()
+    observer.stop()
     phase('results')
     const outcome=await s.record
     if (s.judge!==judge || s.phase!=='results') return
     s.result={chart,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
       won:judge.stats.hp>0 && judge.stats.stamina<=0,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
+    if (!practice && !replay && !chart.local) claims.finish(s.result,judge.replay())
     s.show(s.result)
   }
   function press(lane,on,stamp,source) {
@@ -301,8 +361,16 @@ export function createHaven(ctx) {
     pause(state.paused)
   }
   function key(event) {
-    if (!current()||state.settingsOpen||tuning.isOpen||hud.modal||event.isComposing) return
+    if (!current()||state.settingsOpen||state.havenModal()||event.isComposing) return
     const down=event.type==='keydown'
+    if (s.phase==='town' && !state.paused && explore.key(event)!==false) return
+    if (s.phase==='approach' && !state.paused && down && !event.repeat &&
+      ['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyC'].includes(event.code)) {
+      event.preventDefault()
+      back()
+      phase('town')
+      return
+    }
     if (event.code==='Escape' && down && !event.repeat) {
       event.preventDefault()
       togglePause()
@@ -319,8 +387,17 @@ export function createHaven(ctx) {
     event.preventDefault()
     if (!event.repeat) press(lane,down,event.timeStamp,event.code)
   }
-  function pad(buttons,prev,dir) {
+  function pad(buttons,prev,dir,x,y) {
     if (!current()) return
+    if (setlist?.isOpen) return setlist.pad(buttons,prev,dir)
+    if (passport?.isOpen) return passport.pad(buttons,prev,dir)
+    if (codex.isOpen) return codex.pad(buttons,prev,dir)
+    if (s.phase==='town') return explore.pad(buttons,prev,dir,x,y)
+    if (s.phase==='approach') {
+      if (buttons[1]&&!prev[1]) {back();phase('town')}
+      return
+    }
+    if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (tuning.isOpen) return tuning.pad(buttons,prev,dir)
     if (hud.modal) {
       if (buttons[1]&&!prev[1]) root.querySelector('.rh-dialog').close()
@@ -351,6 +428,7 @@ export function createHaven(ctx) {
   for (const name of ['keydown','keyup']) window.addEventListener(name,key,{capture:true,signal})
   for (const name of ['pointerdown','keydown']) window.addEventListener(name,audio.unlock,{signal})
   function loseFocus() {
+    explore.release()
     if (active() && !state.paused && !(s.plan.duet && ensemble.active)) togglePause()
     else release()
   }
@@ -360,11 +438,18 @@ export function createHaven(ctx) {
   },{signal})
   state.havenPad=pad
   state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
-  state.havenModal=()=>tuning.isOpen||hud.modal
-  state.havenPacket=ensemble.receive
+  state.havenModal=()=>tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen
+  state.havenPacket=m=>{
+    if (m.op==='performance'||m.online===false) observer.receive(m)
+    if (m.op==='travel' || m.online===false) explore.receive(m)
+    if (m.op!=='travel') ensemble.receive(m)
+  }
   s.onJudge=judgeEvent
-  s.show=result=>results.show(result)
-  if (s.selecting) {s.selecting=false;s.request=null}
+  s.show=result=>{explore.encounter(result);results.show(result)}
+  if (s.selecting) {
+    s.selecting=false;s.request=null
+    if (s.phase==='approach') {s.phase='town';s.plan=null}
+  }
   if (s.phase==='ready' && !ensemble.waiting) s.tracks[0]={chart:mod('bellhart').chart}
   select(s.index)
   phase(s.phase)
@@ -372,17 +457,16 @@ export function createHaven(ctx) {
 
   function frame(dt,t) {
     ensemble.update(dt)
+    observer.update(s.frozen?0:dt)
     root.hidden=!!state.paused
     if (previousPad!==state.gamepad) {
       release()
+      explore.release()
       previousPad=state.gamepad
       if (s.phase==='ready') select(s.index)
     }
     audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
-    const ambient=s.phase==='ready'&&!state.paused&&!tuning.isOpen
-    bank.loop('river','surf1',{gain:ambient?settings.effects*.24:0,rate:.79})
-    bank.loop('gulls','birds',{gain:ambient?settings.effects*.12:0,rate:.91})
-    let upcoming=null
+    let upcoming=null,elapsed=99
     if (s.phase==='ready') hud.readyView({peer:paired(),waiting:ensemble.waiting,
       invited:ensemble.invited,privateInvite:ensemble.privateInvite,
       canSync:entry().chart.local && mod('library').canPracticeSync?.(entry().chart),
@@ -391,6 +475,7 @@ export function createHaven(ctx) {
       if (audio.state!=='running' && !state.paused && !s.plan.duet) togglePause()
       pause(!!state.paused)
       const pos=audio.position()-settings.audioOffset
+      elapsed=Math.max(0,(pos+settings.audioOffset-s.lead+(s.preRoll??3000))/1000)
       const {chart,replay,practice,duet,loop}=s.plan
       if (s.phase==='intro' && pos>=s.lead) phase('playing')
       if (!s.frozen) {
@@ -421,14 +506,16 @@ export function createHaven(ctx) {
     const view={phase:s.phase,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
-      reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom}
+      reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom,
+      elapsed,paused}
     shaking*=Math.exp(-dt*16)
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
-    stage.update(dt,t,view)
-    actors.update(paused?0:dt,t,view)
-    renderer.render(stage.scene,stage.camera)
+    explore.frame(dt,t,view,observer.watching)
+    hud.travel(view.distance,state.gamepad)
+    const showNotes=elapsed>=.85
+    root.classList.toggle('rh-forming',!showNotes)
     const chart=s.plan?.chart??entry().chart
-    highway.draw({chart,phase:s.phase,settings,pressed,keys:padKeys(chart.keys)??keyCodes(),
+    highway.draw({chart,phase:showNotes?s.phase:'forming',settings,pressed,keys:padKeys(chart.keys)??keyCodes(),
       judge:s.judge,time:active()?audio.position()-settings.audioOffset+settings.visualOffset:0})
   }
   function dispose() {
@@ -440,14 +527,18 @@ export function createHaven(ctx) {
       state.havenSession=state.havenPacket=state.havenPad=state.havenModal=state.havenInDuet=null
     }
     records.dispose()
+    observer.dispose()
+    explore.dispose()
+    passport?.dispose()
+    claims.dispose()
+    codex.dispose()
+    setlist?.dispose()
     bell.dispose()
     bank.dispose()
     results.dispose()
     tuning.dispose()
     hud.dispose()
     highway.dispose()
-    actors.dispose()
-    stage.dispose()
     root.remove()
   }
   return {frame,dispose}

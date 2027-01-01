@@ -30,6 +30,24 @@ createServer(async (req, res) => {
   }
   try {
     const path = new URL(req.url, 'http://localhost').pathname
+    if (globalThis.havenDevHost && path.startsWith('/haven/')) {
+      const host='localhost:'+port
+      if (req.headers.host!==host || req.headers.origin!=='http://'+host || req.method!=='POST')
+        return send(403,'application/json','{"error":"forbidden"}')
+      const chunks=[]
+      let size=0
+      for await (const part of req) {
+        size+=part.byteLength
+        if (size>65536) return send(413,'application/json','{"error":"invalid_request"}')
+        chunks.push(part)
+      }
+      const response=await globalThis.havenDevHost.fetch(new Request('http://'+host+path,{
+        method:'POST',headers:req.headers,body:Buffer.concat(chunks)
+      }))
+      const cookies=response.headers.getSetCookie()
+      if (cookies.length) res.setHeader('Set-Cookie',cookies)
+      return send(response.status,'application/json',await response.text())
+    }
     if (path === '/' || path === '/index.html') {
       return send(200, 'text/html', await renderHTML(latest()))
     }
@@ -46,4 +64,5 @@ createServer(async (req, res) => {
     console.error(error)
     send(500, 'text/plain', 'Build failed. Check the terminal for details.')
   }
-}).listen(port, '127.0.0.1', () => console.log(`Play at http://localhost:${port}/`))
+}).listen(port, '127.0.0.1', () => console.log(process.env.HAVEN_LOCAL_ROOMS
+  ? `Play at http://localhost:${port}/?localRooms` : `Play at http://localhost:${port}/`))

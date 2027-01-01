@@ -104,7 +104,7 @@ export function createGamepad(state) {
       return
     }
     if (state.inRoom && !state.paused && !state.settingsOpen && state.world==='haven') {
-      state.havenPad?.(buttons,previous,direction)
+      state.havenPad?.(buttons,previous,direction,x,y)
       return
     }
     if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && state.world!=='kart' && state.world!=='night' && pressed(3)) {
