@@ -144,7 +144,10 @@ export function createUI(ctx) {
       </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
         <div id="pause-update" hidden></div>
-        <button id="share">${icon('screen')}<span>Share screen</span></button>
+        <div class="row" style="gap:10px;white-space:nowrap">
+          <button id="share">${icon('screen')}<span>Share screen</span></button>
+          <button id="pause-full" title="Alt + Enter" aria-keyshortcuts="Alt+Enter"></button>
+        </div>
         <div class="row" style="gap:10px;white-space:nowrap">
           <button id="invite">${icon('link')} Copy invite link</button>
           <button id="leave">Leave lobby</button>
@@ -212,10 +215,10 @@ export function createUI(ctx) {
     } catch { toast('Share the six-character lobby code instead') }
   }
   $('#resume').onclick = ctx.lock
-  $('#fullscreen').onclick = async () => {
+  $('#pause-full').onclick = $('#fullscreen').onclick = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen()
+      else await document.documentElement.requestFullscreen({navigationUI:'hide'})
     } catch { toast('Fullscreen isn’t available here') }
   }
   $('#settings').onclick = () => { state.settingsOpen = true; refresh() }
@@ -404,6 +407,11 @@ export function createUI(ctx) {
   document.addEventListener('combatui', combatUI, {signal: events.signal})
   document.addEventListener('fullscreenchange', refresh, {signal: events.signal})
   document.addEventListener('keydown', e => {
+    if (e.altKey && e.code === 'Enter' && !e.repeat) {
+      e.preventDefault()
+      $('#fullscreen').click()
+      return
+    }
     if (e.key !== 'Escape') return
     if (state.settingsOpen) $('#close').click()
     else if (!state.inRoom && state.page === 'join' && net.status === 'idle') $('#back').click()
@@ -419,6 +427,7 @@ export function createUI(ctx) {
     healthUI()
     shareUI()
     $('#fullscreen').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'full')
+    $('#pause-full').innerHTML = $('#fullscreen').innerHTML + (document.fullscreenElement ? 'Exit full screen' : 'Full screen')
     $('#options').hidden = !settingsOpen
     $('#home').inert = $('#hud').inert = $('.toolbar').inert = settingsOpen
     $('#sens-value').value = state.settings.sensitivity.toFixed(2) + '×'
