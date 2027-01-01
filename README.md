@@ -68,12 +68,26 @@ Select **Esc → Go Karts**. Hold the accelerator to ready up. When both players
 | Brake | S or ↓ | LT / L2 |
 | Drift while turning | Space | A / Cross |
 | Jump | Q | LB / L1 |
-| Use item | E | RB / R1 |
+| Use item or throw shell forward | E | RB / R1 |
+| Throw shell backward | F | B / Circle |
 | Nitro | Shift | X / Square |
 | Reset to the middle of the track | R | Y / Triangle |
 | Rematch | Enter | A / Cross |
 
-Drift through the banked bends to keep a tighter line at speed. Release the drift button for a single burst. Draft behind another kart to refill nitro faster. Six narrow boost pads change lanes across the figure eight. Drive through item boxes for a turbo, shield, pulse or mine. Jump over mines to avoid them.
+Drift through the banked bends to keep a tighter line at speed. The kart turns harder in hairpins and straightens quickly when you release the drift for a single burst. Draft behind another kart to refill nitro faster. Six narrow boost pads change lanes across the figure eight.
+
+Player item boxes give a turbo 40% of the time, a shell 35%, a shield or pulse 10% each and a mine 5%. A shell aims for the closest racer in the direction you choose. With nobody to target it keeps moving that way. A shield blocks a hit. You can jump over mines.
+
+## Sound
+
+Use **Settings → Sound effects** to mute all worlds. In Night Shift, stereo footsteps can help you locate your partner or catch the spider moving nearby. In a race, listen for a shell approaching and the engine pitch changing through each gear.
+
+The game includes [CC0](https://creativecommons.org/publicdomain/zero/1.0/) audio with each creator, source URL and original filename recorded in the [sound banks](game/audio). Clips are trimmed, looped or layered and encoded as Ogg Vorbis. Each world has its own bank so a kart sound update leaves the arena and office audio untouched.
+
+- **Gogeta** uses lentikula’s [Sci-Fi Weapon Shots](https://lentikula.itch.io/sci-fi-weapon-shots-sfx-freecc0) and [Basic Spell Impacts](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx) from [150 Combat Sound Effects](https://opengameart.org/content/150-combat-sound-effects), [punches](https://opengameart.org/content/37-hitspunches), [swishes](https://opengameart.org/content/swishes-sound-pack) and [ocean waves](https://opengameart.org/content/beach-ocean-waves).
+- **Night Shift** combines [carpet footsteps](https://freesound.org/people/theshuggie/sounds/371017/), [rain on a window](https://opengameart.org/content/rain-on-window-loop), [elevator doors](https://opengameart.org/content/old-elevator-door) and [creature vocals](https://opengameart.org/content/insect-or-alien-scream-short).
+- **Sunbreak GP** uses [engine](https://freesound.org/people/AlexanderChe/sounds/362941/) and [idle](https://freesound.org/people/jonatantevaniemi/sounds/772998/) recordings, [tire skids](https://bigsoundbank.com/screeching-tires-4-s2371.html) and [Kenney’s Voiceover Pack](https://kenney.nl/assets/voiceover-pack).
+- **Menus and lobby** use [Kenney’s Interface Sounds](https://opengameart.org/content/interface-sounds).
 
 ## Connections
 
