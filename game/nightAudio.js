@@ -1,177 +1,146 @@
-// Quiet, finite sounds separated by silence. No running oscillators or audio loops.
-export function createNightAudio(state) {
-  let ctx, master, noise, disposed = false, audible = false
-  let stageBefore, lightBefore, downBefore, lastX, lastZ, spiderX, spiderZ, lastSteps
-  let step = 0, side = 1, rainAt = .5, creakAt = 9, brushAt = 0, hushUntil = 0
-  const random = (lo,hi) => lo + Math.random() * (hi-lo)
-  const muted = () => state.settings?.sound === false
-  function quiet() {
-    if (ctx && document.hidden) {
-      master.gain.setTargetAtTime(0, ctx.currentTime, .009)
-      audible = false
+// Night Shift uses the recorded effects in audio/night.json. The shared mixer
+// owns the context and master volume; only the rain and CCTV need loop voices.
+export function createNightAudio(state, sfx) {
+  const bank = sfx.bank('night')
+  const random = (lo, hi) => lo + Math.random() * (hi - lo)
+  const play = (name, gain, rate = 1, pan = 0, delay = 0) =>
+    bank.play(name, {gain, rate, pan, delay})
+  const tracks = [{stride:0, side:1}, {stride:0, side:-1}]
+  let stageBefore, webBefore, lightBefore, downBefore, lastSteps, spiderX, spiderZ
+  let nextCreak = 10, nextBrush = 0, quietUntil = 0, time = 0, reviewing = false
+  let disposed = false
+
+  function direction(self, dx, dz) {
+    return Math.max(-1, Math.min(1,
+      (Math.cos(self.yaw)*dx - Math.sin(self.yaw)*dz) / Math.max(.05, Math.hypot(dx,dz))))
+  }
+
+  function walk(track, p, self, active) {
+    const travel = !p || track.x == null ? 0 : Math.hypot(p.x-track.x,p.z-track.z)
+    const landed = track.grounded === false && p?.grounded
+    track.x = p?.x
+    track.z = p?.z
+    track.grounded = p?.grounded
+    if (!active || !p || p.down || p.grounded === false || travel > 1.25) {
+      track.stride = 0
+      return
+    }
+    const distance = Math.hypot(p.x-self.x,p.z-self.z)
+    const spatial = p === self ? 1 : .72 * Math.max(0, 1-distance/10) ** 1.8
+    if (spatial === 0) return
+    const speed = p.speed || 0
+    if (travel > .001 && speed > .1) track.stride += travel
+    else track.stride = Math.min(.31, track.stride)
+    if (!landed && track.stride < (p.crouch ? .83 : .66+.113*speed)) return
+    track.stride = 0
+    track.side *= -1
+    const pan = p === self ? track.side*.12 : direction(self,p.x-self.x,p.z-self.z)
+    const level = spatial * (landed ? 1.12 : p.crouch ? .24 : speed > 3.55 ? .97 : .73)
+    const rate = random(.92,1.065) * (p.crouch ? .88 : 1)
+    play('step' + (track.side > 0 ? 1 : Math.random()<.5 ? 2 : 3), level*.55, rate, pan)
+    play('weight', level*(landed ? .39 : .13), rate*.91, pan, .01)
+    if (landed || speed > 3.55) play('rustle', .11*level, rate, pan, .03)
+  }
+
+  function station(stage) {
+    switch (stage) {
+      case 1: // Insert the time card and stamp it.
+        play('card', .28)
+        play('punch', .51, .8, 0, .17)
+        play('lock', .31, .78, 0, .19)
+        break
+      case 2: play('knob', .35, .93); break
+      case 3: play('key', .39, 1.08); break
+      case 4:
+        play('key', .3, .82)
+        play('lock', .44, .81, 0, .19)
+        play('scan', .11, .84, 0, .47)
+        break
+      case 5: play('card', .37, .95); break
+      case 6:
+        play('card', .31)
+        play('scan', .18, 1, 0, .15)
+        play('bell', .26, .93, 0, .48)
+        play('elevator', .46, .91, 0, .92)
+        break
     }
   }
-  function enable() {
-    if (disposed || muted() || !globalThis.AudioContext) return
-    try {
-      if (!ctx) {
-        ctx = new AudioContext()
-        master = ctx.createGain()
-        master.gain.value = 0
-        // A gentle, absolute peak ceiling, even if several impacts overlap.
-        const ceiling = ctx.createWaveShaper()
-        ceiling.curve = Float32Array.from({length:2049}, (_,i) => .23*Math.tanh((i/1024-1)/.23))
-        master.connect(ceiling).connect(ctx.destination)
-        noise = ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate)
-        const samples = noise.getChannelData(0)
-        for (let i=0;i<samples.length;i++) samples[i] = random(-1,1)
-        document.addEventListener('visibilitychange',quiet)
-      }
-      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(()=>{})
-    } catch { dispose() }
-  }
 
-  // Sweep a narrow piece of room noise with a soft attack and a short decay.
-  function sound(pan,from,to,duration,gain,attack,delay=0,q=.65) {
-    const time = ctx.currentTime+delay
-    const source = ctx.createBufferSource()
-    source.buffer = noise
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.Q.value = q
-    filter.frequency.setValueAtTime(from,time)
-    filter.frequency.exponentialRampToValueAtTime(to,time+duration*.76)
-    const envelope = ctx.createGain()
-    envelope.gain.setValueAtTime(0,time)
-    envelope.gain.linearRampToValueAtTime(gain,time+attack)
-    envelope.gain.exponentialRampToValueAtTime(.000001,time+duration)
-    const position = ctx.createStereoPanner()
-    position.pan.value = Math.max(-1,Math.min(1,pan))
-    source.connect(filter).connect(envelope).connect(position).connect(master)
-    source.start(time,random(0,1.1))
-    source.stop(time+duration)
-  }
-
-  function catchSound() {
-    // A dry snap, a rush through the ears and the weight of the fall.
-    sound(0,2400,550,.17,.46,.003)
-    sound(-.45,560,3000,.26,.24,.043)
-    sound(.45,1800,490,.33,.26,.035,.024)
-    sound(0,290,63,.61,.77,.028,.038,.48)
-    sound(0,630,105,.48,.31,.018,.13)
-  }
-
-  // A cushioned floor impact, then the softer scrape as weight transfers.
-  function footfall(pan,weight,heavy=false) {
-    const now = ctx.currentTime
-    const body = ctx.createOscillator()
-    const gain = ctx.createGain()
-    const position = ctx.createStereoPanner()
-    position.pan.value = Math.max(-1,Math.min(1,pan))
-    const base = random(61,73)*(heavy ? .83 : 1)
-    body.frequency.setValueAtTime(2.12*base,now)
-    body.frequency.exponentialRampToValueAtTime(base,now+.043)
-    body.frequency.exponentialRampToValueAtTime(.77*base,now+.14)
-    gain.gain.setValueAtTime(0,now)
-    gain.gain.linearRampToValueAtTime(.102*weight,now+.009)
-    gain.gain.exponentialRampToValueAtTime(.014*weight,now+.069)
-    gain.gain.exponentialRampToValueAtTime(.00001,now+.21)
-    body.connect(gain).connect(position).connect(master)
-    body.start(now)
-    body.stop(now+.22)
-    sound(pan,random(230,300),90,.21,.23*weight,.012)
-    sound(pan,random(660,1150),285,.22,.065*weight,.024,random(.029,.052))
-  }
-
-  function update(dt,t,stage,self,spider,threat,steps) {
-    if (!ctx || disposed || !self) return
-    const now = ctx.currentTime
-    const active = !muted() && !state.paused && !document.hidden && ctx.state === 'running'
-    if (active !== audible) {
-      audible = active
-      master.gain.setTargetAtTime(active ? .65 : 0,now,active ? .06 : .009)
-    }
-
+  function update(dt, t, stage, self, spider, threat, steps, partner) {
+    if (disposed || !self) return
+    const active = !state.paused && !document.hidden && state.settings?.sound !== false
     const caught = self.down && downBefore === false
-    const switched = stageBefore !== undefined && stageBefore !== stage
-    const clicked = lightBefore !== undefined && lightBefore !== self.light
-    downBefore = !!self.down
-    stageBefore = stage
-    lightBefore = self.light
-    const travel = lastX == null ? 0 : Math.hypot(self.x-lastX,self.z-lastZ)
-    const skitter = !spider || spiderX == null ? 0 : Math.hypot(spider.x-spiderX,spider.z-spiderZ)
+    const switched = lightBefore != null && self.light !== lightBefore
+    const snared = self.webbed && webBefore === false
+    const changed = stageBefore != null && stage !== stageBefore
     const planted = lastSteps != null && steps > lastSteps
+    const moved = spider && spiderX != null ? Math.hypot(spider.x-spiderX,spider.z-spiderZ) : 0
     lastSteps = spider ? steps : undefined
-    lastX = self.x
-    lastZ = self.z
     spiderX = spider?.x
     spiderZ = spider?.z
-    if (!active) return
-    if (caught) {
-      catchSound()
-      hushUntil = now+1.6
-      step = 0
-    }
-    if (self.down || now < hushUntil) return
+    stageBefore = stage
+    lightBefore = self.light
+    webBefore = !!self.webbed
+    downBefore = !!self.down
+    if (active) time += dt
 
-    if (switched) {
-      sound(.14,930,270,.16,.123,.006)
-      sound(.12,670,210,.12,.068,.004,.096)
-    } else if (clicked) {
-      sound(.18,1900,810,.063,.067,.002)
+    if (active && caught) {
+      // One short attack on the local capture frame, followed by silence.
+      play('snap', .36, .76)
+      play('shriek', .43, .83)
+      play('growl', .55, .94, 0, .038)
+      play('weight', .41, .72, 0, .14)
+      quietUntil = time+1.7
     }
-    if (stage === 6) return
-
-    // Use actual travel so the heels stay quiet against a wall.
-    if (travel > .0001 && travel < .75 && self.speed > .1) {
-      const crouched = self.crouch ?? state.self?.crouch
-      step += travel * (crouched ? .76 : 1)
-      if (step > Math.min(1.35,.65+.115*self.speed)) {
-        step = 0
-        side *= -1
-        const weight = random(.86,1.08)*Math.min(1.2,.64+self.speed*.105)
-        footfall(side*.13,weight * (crouched ? .32 : 1))
-      }
-    } else step = Math.min(.32,step)
-
-    // Short irregular clusters of rain on a distant pane, then quiet again.
-    if (now > rainAt) {
-      const pan = random(-.8,.8)
-      sound(pan,670,510,2.7,.015,.81)
-      const drops = Math.floor(random(3,10))
-      for (let i=0;i<drops;i++) {
-        sound(pan+random(-.2,.2),random(1000,2700),740,random(.05,.14),
-          random(.009,.025),.003,random(0,1.8),1.8)
-      }
-      rainAt = now+random(3.2,8.8)
+    const free = active && !self.down && time >= quietUntil
+    const inside = free && stage < 6
+    walk(tracks[0], self, self, inside)
+    walk(tracks[1], partner, self, inside)
+    if (inside) {
+      bank.loop('window','rain',{gain:.04+.012*Math.sin(time*.38), rate:.94, pan:.22, fade:.45})
+    } else bank.stop('window',.15)
+    const cctv = inside && stage === 2 && state.shift?.review > 0
+    if (cctv) {
+      bank.loop('monitor','hiss',{gain:.038, rate:.94, pan:0, fade:.07})
+    } else if (reviewing) {
+      bank.stop('monitor',.045)
+      if (inside && stage === 2) play('knob', .18, .79)
     }
-    if (now > creakAt) {
-      const pan = random(-.92,.92)
-      sound(pan,310,215,.73,.067,.09,0,5)
-      sound(pan,590,390,.44,.055,.075,.11,9)
-      sound(pan,405,240,.23,.052,.009,.49)
-      creakAt = now+random(15,32)
+    reviewing = cctv
+    if (!free) return
+    if (changed) station(stage)
+    if (!inside) return
+    if (switched) play(self.light ? 'switchOn' : 'switchOff', .25, random(.96,1.06))
+    if (snared) {
+      play('silk', .35, .67)
+      play('rustle', .23, .73, 0, .06)
+      play('snap', .31, 1.03, 0, .24)
     }
+    if (time > nextCreak && !cctv && threat < .36) {
+      play('creak', random(.056,.091), random(.71,.96), random(-.92,.92))
+      nextCreak = time + random(16,31)
+    }
+    // A planted foot is audible only when the body is also moving nearby.
+    if (!spider || !planted || spider.mode === 'freeze' || time < nextBrush ||
+        moved < Math.max(.0005,.06*dt) || moved > .75) return
+    const dx = spider.x-self.x, dz = spider.z-self.z
+    const distance = Math.hypot(dx, dz, (spider.y || 0) - (self.y || 0))
+    if (distance >= 3.8) return
+    const stealth = spider.mode === 'stalk'
+    const gain = (stealth ? .14 : .29) * (1-distance/3.8) ** .8
+    const pan = direction(self,dx,dz)
+    play('weight',gain,random(.7,.86),pan)
+    play('rustle',gain*.58,random(1,1.26),pan,.027)
+    nextBrush = time + (stealth ? random(.9,1.85) : random(.36,.66))
+  }
 
-    // The spider is silent unless its feet actually travel close to the listener.
-    if (spider && planted && spider.mode !== 'freeze' && threat > .52 &&
-        skitter > Math.max(.0005,.06*dt) && skitter < .7 && now > brushAt) {
-      const dx = spider.x-self.x, dz = spider.z-self.z
-      const distance = Math.hypot(dx,dz)
-      if (distance >= 3.8) return
-      const pan = (Math.cos(self.yaw)*dx-Math.sin(self.yaw)*dz)/Math.max(.01,distance)
-      const stealth = spider.mode === 'stalk'
-      const weight = (stealth ? .23 : .42)*Math.pow(1-distance/3.8,.75)
-      footfall(pan,weight,true)
-      brushAt = now + (stealth ? random(1.2,2.55) : random(.48,1.1))
+  return {
+    enable: () => { if (!disposed) bank.enable() },
+    update,
+    dispose() {
+      if (disposed) return
+      disposed = true
+      bank.dispose()
     }
   }
-  function dispose() {
-    if (disposed) return
-    disposed = true
-    document.removeEventListener('visibilitychange',quiet)
-    ctx?.close().catch(()=>{})
-    ctx = master = noise = null
-  }
-  return {enable,update,dispose}
 }

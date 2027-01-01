@@ -47,7 +47,7 @@ export function createNight(ctx,movement,firstPerson) {
   const workers=modules['workerModel.js'].createWorkers(T,scene,camera)
   const screens=modules['hologram.js'].createHolograms(T,scene)
   const light=modules['nightLight.js'].createNightLight(T,scene,camera,renderer)
-  const audio=modules['nightAudio.js'].createNightAudio(state)
+  const audio=modules['nightAudio.js'].createNightAudio(state,ctx.sfx)
   const hud=modules['nightHud.js'].createNightHud(state)
   const room=p=>plan.room(p,modules['nightHud.js'].room)
   const s=state.shift ??= initial()
@@ -240,7 +240,7 @@ export function createNight(ctx,movement,firstPerson) {
     scare.update(dt,t,scareAge)
     workers.update(dt,t,self,partner)
     screens.update(dt,t,state.share.screens)
-    audio.update(dt,t,s.stage,self,drawSpider,threat,animal.getSteps())
+    audio.update(dt,t,s.stage,self,drawSpider,threat,animal.getSteps(),partner)
     light.render(dt,t,s.stage,self.light,partner,threat)
     const goal=jobs[s.stage]
     if (state.locked||state.gamepad) noticeTime-=dt
