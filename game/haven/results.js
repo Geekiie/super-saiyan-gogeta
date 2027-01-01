@@ -514,6 +514,13 @@ button:focus-visible,button[data-pad-focus] { outline:2px solid #ffe0a0; outline
   .ledger { padding:.75em 0 }
   .impact,.judges { padding:.4em 0 }
   footer { margin-top:.6em }
+  article.duet .seal { max-height:10.4em }
+  article.duet header { grid-template-columns:22% 1fr; padding-bottom:.4em }
+  article.duet .numbers { margin-top:.55em }
+  article.duet .ledger { padding:.55em 0 }
+  article.duet footer { margin-top:.6em }
+  article.duet .graph svg { min-height:4.65em; height:4.65em }
+  article.duet #lanes { gap:.25em }
 }
 @media(max-width:710px) {
   .judges i { display:none }

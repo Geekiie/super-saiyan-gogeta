@@ -523,7 +523,7 @@ function crown(g, box, next, change, combo) {
   text(g, 'COMBO',right,y+u,14*u,'#d9be8c',sans,53*u,'right')
 }
 
-function dimensions(width, height, dpr, lanes, preview, settings) {
+function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   const area = preview ? width : width*.44
   const w = Math.round((preview?width*.80:width*.35)*clamp(settings.laneWidth ?? .81,.7,1.25))
   const position = clamp(settings.highwayPosition ?? .75,0,1)
@@ -536,7 +536,11 @@ function dimensions(width, height, dpr, lanes, preview, settings) {
   const h = height-origin
   const footer = Math.min(h-hit-keyH,112*u)
   const shape = settings.noteShape || 'gem'
-  const noteH = Math.min(lane * (shape==='circle' ? .95 : 1.18),
+  // Use one fixed source cel size throughout the performance, including
+  // before a possible cast. Leave a clear display pixel after rounding.
+  const velocity=(hit-top)/Math.max(1,settings.approach??2220)
+  const limit=Number.isFinite(gap)?Math.max(7/dpr,.75*velocity*gap-2/dpr):Infinity
+  const noteH = Math.min(limit,lane * (shape==='circle' ? .95 : 1.18),
     u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? .8,.6,1.5))
   const noteW = Math.max(1,lane - Math.min(lane*.06,4*u))
   const colors = settings.colorblind ? ['#61dcff','#ffbf45'] :
@@ -736,6 +740,15 @@ function indexLanes(notes,count) {
   notes.forEach((n,i) => lanes[n.lane].push(i))
   return lanes
 }
+export function closestGap(notes) {
+  const previous=[]
+  let gap=Infinity
+  for(const {time,end,lane} of notes){
+    if(previous[lane]!=null)gap=Math.min(gap,time-previous[lane])
+    previous[lane]=end??time
+  }
+  return gap
+}
 function lowerBound(notes,indices,t) {
   let lo = 0, hi = indices.length
   while (lo < hi) {
@@ -752,9 +765,9 @@ function lowerBound(notes,indices,t) {
 // share that spacing so a blue head cannot pass a red one on the way down.
 function guardRows(notes) {
   const rows=[]
-  for(const {time,end,defense} of notes) {
-    rows.push({at:time,head:time,guard:!!defense})
-    if(end!=null)rows.push({at:end,head:time,guard:!!defense})
+  for(const [i,{time,end,defense}] of notes.entries()) {
+    rows.push({i,at:time,head:time,guard:!!defense})
+    if(end!=null)rows.push({i,at:end,head:time,guard:!!defense})
   }
   return rows.sort((a,b)=>a.at-b.at)
 }
@@ -781,11 +794,12 @@ export function createScroll(notes) {
     // Blend the new information into the existing spacing. An alternating
     // sum also handles a second change before the first has finished.
     const settle=Math.max(700,approach*.9)
-    function guard({guard,head}) {
+    function guard({guard,head,i}) {
       if(guard)return 1
+      if(!changes)return +!!judge.defense?.(i)
       let weight=0
-      for(let i=0;i<changes?.length && changes[i]<=head;i++)
-        weight+=(i%2?-1:1)*ease((artTime-changes[i]+700)/settle)
+      for(let k=0;k<changes.length && changes[k]<=head;k++)
+        weight+=(k%2?-1:1)*ease((artTime-changes[k]+700)/settle)
       return clamp(weight,0,1)
     }
     let lo=0,hi=rows.length
@@ -825,7 +839,7 @@ export function createHighway(ctx,parent) {
   canvas.setAttribute('aria-label','Rhythm lanes, initiative, combo and timing')
   parent.appendChild(canvas)
   const g = canvas.getContext('2d')
-  let box, layoutID, notes, chartSize, columns, scroll, previousTime = -Infinity
+  let box, layoutID, notes, chartSize, columns, scroll, gap, source, cold, previousTime = -Infinity
   const preview = !!ctx?.preview
   const events = [], bursts = [], queued = []
   const visible = []
@@ -853,12 +867,25 @@ export function createHighway(ctx,parent) {
     if (!width || !height) return
     const dpr = Math.min(2,window.devicePixelRatio || 1)
     const lanes = chart.keys
+    if (notes !== chart.notes || chartSize !== chart.notes.length || columns.length !== lanes) {
+      notes = chart.notes
+      chartSize = notes.length
+      columns = indexLanes(notes, lanes)
+      scroll = createScroll(notes)
+      gap = closestGap(notes)
+      reset()
+    }
+    if(source!==judge){
+      source=judge
+      cold=!!(judge?.artsAt?.(0).mask&2)
+    }
+    const spacing=cold?gap:Infinity
     const id = [width,height,dpr,lanes,settings.laneWidth,settings.highwayPosition,
       settings.hitPosition,settings.noteSize,settings.noteShape,settings.colorblind,
-      settings.offenseColor,settings.defenseColor].join('|')
+      settings.offenseColor,settings.defenseColor,spacing,cold&&settings.approach].join('|')
     if (id!==layoutID) {
       layoutID = id
-      box = dimensions(width,height,dpr,lanes,preview,settings)
+      box = dimensions(width,height,dpr,lanes,preview,settings,spacing)
       canvas.width = box.base.width
       canvas.height = box.base.height
       Object.assign(canvas.style,{left:box.left+'px',top:box.origin+'px',
@@ -867,13 +894,6 @@ export function createHighway(ctx,parent) {
       g.imageSmoothingEnabled=false
     }
     if (canvas.style.display!=='block') canvas.style.display = 'block'
-    if (notes !== chart.notes || chartSize !== chart.notes.length || columns.length !== lanes) {
-      notes = chart.notes
-      chartSize = notes.length
-      columns = indexLanes(notes, lanes)
-      scroll = createScroll(notes)
-      reset()
-    }
     if (time<previousTime) reset()
     previousTime = time
     for (const event of queued) {
@@ -953,7 +973,7 @@ export function createHighway(ctx,parent) {
   function dispose() {
     reset()
     visible.length = queued.length = 0
-    notes = columns = scroll = box = layoutID = undefined
+    notes = columns = scroll = box = source = layoutID = undefined
     canvas.remove()
     canvas.width = canvas.height = 0
   }

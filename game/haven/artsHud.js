@@ -50,7 +50,7 @@ export function createArtsHud(ctx,root){
       previous=layout
       attr(rack,'mask',mask)
       attr(rack,'count',slots.filter((_,i)=>mask&(1<<i)).length)
-      chords.forEach((key,i)=>label(key,keys[i]))
+      chords.forEach((key,i)=>label(key,i&&keys[i]==='Space'?'Spc':keys[i]))
       for(const [i,slot] of slots.entries()){
         slot.hidden=!(mask&(1<<i))
         slot.setAttribute('aria-label',names[i]+' · '+keys[0]+' + '+keys[i+1])
@@ -87,8 +87,9 @@ export function createArtsHud(ctx,root){
       label(clock,tick?(tick/10).toFixed(1)+'s':'')
       remaining.style.transform='scaleX('+Math.min(1,tick/100)+')'
     }
-    label(state,notice||(spent?'Ghost spent':windup?'Speeding up':locked?names[slot]:
-      sp<40?'Need 40 SP':'40 SP · 10s'))
+    const warning=!spent&&notice&&notice!==names[slot]
+    const effect=spent?'Ghost spent':windup?'Speeding up':rack.dataset.count==='1'?'Active':names[slot]
+    label(state,warning?notice:locked?effect:sp<40?'Need 40 SP':'40 SP · 10s')
   }
   return {draw,dispose(){rack.remove();style.remove()}}
 }
