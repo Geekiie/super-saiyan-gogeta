@@ -92,8 +92,13 @@ Select **Esc → Rhythm Haven**. You start at Dunlin market. Head east to face t
 | Map | M | X / Square |
 | Encounter menu in town | C | B / Circle |
 | Hit the four lanes from left to right | D F J K | LT LB RB RT / L2 L1 R1 R2 |
+| Ring the center bell in five-key practice | Space | A / Cross |
 
-Press the matching key as each note reaches the line. Blue notes strike, red notes defend. Hold longer notes through the trail and release at its tip. For a duet, both players choose a weapon and ready up. You can also **Fight solo** while your friend watches from the crossing.
+Press the matching key as each note reaches the line. Blue notes strike, red notes defend. Hold longer notes through the trail and release at its tip. For a duet, both players choose a weapon and ready up. You can also **Fight solo** while your friend watches from the crossing or the lookout.
+
+In Latch, head up the eastern stairs past the signal loft, or press **C** to approach the Windray. Cut the net with a full combo to see what she’s carrying. During a duet, both parts must be unbroken for that ending.
+
+For your first promotion, head inside **The Knotted Oar** in Dunlin. Inspect the **Hunter board** on the right and choose **All Hands**. Listen for four knocks, then join the fiddle. Finish with at least 80% accuracy and HP left to reach Hunter rank F. Return to the board to practice with five keys. You can change the bindings in the encounter menu.
 
 The public game saves guest outfits and stories in this browser under your lobby nickname. Keep the same nickname and browser profile to return. Passkey accounts are [local to the development server](docs/haven/IDENTITY.md). The [playable opening](docs/haven/CONTENT_DATABASE.md) is in development.
 

@@ -641,6 +641,8 @@ export function createHaven(ctx) {
       const total=Math.max(1,s.impact-s.lead)
       const labels=padKeys(chart.keys)??keyCodes()
       const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
+        s.plan.rehearsal && pos<2450?'Ring the center bell with '+mod('settings').legend(labels[2])+'.':
+        s.plan.trial && pos<1750?'Listen for four knocks. Come in with the fiddle.':
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
       hud.battle({alias:s.alias,stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,

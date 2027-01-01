@@ -37,6 +37,30 @@ function keycap(g,lane,key,state,ink) {
   rect(1,1,30,20,rim)
   rect(2,2,28,18,hit?ink:'#153a50')
   if(!state)for(const x of [2,28])rect(x,10,2,2,wheat)
+  if(!key) {
+    // Hob's stamped brass pin. The bell hangs between four little pans.
+    const badge=[
+      '..........gg..........',
+      '.........g..g.........',
+      '.........effe.........',
+      '........gfffee........',
+      '...g...gfffeeeb...g...',
+      '...e...gfeeeebb...e...',
+      '.gffb..gebbbbbb..gffb.',
+      '.feeb..gffffeeb..feeb.',
+      '..bb..gfeeeeeebb..bb..',
+      '.....gfefeeeeebbb.....',
+      '..g..gggfffffffee..g..',
+      '..e..bbbbbbbbbbbb..e..',
+      'gffb......gg......gffb',
+      'feeb......ee......feeb',
+      '.bb................bb.']
+    const die={g:ivory,f:wheat,e:brass,b:'#ab4429'}
+    badge.forEach((row,y)=>{
+      for(let x=0;x<row.length;x++)if(row[x]!=='.')rect(5+x,3+y,1,1,die[row[x]])
+    })
+    return
+  }
   let x=17-key.length*6
   for (const char of key) {
     const rows=caps[char]??caps[lane+1]
@@ -68,7 +92,7 @@ function hanger(k,lane,labels,bell=false) {
   // hooks move with them. The bell uses the last cell of the same atlas.
   const {box,quad,beam}=k
   return k.island('Hook '+(lane+1),()=>{
-    beam([0,2.72,-4.351],[0,2.952,-4.647],.048,brass)
+    beam([0,2.72,bell?-4.141:-4.351],[0,2.952,-4.647],.048,brass)
     box(0,1.117,-4.553,.657,.502,.174,bell?ivory:brass)
     quad([-.3,.912,-4.457],[.3,.912,-4.457],[.3,1.322,-4.457],[-.3,1.322,-4.457],
       '#ffffff',labels,[lane/5,0,(lane+1)/5,1])
@@ -160,17 +184,132 @@ function response(k,pan,y,r,z) {
   return {pan,ring,mark,age:Infinity,key:'',state:'',ink:''}
 }
 
+// The Oar keeps a rank pennant wound around the training rail. The broken
+// edge of its field is the same half-fare stamped on Dunlin's passenger tokens.
+function pennant(k) {
+  const {T,keep,box,beam,hoop}=k
+  const cloth=k.texture('First watch silk',55,70,g=>{
+    const dyes={
+      a:'#29172a',b:'#693132',c:'#9e4a26',d:'#cf6c28',e:'#ffb23f',f:'#ffd670',g:'#fff1af',
+      h:'#0d2633',i:'#124055',j:'#166676',k:'#30a49d',l:'#8fe7bb',
+      p:'#5e1330',q:'#831832',r:'#ad1c36',s:'#d63036',t:'#eb5233'
+    }
+    const put=(x,y,d)=>{g.fillStyle=dyes[d];g.fillRect(x,y,1,1)}
+    const sew=(x,y,pattern,flip=false)=>pattern.forEach((row,j)=>{
+      for(let i=0;i<row.length;i++)if(row[i]!=='.')put(x+(flip?-i:i),y+j,row[i])
+    })
+    // A silver lining, two selvages and a plaited gold thread around the hem.
+    for(let x=0;x<55;x++)for(let y=0;y<70;y++) {
+      const dx=Math.abs(x-27),edge=27-dx
+      const hem=69-Math.floor(dx*.53)-y
+      if(hem<0)continue
+      const yarn=(x+y*2)%3,fold=(x+1)%15
+      const c=edge===0||hem===0?'a':hem===1?'c':hem<4?'f':hem===4?'q':hem===6?'e':
+        edge===1?'e':edge===2||edge===6?'b':edge===3||edge===5?y%5<2?'e':'r':edge===4?y%5>1?'f':'q':
+        y<3?'p':y===3||y===6?'d':y===5?'f':fold<3?'q':fold<6?'r':fold<10&&yarn?'s':'r'
+      put(x,y,c)
+    }
+    const oar=['...ef','...ef','...ef','..cffc','..dffe','..dfge','..dfge','..dfge','..dffe','..ceec']
+    for(const side of [1,-1]){
+      for(let i=0;i<24;i++) {
+        const x=27+(i-12)*side
+        put(x,52-i,'b');put(x,51-i,'f')
+      }
+      for(let j=0;j<oar.length;j++)
+        sew(27+side*(14-j),49+j,[oar[j]],side<0)
+      for(const y of [9,33,44])sew(27+side*16,y,['..e','..f','.efe','..f','..e'],side<0)
+    }
+    // Deep teal cloth with a serrated bronze left half and a sunlit rim.
+    for(let y=-17;y<=17;y++)for(let x=-17;x<=17;x++){
+      const d=Math.hypot(x,y)
+      if(d>17.3)continue
+      const upper=(y+.4*x)<0,west=x<(Math.abs(y)<3?3:Math.abs(y)<6?-2:0)
+      put(27+x,29+y,d>16.4?'a':d>15?upper?'g':'d':d>14?upper?'e':'c':d>13?'b':
+        d>12?upper?'a':'f':west?upper?'f':'e':upper?'i':'j')
+    }
+    // The letter sits on a punched navy escutcheon over the two halves.
+    sew(19,19,[
+      '.aaaaaaaaaaaaaaa',
+      'ahhhhhhhhhhhhhhha',
+      'ahgggggggggggggha',
+      'ahgfffffffffffgha',
+      'ahgffeeeeeeeffgha',
+      '.ahgfffdhhhagfgha',
+      '..agfffdhaa.aaaaa',
+      '..agfffdha.aaa',
+      '..agfffdhaaifha',
+      '..agfffffffffha',
+      '..agfffffffeeha',
+      '..agfffecccfcha',
+      '..agfffdhaaaaa',
+      '..agfffdha',
+      '..agfffdha',
+      '..agfffdha',
+      '.ahgfffdhaa',
+      'ahgfffffegha',
+      'aheeeeeeecba',
+      '.aaaaaaaaaa'])
+    sew(24,50,['...f','..ege','.egfge','egfafge','.egfge','..ege','...f'])
+    sew(23,57,['f.......f','.ee...ee','...fff','....g'])
+  })
+  cloth.wrapT=T.ClampToEdgeWrapping
+  const rail=k.island('First watch',()=>{
+    box(0,0,0,1.94,.077,.077,tar)
+    for(const s of [-1,1]){
+      box(.94*s,0,0,.163,.14,.105,brass)
+      box(.92*s,0,.04,.044,.16,.06,ivory)
+      beam([.76*s,0,0],[.76*s,.038,-.766],.042,brass)
+      hoop(.76*s,-.039,.025,.072,.029,wheat,10)
+    }
+  })
+  rail.position.set(0,2.913,-3.787)
+  rail.visible=false
+  const mesh=keep(new T.PlaneGeometry(1.75,2.23,16,24))
+  const sail=new T.Mesh(mesh,keep(new T.MeshLambertMaterial({map:cloth,alphaTest:.5,side:T.DoubleSide})))
+  sail.name='Pennant'
+  rail.add(sail)
+  const {position,uv}=mesh.attributes
+  const initial=uv.array.slice()
+  // Lay out the cloth downwards as it feeds from the spool. Keep the weave
+  // at a fixed scale so the stitched crest is never stretched vertically.
+  let age=0
+  return (awarded,step,reduce)=>{
+    rail.visible=!!awarded
+    if(!awarded){age=0;return}
+    if(age===2)return
+    age=reduce?2:min(2,age+step)
+    const length=min(1,age/.61)
+    const opened=length*length*(3-2*length)
+    const drag=reduce?0:Math.sin(age*9)*exp(-age*2.2)
+    const ripple=reduce?0:exp(-age*3.5)
+    for(let i=0;i<position.count;i++){
+      const u=initial[i*2],v=initial[i*2+1]
+      const drop=(1-v)*opened
+      const pleat=.021*sin(u*PI*7)
+      const billow=.20*ripple*sin(drop*PI*4-10*age)*min(1,drop*5)+.24*drag*drop
+      position.setXYZ(i,1.75*(u-.5),-.028-drop*2.23,pleat+billow)
+      uv.setY(i,1-drop)
+    }
+    uv.needsUpdate=position.needsUpdate=true
+    mesh.computeVertexNormals()
+    mesh.computeBoundingSphere()
+  }
+}
+
 export function mountPans(k,ctx) {
   const labels=k.texture('Oar keys',160,22,()=>{})
   const g=labels.image.getContext('2d')
   const pans=keys.map((_,i)=>skillet(k,i,labels))
   const bell=shipbell(k,labels)
+  const unfurl=pennant(k)
   const rail=[pans[0],pans[1],bell,pans[2],pans[3]]
   const pending=[]
   let lanes=pans
   const legend=ctx.modules['haven/settings.js'].legend
-  let blend=0,gesture='idle',reaction=0,reduce=false,practising=false
+  let blend=0,gesture='idle',reaction=0,reduce=false,practising=false,celebrating=false
   function reset() {
+    unfurl(false)
+    celebrating=false
     gesture='idle'
     reaction=0
     pending.length=0
@@ -200,7 +339,7 @@ export function mountPans(k,ctx) {
   function pose(player,npcs=[]) {
     return {
       player:{...player,yaw:-1.9,action:!reduce&&reaction>.16&&gesture==='wave'?'bow':'idle'},
-      npcs:npcs.map(p=>p.id==='cook'?{...p,yaw:.84,action:reduce?'idle':reaction?gesture:'tap'}:p)
+      npcs:npcs.map(p=>p.id==='cook'?{...p,yaw:.84,action:reduce?'idle':celebrating?'offer':reaction?gesture:'tap'}:p)
     }
   }
   function update(dt,view,camera) {
@@ -219,6 +358,8 @@ export function mountPans(k,ctx) {
     reduce=!!(view.reduceMotion || lesson?.reduceMotion)
     const flashes=!(view.reduceFlashes || lesson?.reduceFlashes)
     const step=lesson?.paused?0:min(.1,max(0,dt))
+    celebrating=active&&lesson.trial&&!five&&lesson.passed
+    unfurl(celebrating,step,reduce)
     reaction=max(0,reaction-step)
     for(const [i,p] of lanes.entries()){
       p.hook.position.x=p.pan.position.x=five?(i-2)*.789:(i-1.5)*.872
@@ -227,11 +368,11 @@ export function mountPans(k,ctx) {
       const preview=next?.lane===i && next.inMs<760
       const justHit=active && p.age<.38
       const held=active && p.held
-      const state=held?'held':justHit?p.miss?'miss':'hit':preview?'cue':''
+      const state=celebrating?'':held?'held':justHit?p.miss?'miss':'hit':preview?'cue':''
       const guard=justHit||held?p.guard:next?.defense
       const ink=!state?'':guard?settings.colorblind?'#ffbf45':settings.defenseColor??'#ff766c':
         settings.colorblind?'#61dcff':settings.offenseColor??'#51ceff'
-      const key=bindings[i]??keys[i]
+      const key=celebrating?'':bindings[i]??keys[i]
       const lit=flashes||held
       if(p.key!==key || p.state!==state || p.ink!==ink || p.lit!==lit) {
         p.key=key;p.ink=ink;p.state=state
@@ -255,7 +396,7 @@ export function mountPans(k,ctx) {
         const pull=moving&&held?.32*(1-exp(-12*p.age)):0
         const arc=moving?p.power*exp(-3.4*p.age)*sin(.23+13*p.age):0
         p.pan.rotation.set(-pull-.61*Math.abs(arc),.08*arc,.082*arc)
-        p.clapper.rotation.x=moving?.34*exp(-2.9*p.age)*sin(22*p.age)-pull*.8:0
+        p.clapper.rotation.x=moving?.34*p.power*exp(-2.9*p.age)*sin(22*p.age)-pull*.8:0
         p.clapper.rotation.z=-.26*arc
       }else p.pan.rotation.set(-.36*sway,(p.lane%2?1:-1)*.19*sway,(p.lane<2?-1:1)*.136*sway)
       p.ring.visible=p.mark.visible=!!state
