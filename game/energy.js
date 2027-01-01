@@ -32,7 +32,16 @@ export function createEnergy(T, scene, camera) {
   function project(point) {
     v.copy(point).applyMatrix4(camera.matrixWorldInverse)
     const depth = max(.04, -v.z)
-    return { x: v.x / depth, y: v.y / depth, d: depth }
+    return { x: v.x / depth, y: v.y / depth, d: depth, depth:-v.z }
+  }
+
+  // Intersect the segment with the near plane before dividing by depth.
+  // A tip passing beside the viewer must never jump to the crosshair.
+  function clipNear(a,b) {
+    const k=(.16-a.depth)/(b.depth-a.depth)
+    a.x=lerp(a.x*a.d,b.x*b.d,k)/.16
+    a.y=lerp(a.y*a.d,b.y*b.d,k)/.16
+    a.d=.16
   }
 
   // x,y are camera coordinates divided by depth. Working in these units keeps
@@ -186,10 +195,7 @@ export function createEnergy(T, scene, camera) {
   function beam(user,action,local,clash) {
     if (!user || !action || action.kind==='ki') return
     const { kind, age, firing, end } = action
-    if (firing && action.launch) {
-      user=action.launch
-      local=false
-    }
+    if (firing && action.launch) user=action.launch
     const colors=palette[kind]
     if (!colors) return
     const charge=max(0,min(1,action.charge ?? 0))
@@ -198,11 +204,19 @@ export function createEnergy(T, scene, camera) {
     const power=(level-1)/9
     const radius=beamRadius(level)
     const push=firing ? smoothstep(action.fireAge ?? .1,0,.085) : 0
-    let a
-    if (local) {
+    let a,b
+    if (local && !firing) {
       const x=kind==='kame' ? .28 : 0
       const y=kind==='masenko' ? .378 : -.27
       a={x:zoom*lerp(x,0,push), y:zoom*lerp(y,-.31-.055*power,push), d:.45}
+    } else if (local) {
+      // Reconstruct the first-person hand offset in the frozen launch frame.
+      const x=zoom*(kind==='kame'?.28:0)*(1-push)*.45
+      const y=zoom*lerp(kind==='masenko'?.378:-.27,-.31-.055*power,push)*.45
+      const forward=.45*cos(user.pitch)-y*sin(user.pitch)
+      a=project({x:user.x+cos(user.yaw)*x-sin(user.yaw)*forward,
+        y:user.y+1.65+.45*sin(user.pitch)+y*cos(user.pitch),
+        z:user.z-sin(user.yaw)*x-cos(user.yaw)*forward})
     } else {
       const forward=(.38+push*.45)*cos(user.pitch)
       a=project({
@@ -210,7 +224,13 @@ export function createEnergy(T, scene, camera) {
         y:user.y+1.45+sin(user.pitch)*.65+(kind==='masenko'?.54*(1-push):0),
         z:user.z-cos(user.yaw)*forward
       })
-      if (a.d<=.04) return
+      if (!firing && a.d<=.04) return
+    }
+    if (firing && (end || clash)) {
+      b=project(clash?.point ?? end)
+      if (a.depth<.16 && b.depth<.16) return
+      if (a.depth<.16) clipNear(a,b)
+      else if (b.depth<.16) clipNear(b,a)
     }
     // Charge can grow continuously between power levels. Cap the on-screen
     // radius separately from the world size to preserve the player's view.
@@ -219,14 +239,7 @@ export function createEnergy(T, scene, camera) {
     const tube=local ? zoom*(.061+.05*power+(full?.055:0))
       : min(zoom*(full?.245:.17),radius/a.d)
     const r=lerp(base*(.38+.62*smoothstep(age,0,.17)),tube,push)*(1+.038*sin(39*time))
-    if(firing && (end || clash)) {
-      const b=project(clash?.point ?? end)
-      // Prevent the incoming beam from wrapping over the camera near plane.
-      if (b.d<=.04 || (!local && b.d<.7)) {
-        b.d=.7
-        b.x=0
-        b.y=-.12
-      }
+    if(b) {
       // A travelling beam starts at the palms. Blend out of that point
       // before drawing a full-width tip (especially close to the eyes).
       const extend=clash ? 1 : smoothstep(hypot(end.x-user.x,end.y-user.y-1.65,end.z-user.z),.63,1.7)
@@ -237,11 +250,12 @@ export function createEnergy(T, scene, camera) {
       if (extend>.01) stream(a,b,tube,s,colors,kind)
       if (clash) for(let side=0;side<2;side++)
         lightning(a,b,max(tube,s),colors,side,clash.pulse||0,false)
-      if (!clash) {
+      if (!clash && b.depth>=.16) {
         orb(b,s,colors,.88)
         sparks(b,s,colors,null,13)
       }
     }
+    if (a.depth<.16) return
     if (level>=3) disc(a,r*(2.1+power),colors[1],.27*power,0)
     orb(a,r,colors)
     const spin=time*(5+charge*6)
