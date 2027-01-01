@@ -24,7 +24,16 @@ function circuit(curve,sample) {
       z:a.z+(b.z-a.z)*k+side*(a.dz+(b.dz-a.dz)*k),
       yaw,pitch:a.pitch+(b.pitch-a.pitch)*k,roll:a.roll+(b.roll-a.roll)*k}
   }
-  return {length,at}
+  // Road-relative grip shared with the CPU drivers. The tyres wash wide
+  // under load. A settled drift can hold a fast bend with steering in reserve.
+  function handling(bend,speed,slide) {
+    const load=bend*speed
+    const grip=clamp((speed-25)/38,0,1)
+    const steering=(.246-.046*grip)*(1-slide)+.317*slide
+    const wash=clamp(load*(.226-.066*slide),-.32+.068*slide,.32-.068*slide)
+    return {steering,wash}
+  }
+  return {length,at,handling}
 }
 
 function drive(car,keys,track,pads,racers,dt,time) {
@@ -42,8 +51,10 @@ function drive(car,keys,track,pads,racers,dt,time) {
     }
     const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
     const turn=keys.steer
-    k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?38:26)))
-    const sliding=!!keys.drift && k.speed>13 && Math.abs(k.steer)>.21
+    k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?32:20)))
+    const sliding=!!keys.drift && k.speed>13 && Math.abs(k.steer)>.15
+    k.slide??=0
+    k.slide+=(Number(sliding)-k.slide)*(1-Math.exp(-h*(sliding?8:14)))
     // Changing steering direction crosses the dead zone even on a continuous drift.
     // Only cash in the charge on an actual release, once per button press.
     if(!keys.drift || k.speed<=13) {
@@ -60,14 +71,17 @@ function drive(car,keys,track,pads,racers,dt,time) {
     k.nitro=clamp(k.nitro+h*(burning?-.34:keys.nitro?0:sliding?.32:drafting?.23:.065),0,1)
     const top=k.boost?72:drafting?55:49
     const motor=(k.boost?36:25-11*Math.min(1,k.speed/top))*keys.throttle
-    const accel=(k.speed>top?-24:motor)-(keys.throttle?0:8)-keys.brake*37-(sliding?2:0)
+    const accel=(k.speed>top?-24+10*k.slide:motor)-(keys.throttle?0:8)-keys.brake*37
     k.speed=clamp(k.speed+accel*h,0,Math.max(top,k.speed))
     // Track-relative heading and rear slip. Running straight through a bend
     // washes out toward its outside, while a drift lets the nose rotate faster.
     const speed=k.speed
-    const desired=k.steer*(sliding?.7:.335)*Math.min(1,speed/7)-bend*speed*(sliding?.17:.125)
-    k.angle+= (clamp(desired,-.78,.78)-k.angle)*(1-Math.exp(-h*(sliding?8:16)))
-    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?7:31)))
+    const {steering,wash}=track.handling(bend,speed,k.slide)
+    const desired=k.steer*steering*Math.min(1,speed/7)-wash
+    // Countersteering catches the rear before it swings to the opposite side.
+    const catching=k.steer*k.slip<0
+    k.angle+=(clamp(desired,-.44,.44)-k.angle)*(1-Math.exp(-h*(catching?21:16-5*k.slide)))
+    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(catching?23:29-18*k.slide)))
     k.side+=Math.sin(k.slip)*speed*h
     for(const rival of nearby) if(Math.abs(k.air-rival.air)<1.25 && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
       const dir=k.side<rival.side?-1:1
@@ -152,7 +166,7 @@ export function createRace(ctx) {
     }
     if (action==='rematch' && r.winner!=null) ready()
     if (action==='reset' && r.start && r.winner==null && r.time>0) {
-      Object.assign(r.me,{side:0,angle:0,slip:0,speed:0,charge:0,turbo:0,boost:false,drift:false,air:0,vy:0,jumpWait:0})
+      Object.assign(r.me,{side:0,angle:0,slip:0,slide:0,speed:0,charge:0,turbo:0,boost:false,drift:false,air:0,vy:0,jumpWait:0})
       viewYaw=undefined
     }
   }
@@ -184,7 +198,8 @@ export function createRace(ctx) {
     const car=cars[i]
     car.root.position.set(pos.x,pos.y+k.air,pos.z)
     car.root.rotation.set(pos.pitch,pos.yaw,pos.roll,'YXZ')
-    car.root.rotateY(-k.angle-(k.drift?k.steer*.18:0)+(k.stun?Math.PI*2*k.stun/.61:0))
+    const slide=k.slide??Number(k.drift)
+    car.root.rotateY(-k.angle-k.steer*slide*.22+(k.stun?Math.PI*2*k.stun/.61:0))
     if(k.air>0)car.root.rotateX(k.vy*.024*Math.min(1,k.air*3))
     car.update(dt,t,k.speed,k.steer,k.drift,k.boost)
     return pos

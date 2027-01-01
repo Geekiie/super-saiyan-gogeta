@@ -87,20 +87,24 @@ export function cpuControls(k,racers,boxes,pads,mines,track,time) {
   // Predict the wash from the front wheels and rear slip separately, then
   // cancel the bend term used in drive(). No direct velocity/position edits.
   const margin=abs(k.side)
-  if(time>ai.grip && abs(curve)>.012 && sign(bend)===sign(curve) &&
-     speed>29 && margin<4.8 && !mine && !k.stun && !k.hit &&
-     (ai.lane-k.side)*sign(bend)>-.5) {
-    ai.slide=time+style.drift
-    ai.grip=time+2.55+(k.slot-2)*.44
+  const loaded=abs(bend)*speed>.84
+  if(time>ai.grip && (loaded || abs(curve)>.011 && sign(bend)===sign(curve)) &&
+     speed>29 && (margin<5.5 || k.side*bend<0) && !mine && !k.stun && !k.hit &&
+     (ai.lane-k.side)*sign(bend)>-1.8) {
+    ai.slide=time+style.drift+.23
+    ai.grip=ai.slide+.46+(k.slot-2)*.11
     ai.dir=sign(bend)
   }
-  if(margin>5.7 || mine || k.hit || k.stun || (ai.lane-k.side)*ai.dir< -1.75) ai.slide=0
+  if(loaded && time<ai.slide && sign(bend)===ai.dir)ai.slide=max(ai.slide,time+.16)
+  if(k.side*ai.dir>5.7 || mine || k.hit || k.stun || bend*ai.dir<-.004 ||
+     (ai.lane-k.side)*ai.dir< -2.35) ai.slide=0
   const drift=time<ai.slide
-  const coast=speed*(drift?k.slip*.14+k.angle*.11:k.slip*.032+k.angle*.063)
+  const coast=speed*(drift?k.slip*.09+k.angle*.09:k.slip*.034+k.angle*.063)
   const error=ai.lane-k.side-coast
-  const slip=atan2(error,max(7,speed*(drift?.32:.205)))
-  let steer=(slip+bend*speed*(drift?.17:.125))/(drift?.7:.335)
-  if(drift) steer=ai.dir*max(.265,steer*ai.dir)
+  const slip=atan2(error,max(7,speed*(drift?.29:.22)))
+  const {steering,wash}=track.handling(bend,speed,k.slide||0)
+  let steer=(slip+wash)/steering
+  if(drift) steer=ai.dir*max(.19,steer*ai.dir)
   if(margin>6.85) steer=-sign(k.side)
 
   const reserve=style.burn+(leading?.17:chasing?-.21:0)
