@@ -1,11 +1,11 @@
 // The animal's local XZ plane is the surface underneath it. The same gait
 // works on concrete, the wall and the underside of the service ducts.
-export function createArachnid(T, scene) {
-  const {update,getSteps}=buildAnimal(T,scene)
+export function createArachnid(T, scene, contacts) {
+  const {update,getSteps}=buildAnimal(T,scene,false,contacts)
   return {update,getSteps}
 }
 
-function buildAnimal(T, scene,close=false) {
+function buildAnimal(T, scene,close=false,contacts) {
   const { PI, sin, cos, abs, max, min, sqrt, exp } = Math
   const tau = PI*2
   const v = (x,y,z) => new T.Vector3(x,y,z)
@@ -306,6 +306,7 @@ function buildAnimal(T, scene,close=false) {
 
   const delta=v(), target=v(), hip=v(), knee=v(), ankle=v(), heel=v(), toe=v()
   const outward=v(), span=v(), bend=v(), lead=v(), inv=new T.Quaternion()
+  const footNormal=v(0,1,0)
   const orientation=new T.Quaternion(), rotation=new T.Euler(0,0,0,'YXZ')
   const thread=new T.BufferGeometry()
   const silk=new T.BufferAttribute(new Float32Array(3*6*2),3).setUsage(T.DynamicDrawUsage)
@@ -367,6 +368,7 @@ function buildAnimal(T, scene,close=false) {
     strands.visible=weave>.035
     strands.material.opacity=.65*weave
     up.set(0,1,0)
+    contacts?.begin(root,thorax,dt,reset)
     for (let index=0;index<8;index++) {
       const leg=legs[index], {i,s,home,foot,from,to,phase}=leg
       hip.copy(leg.anchor).applyMatrix4(thorax.matrix)
@@ -411,7 +413,8 @@ function buildAnimal(T, scene,close=false) {
       // planted feet never hang in the air or pass through the concrete.
       const swing=sin(PI*leg.step)**2
       const arc=swing*min(1,(leg.weight||0)*2)
-      toe.y=.013+arc*((i===0?.268:.154)+.055*run)
+      const lift=arc*((i===0?.268:.154)+.055*run)
+      toe.y=.013+lift
       toe.x-=s*arc*(.09+.05*cos(PI*leg.step))
       toe.z+=arc*(i-1.5)*.067
       if (i===0) {
@@ -432,12 +435,15 @@ function buildAnimal(T, scene,close=false) {
         toe.x+=s*(.43*rear-.79*strike)
         toe.z+=.41*rear-.85*strike
       } else if(i===1) toe.y+=.31*rear
-      outward.set(toe.x-hip.x,0,toe.z-hip.z).normalize()
+      const free=(i===0 && weave>.035)||(i<2 && rear>.02)
+      contacts?.plant(leg,hip,toe,lift,free,footNormal)
+      outward.subVectors(toe,hip)
+      outward.addScaledVector(footNormal,-footNormal.dot(outward)).normalize()
       const curl=arc*.54+weave*(i===0?.28:0)
       heel.copy(toe).addScaledVector(outward,-.194*sin(.641+curl))
-      heel.y+=.194*cos(.641+curl)
+      heel.addScaledVector(footNormal,.194*cos(.641+curl))
       ankle.copy(heel).addScaledVector(outward,-.48*sin(.22+.46*curl))
-      ankle.y+=.48*cos(.22+.46*curl)-.22*rear*(i===0?1:0)
+      ankle.addScaledVector(footNormal,.48*cos(.22+.46*curl)-.22*rear*(i===0?1:0))
       // Solve femur and tibia by the law of cosines. The pole gives the
       // front and back knees their characteristic spread around the body.
       span.subVectors(ankle,hip)
@@ -450,6 +456,7 @@ function buildAnimal(T, scene,close=false) {
       const a=min(leg.femur,max(0,(d*d+leg.femur**2-leg.shin**2)/(2*d)))
       const h=sqrt(max(.005,leg.femur**2-a*a))
       knee.copy(hip).addScaledVector(span,a).addScaledVector(bend,h)
+      contacts?.solve(hip,knee,ankle,heel,toe)
       connect(0,index,hip,knee)
       connect(1,index,knee,ankle)
       connect(2,index,ankle,heel)
