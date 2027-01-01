@@ -15,7 +15,7 @@ export async function capturePortraits(page,dir,atlas) {
       ['dessa','Dessa','chisel'],['pilot','Inga','wave'],['cook','Hob','tap'],
       ['passenger','Linn','fold'],['trader','Bram','work'],['fishmonger','Sella','offer'],
       ['potter','Perrin','listen'],['orro','Orro','work'],['villager','Mile','work'],
-      ['eda','Eda','offer'],['dog','Kettle','sniff']
+      ['eda','Eda','offer'],['finch','Finch','idle'],['dyer','Sivi','idle'],['dog','Kettle','sniff']
     ]
     function surface(width,height) {
       const c=document.createElement('canvas')
@@ -141,20 +141,22 @@ export async function capturePortraits(page,dir,atlas) {
         if(role&&dir<3)blinks[i].frames.push(faceCell('Dunlin · '+id,role,frame))
       })
     }
+    const columns=Math.ceil(rows.length/2)
     for(let group=0;group<2;group++){
-      board(group?'wick':'crossing',['Front','Quarter','Profile','Turn','Back','Action'],rows.slice(group*7,group*7+7))
+      board(group?'wick':'crossing',['Front','Quarter','Profile','Turn','Back','Action'],rows.slice(group*columns,(group+1)*columns))
     }
     // A compact reference for checking proportions and palette overlaps.
     for(const [i,role] of cast.entries()) {
       if(rows[i].frames[0].image.height<50&&role[0]!=='dog')throw Error('Incomplete actor '+role[0])
     }
-    const roster=surface(7*74,2*104)
-    roster.fillStyle='#6b6878';roster.fillRect(0,0,518,208)
+    const width=columns*74
+    const roster=surface(width,2*104)
+    roster.fillStyle='#6b6878';roster.fillRect(0,0,width,208)
     roster.fillStyle='#292739'
-    for(const y of [86,190])roster.fillRect(0,y,518,18)
+    for(const y of [86,190])roster.fillRect(0,y,width,18)
     rows.forEach(({frames,label},i)=>{
       const {image,base}=frames[1]
-      const x=(i%7)*74+37,y=Math.floor(i/7)*104
+      const x=(i%columns)*74+37,y=Math.floor(i/columns)*104
       roster.drawImage(image,x-Math.floor(image.width/2),y+79-base)
       caption(roster,label,x,y+92,'#fff1cb')
     })

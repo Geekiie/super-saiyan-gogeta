@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { chart } from '../../game/haven/bellhart.js'
+import { validLook } from '../../game/haven/appearance.js'
 
 const tour=process.argv.includes('--tour'), video=process.argv.includes('--video')
 const hooks=process.argv.includes('--hooks')
@@ -380,8 +381,16 @@ try {
   await close(p,journal)
   if (process.argv.includes('--pad')) await checkPad(p)
   const summary=seats.map(({received})=>{
-    for (const m of received) for (const field of Object.keys(m)) {
-      assert.ok(['type','op','zone','x','z','speed','yaw','weapon'].includes(field),'Unexpected travel field '+field)
+    for (const m of received) {
+      if(m.zone==='away') {
+        assert.deepEqual(m,{type:'haven',op:'travel',zone:'away'})
+        continue
+      }
+      for (const field of Object.keys(m)) {
+        assert.ok(['type','op','zone','x','z','speed','yaw','weapon','look','relic'].includes(field),'Unexpected travel field '+field)
+      }
+      assert.ok(validLook(m.look),'Expected a valid keeper appearance')
+      if ('relic' in m) assert.ok([1,2,3].includes(m.relic),'Unexpected relic')
     }
     const moving=received.filter(m=>m.speed>0)
     assert.ok(moving.length>1,'Each player should receive multiple movement packets')
