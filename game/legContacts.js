@@ -8,10 +8,10 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
     x:b.x-b.w/2,X:b.x+b.w/2,y:b.bottom,Y:b.top,z:b.z-b.d/2,Z:b.z+b.d/2
   }))
   const near=[]
-  const up=v(),inv=new T.Quaternion(),center=v(),hip=v(),p=v(),nearby=v(),toward=v()
-  const start=v(),end=v(),normal=v(),hit=v(),origin=v(),direction=v()
+  const up=v(),inv=new T.Quaternion(),center=v(),hip=v(),p=v(),toward=v()
+  const start=v(),end=v(),normal=v(),hit=v(),direction=v()
   const points=[v(),v(),v(),v(),v()]
-  let root,scale,roof,reset,dt
+  let root,scale,reset
   function world(out,local) {
     return out.copy(local).multiplyScalar(scale).applyQuaternion(root.quaternion).add(root.position)
   }
@@ -21,12 +21,10 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   function begin(animal,thorax,elapsed,snap) {
     root=animal
     scale=root.scale.x
-    dt=elapsed
     reset=snap
     inv.copy(root.quaternion).invert()
     up.set(0,1,0).applyQuaternion(root.quaternion)
     world(center,thorax.position)
-    roof=heightAt(center.x,center.z)
     near.length=0
     const {x,y,z}=center,r=2.3
     for (const b of walls) {
@@ -86,17 +84,19 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   // once. A floor toe reaches up the wall, a ceiling toe reaches down it,
   // and a wall toe curls over onto the floor or ceiling.
   function plant(leg,anchor,toe,lift,free,out) {
-    const margin=.022
-    const contact=leg.contact??={pos:v(),n:v(),on:false}
+    const margin=.026
+    const contact=leg.contact??={pos:v(),n:v(),from:v(),start:v(),goal:v(),end:v(),on:false,step:1}
     world(hip,anchor)
     world(p,toe)
     p.addScaledVector(up,-lift*scale)
-    const locked=contact.on && !reset && leg.step===1 && !free &&
-      contact.pos.distanceToSquared(hip)<2.48
-    if(locked) {
-      p.copy(contact.pos)
-      direction.copy(contact.n)
-    } else {
+    const moving=leg.step<1
+    const stride=moving && leg.step<contact.step && !reset && contact.on
+    // Pick one landing point at liftoff. Recasting every frame would make
+    // the foot snap between perpendicular surfaces while crossing an edge.
+    if (stride || !contact.on || free || reset) {
+      contact.from.copy(contact.pos)
+      contact.start.copy(contact.n)
+      if(stride)p.copy(leg.to)
       direction.copy(up)
       let folded=false
       if (!free) {
@@ -121,10 +121,20 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
           }
         }
       }
-      contact.pos.copy(p)
-      contact.n.copy(direction)
-      contact.on=leg.step===1&&!free
+      contact.goal.copy(p)
+      contact.end.copy(direction)
+      if(!stride){
+        contact.from.copy(p)
+        contact.start.copy(direction)
+      }
     }
+    contact.on=!free
+    contact.step=leg.step
+    const t=leg.step*leg.step*(3-2*leg.step)
+    contact.pos.lerpVectors(contact.from,contact.goal,t)
+    contact.n.lerpVectors(contact.start,contact.end,t).normalize()
+    p.copy(contact.pos)
+    direction.copy(contact.n)
     p.addScaledVector(direction,lift*scale)
     local(toe,p)
     out.copy(direction).applyQuaternion(inv).normalize()
@@ -133,7 +143,7 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   // Constrain an entire chain to the same side of any obstacle it crosses.
   // A separating half-space is convex, so once every joint is inside it
   // the complete shaft between joints is clear as well.
-  const clearance=[.123,.121,.084,.048,.021]
+  const clearance=[.123,.121,.084,.05,.025]
   function outside(box,axis,side) {
     const boundary=side>0?box[axis.toUpperCase()]:box[axis]
     for(let i=0;i<5;i++) {
