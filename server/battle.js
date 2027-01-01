@@ -82,6 +82,18 @@ function send(socket, packet) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(packet))
 }
 
+const grid = () => ({ ready: [false, false], start: 0, winner: null })
+const racePacket = race => ({ type: 'race', ...race, now: Date.now() })
+
+function readKart(data) {
+  const { start, dist, side, speed, angle, steer, drift, boost } = data || {}
+  if (![start, dist, side, speed, angle, steer].every(Number.isFinite) ||
+      dist < 0 || dist > 10000 || Math.abs(side) > 9 || speed < 0 || speed > 80 ||
+      Math.abs(angle) > 2 || Math.abs(steer) > 1 ||
+      typeof drift !== 'boolean' || typeof boost !== 'boolean') return null
+  return { start, dist, side, speed, angle, steer, drift, boost }
+}
+
 export class Battle extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
@@ -105,6 +117,7 @@ export class Battle extends DurableObject {
     send(socket, { type: 'ready', peer: !!peer })
     send(peer, { type: 'peer', online: true })
     if (world) send(socket, { type: 'world', world })
+    if (world === 'kart') this.race(grid())
     if (other?.pose) send(socket, { type: 'pose', ...other.pose })
     this.health()
     return new Response(null, { status: 101, webSocket: client })
@@ -112,6 +125,43 @@ export class Battle extends DurableObject {
 
   broadcast(packet) {
     for (const socket of this.ctx.getWebSockets()) send(socket, packet)
+  }
+
+  // Store the same starting clock and result on both live attachments.
+  race(race) {
+    const players = [0, 1].map(slot => {
+      const ws = this.player(slot)
+      const p = ws?.deserializeAttachment()
+      return p && { ws, p }
+    })
+    if (!race.start && players.every((entry, slot) => !entry || race.ready[slot])) {
+      race.start = Date.now() + 3000
+    }
+    const packet = racePacket(race)
+    for (const { ws, p } of players.filter(Boolean)) {
+      ws.serializeAttachment({ ...p, race, kartAt: 0 })
+      send(ws, packet)
+    }
+  }
+
+  kart(socket, p, peer, msg, now) {
+    const race = p.race ?? grid()
+    if (msg.type === 'kartReady') {
+      const next = race.winner === null ? race : grid()
+      if (next.start || next.ready[p.slot]) return
+      next.ready[p.slot] = true
+      return this.race(next)
+    }
+    if (!race.start || now < race.start || race.winner !== null) return
+    if (msg.type === 'kartFinish' && msg.start === race.start) {
+      return this.race({ ...race, winner: p.slot })
+    }
+    if (msg.type !== 'kart' || !peer || p.kartAt > now + 450) return
+    const data = readKart(msg.data)
+    if (!data || data.start !== race.start) return
+    p.kartAt = Math.max(now, p.kartAt || 0) + 50
+    socket.serializeAttachment(p)
+    send(peer, { type: 'kart', data })
   }
 
   changeWorld(world) {
@@ -130,6 +180,7 @@ export class Battle extends DurableObject {
     this.schedule()
     if (stop) this.broadcast({ type: 'stop' })
     this.broadcast({ type: 'world', world })
+    if (world === 'kart') this.race(grid())
     this.health()
   }
 
@@ -236,6 +287,7 @@ export class Battle extends DurableObject {
       p.synced = now
       socket.serializeAttachment(p)
       if (p.world) send(socket, { type: 'world', world: p.world })
+      if (p.world === 'kart') send(socket, racePacket(p.race ?? grid()))
       return this.health()
     }
     if (msg.type === 'night') {
@@ -255,11 +307,12 @@ export class Battle extends DurableObject {
     }
     if (text.length > 512) return socket.close(4000, 'Invalid packet')
     if (msg.type === 'world') {
-      if ((msg.world === 'night' || msg.world === 'arena') && msg.world !== (p.world || 'arena')) {
+      if (['night', 'arena', 'kart'].includes(msg.world) && msg.world !== (p.world || 'arena')) {
         this.changeWorld(msg.world)
       }
       return
     }
+    if (p.world === 'kart') return this.kart(socket, p, peer, msg, now)
     if (p.world === 'night' && msg.type !== 'pose') return
     if (p.hp === 0) return
     if (p.clash) {
@@ -393,6 +446,11 @@ export class Battle extends DurableObject {
       other.respawn = other.shield = other.punchAt = other.kiAt = 0
       peer.serializeAttachment(other)
       send(peer, { type: 'peer', online: false })
+      if (other.world === 'kart') {
+        const race = other.race ?? grid()
+        race.ready[p.slot] = false
+        this.race(race)
+      }
       this.health()
     }
     this.ctx.storage.deleteAlarm()
