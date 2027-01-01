@@ -156,6 +156,33 @@ export function createEnergy(T, scene, camera) {
     return level >= 10 ? 3 : .45 + (level - 1) * 1.05 / 8
   }
 
+  // Stray current runs along both beams and forks out of the impact.
+  // Hold the small bends for a few frames while the main curve moves.
+  function lightning(a,b,r,colors,seed,pulse,branch) {
+    const dx=b.x-a.x,dy=b.y-a.y, span=hypot(dx,dy)
+    if(span<.012) return
+    const nx=-dy/span,ny=dx/span
+    const tick=Math.floor(time*19)+seed*42
+    let prev=a
+    for(let j=1;j<=12;j++) {
+      const k=j/12, arc=sin(PI*k)
+      const jitter=sin(tick*8.52+j*15.7)*cos(j*4.11+tick)
+      const bend=branch ? .29*sin(seed*4+time*8+k*6) : (seed%2?1:-1)*(1.48+.34*sin(k*11-time*19))
+      const offset=r*arc*(bend+.56*jitter)
+      const next={x:a.x+dx*k+nx*offset,y:a.y+dy*k+ny*offset,d:1/lerp(1/a.d,1/b.d,k)}
+      const w=r*(.026+.018*pulse)*(branch ? 1.12-k : .7+.3*arc)
+      line(prev,next,w*3,w*2,colors[0],.76)
+      line(prev,next,w*1.4,w,colors[1])
+      line(prev,next,w*.56,w*.4,white)
+      if(branch && j===5) {
+        const tip={x:next.x+dx*.22+nx*r*jitter,y:next.y+dy*.22+ny*r*jitter,d:next.d}
+        line(next,tip,w*1.7,0,colors[1],.95,.22)
+        line(next,tip,w*.6,0,white)
+      }
+      prev=next
+    }
+  }
+
   function beam(user,action,local,clash) {
     if (!user || !action || action.kind==='ki') return
     const { kind, age, firing, end } = action
@@ -208,6 +235,8 @@ export function createEnergy(T, scene, camera) {
       b.d=lerp(a.d,b.d,extend)
       const s=min(zoom*(full?.18:.095+.038*power),max(.011,radius/b.d))*extend
       if (extend>.01) stream(a,b,tube,s,colors,kind)
+      if (clash) for(let side=0;side<2;side++)
+        lightning(a,b,max(tube,s),colors,side,clash.pulse||0,false)
       if (!clash) {
         orb(b,s,colors,.88)
         sparks(b,s,colors,null,13)
@@ -333,10 +362,27 @@ export function createEnergy(T, scene, camera) {
       const c1=palette[view.local?.kind] ?? palette.kame
       const c2=palette[view.remote?.kind] ?? palette.galick
       const peak=max(view.local?.level??1,view.remote?.level??1)
-      const r=min(zoom*(peak>=10?.21:.16),max(.05,beamRadius(peak)*1.25/p.d))*(1+.08*sin(t*46))
+      const pulse=view.clash.pulse||0
+      const base=min(zoom*(peak>=10?.19:.145),max(.052,beamRadius(peak)*1.25/p.d))
+      const r=base*(1+.08*sin(t*46)+.2*pulse)
+      for(let i=0;i<2;i++) {
+        const k=(t*1.8+i*.5)%1
+        wave(p,base*(1.12+2.25*k),i?c1[1]:c2[1],.73*(1-k),false,.45+.45*k)
+      }
+      if(pulse>.01) {
+        wave(p,base*(1.17+2.64*(1-pulse)),white,pulse*.78,true,.8)
+        disc(p,r*2.48,white,pulse*.55,0)
+      }
+      for(let i=0;i<10;i++) {
+        const angle=tau*i/10+.24*sin(t*5+i*3)+t*.83
+        const reach=base*(2.12+.72*sin(t*13+i*9)+.98*pulse)
+        lightning(radial(p,angle,.74*r),radial(p,angle,reach),base,i%2?c1:c2,i,pulse,true)
+      }
       sparks(p,r*1.4,[c1[1],c2[1]],null,34)
+      orb(radial(p,t*6,.42*r),r*.89,c1,.86)
+      orb(radial(p,t*6+PI,.42*r),r*.89,c2,.86)
       orb(p,r,[c1[0],c2[1]])
-      for(let i=0;i<4;i++) arc(p,r*(1.1+.16*i),i%2?c1[0]:c2[0],i*2+t*11,3.4,.22)
+      for(let i=0;i<4;i++) arc(p,r*(1.1+.16*i),i%2?c1[0]:c2[0],i*2+t*(i%2?-11:9),3.4,.18)
     }
     for(const ball of view.balls ?? []) {
       const p=project(ball)

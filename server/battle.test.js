@@ -67,14 +67,16 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
     const remaining = 100 - profiles.ki.damage
     for (const client of [a,b]) assert.deepEqual((await client.read('health')).hp, [100,remaining])
     await wait(100)
-    async function start() {
+    async function start(offset = false) {
       a.send({ type: 'attack', kind: 'kame', side: 1, pose: home })
-      b.send({ type: 'attack', kind: 'galick', side: -1, pose: away })
+      const counter = offset ? { ...away, x: 1.9 } : away
+      b.send({ type: 'attack', kind: 'galick', side: -1, pose: counter })
       await a.read('attack')
       await b.read('attack')
       await wait(490)
       a.send({ type: 'fire' })
-      b.send({ type: 'fire' })
+      if (offset) await wait(400)
+      b.send({ type: 'fire', level: 2 })
       for (const client of [a, b]) {
         await client.read('fire')
         // Both releases spend Ki, whichever one the service processes first.
@@ -85,18 +87,22 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
         assert.deepEqual(await client.read('clash'), { type: 'clash', score: 0, duration: 5000 })
       }
     }
-    await start()
+    await start(true)
     const signal = { type: 'rtc', data: 's'.repeat(32000) }
     a.send({ type: 'rtc', data: 's'.repeat(32001) })
     a.send(signal)
     assert.deepEqual(await b.read('rtc'), signal)
     b.send({ type: 'stop' })
     b.send({ type: 'pose', ...away })
-    for (let i=1; i<=12; i++) {
+    // A level 2 Galick tap has 1.3 points. Each level 1 Kame tap has 1.1.
+    b.send({ type: 'mash', key: 'd' })
+    for (const client of [a,b]) assert.equal((await client.read('score')).score, -1.3)
+    for (let i=1; i<=13; i++) {
       const key = i % 2 ? 'a' : 'd'
       a.send({ type: 'mash', key })
-      assert.equal((await a.read('score')).score, i)
-      assert.equal((await b.read('score')).score, i)
+      const expected = Math.min(12, (i * 11 - 13) / 10)
+      assert.equal((await a.read('score')).score, expected)
+      assert.equal((await b.read('score')).score, expected)
       await wait(55)
       a.send({ type: 'mash', key })
     }
@@ -123,6 +129,66 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       for (const client of [a,b]) assert.deepEqual(await client.read('health'), { ...guarded, hp })
       b.send({ type: 'guard', active: false })
       for (const client of [a,b]) assert.deepEqual(await client.read('health'), { ...full, hp })
+    })
+    await t.test('players switch worlds together, reconnect and resume combat', async () => {
+      const night = { type: 'world', world: 'night' }
+      const arena = { type: 'world', world: 'arena' }
+      const action = { type: 'attack', kind: 'punch', side: 1, pose: home }
+      const hit = { type: 'hit', kind: 'punch', dx: 0, dy: 0, dz: -1 }
+      const snapshot = { type: 'night', data: { round: 2, state: 'x'.repeat(1024) } }
+      // Invalid world changes and cooperative messages have no effect in the arena.
+      b.send({ type: 'world', world: 'unknown' })
+      b.send(snapshot)
+      b.send({ ...action, kind: 'masenko', pose: away })
+      assert.equal((await a.read('attack')).kind, 'masenko')
+      a.send({ type: 'guard', active: true })
+      for (const client of [a,b]) assert.deepEqual((await client.read('health')).guard, [true, false])
+      b.send(night)
+      for (const client of [a,b]) {
+        await client.read('stop')
+        assert.deepEqual(await client.read('world'), night)
+        assert.deepEqual(await client.read('health'), full)
+      }
+
+      // Only valid snapshots and positions should reach the partner at night.
+      a.send(action)
+      a.send(hit)
+      a.send({ type: 'guard', active: true })
+      a.send({ type: 'night', data: [] })
+      a.send({ type: 'night', data: { tooLarge: '界'.repeat(800) } })
+      a.send(snapshot)
+      assert.deepEqual(await b.read('night'), snapshot)
+      a.send({ type: 'pose', ...home })
+      assert.deepEqual(await b.read('pose'), { type: 'pose', ...home })
+      a.send({ type: 'syncHealth' })
+      assert.deepEqual(await a.read('world'), night)
+      for (const client of [a,b]) assert.deepEqual(await client.read('health'), full)
+
+      b.socket.close()
+      assert.equal((await a.read('peer')).online, false)
+      assert.deepEqual(await a.read('health'), full)
+      b = connect(url + 1)
+      assert.equal((await b.read('ready')).peer, true)
+      assert.deepEqual(await b.read('world'), night)
+      await b.read('pose')
+      assert.equal((await a.read('peer')).online, true)
+      for (const client of [a,b]) assert.deepEqual(await client.read('health'), full)
+      b.send(snapshot)
+      assert.deepEqual(await a.read('night'), snapshot)
+
+      a.send(arena)
+      for (const client of [a,b]) {
+        assert.deepEqual(await client.read('world'), arena)
+        assert.deepEqual(await client.read('health'), full)
+      }
+      a.send(snapshot)
+      a.send(action)
+      await b.read('attack')
+      a.send(hit)
+      await b.read('hit')
+      for (const client of [a,b]) {
+        assert.deepEqual((await client.read('health')).hp, [100, 100 - profiles.punch.damage])
+      }
     })
   } finally {
     a.socket.close()

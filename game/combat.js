@@ -166,6 +166,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   }
   function receive(m) {
     switch (m.type) {
+      case 'world': state.setWorld?.(m.world); break
+      case 'night': state.receiveNight?.(m.data); break
       case 'rtc': state.share.receive(m.data); break
       case 'health': health(m.hp,m.respawn,m); break
       case 'empty':
@@ -175,6 +177,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         break
       case 'ready':
       case 'peer':
+        if (m.type==='ready' && state.world==='night' && !m.peer) send({type:'world',world:'night'})
         guard(false)
         v.remoteGuard = false
         state.health.guard = [false,false]
@@ -210,7 +213,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         v.remoteGuard = false
         state.picker = false
         state.frozen = true
-        state.clash = v.clash = {score:0,until:performance.now()+m.duration,next:null}
+        state.clash = v.clash = {score:0,position:0,pulse:1,until:performance.now()+m.duration,next:null}
         v.held = false
         v.balls.length = 0
         v.local ??= {kind:state.selected,side:1,age:1}
@@ -220,7 +223,13 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         refresh()
         break
       case 'score':
-        if (state.clash) { state.clash.score = m.score; refresh() }
+        if (state.clash) {
+          const c=state.clash
+          c.impulse=Math.sign(m.score-c.score)
+          c.score=m.score
+          c.pulse=1
+          refresh()
+        }
         break
       case 'result': {
         const won = m.winner === self.slot, tie = m.winner == null
@@ -323,12 +332,18 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.room=net.code
     regenerate()
     v.other=net.other && channel.peer && v.peer ? {...net.other,...v.peer} : net.other
+    if (state.world==='night') return v
     if (state.health.hp[1-self.slot] === 0) v.other = null
     v.hurt+=dt
     v.landed+=dt
     if (state.clash) {
       if (!v.other || performance.now()>state.clash.until+2000) {stopClash();return v}
-      const k=.5+state.clash.score*(self.slot===0?1:-1)*.032
+      const c=state.clash
+      c.pulse=Math.max(0,(c.pulse||0)-dt*4.8)
+      const pressure=c.score+(c.impulse||0)*c.pulse*1.6
+      c.position=(c.position||0)+(pressure-(c.position||0))*(1-Math.exp(-dt*17))
+      const sway=.022*Math.sin((c.until-performance.now())*.008)
+      const k=.5+(self.slot===0?1:-1)*Math.max(-.44,Math.min(.44,c.position*.037+sway))
       const source=v.local.launch ?? self, other=v.remote.launch ?? v.other
       const point={x:source.x+(other.x-source.x)*k,y:source.y+1.53+(other.y-source.y)*k,z:source.z+(other.z-source.z)*k}
       state.clash.point=v.local.end=v.remote.end=point

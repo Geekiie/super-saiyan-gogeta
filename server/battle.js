@@ -45,8 +45,9 @@ function readPose(input) {
   return { x, y, z, yaw, pitch, speed, grounded, flying }
 }
 
-// Compare the two rays where they cross the plane halfway between the
-// fighters. This also handles collinear beams and vertically separated pilots.
+const beamRadius = level => level === 10 ? 3 : .45 + (level - 1) * .13
+
+// Use the frozen launch axes, including when either player is airborne.
 function meetingTime(first, second) {
   const a = first.beam.launch ?? first.pose, b = second.beam.launch ?? second.pose
   const dx = b.x-a.x, dy = b.y-a.y, dz = b.z-a.z
@@ -55,14 +56,24 @@ function meetingTime(first, second) {
   function ray({ yaw, pitch }, sign) {
     const x = -Math.sin(yaw)*Math.cos(pitch), y = Math.sin(pitch), z = -Math.cos(yaw)*Math.cos(pitch)
     const forward = sign*(x*dx + y*dy + z*dz)/distance
-    if (forward < .45) return null
+    if (forward < .35) return null
     return { x, y, z, t: distance/(2*forward) }
   }
   const u = ray(a, 1), v = ray(b, -1)
-  if (!u || !v || u.x*v.x + u.y*v.y + u.z*v.z > -.3) return false
-  if (Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) > 1.2) return false
-  const arrival = (p, length) => (p.beam.firedAt ?? p.attackAt) + 100 + 1000 * length / profiles[p.kind].speed
-  return Math.ceil(Math.max(arrival(first, u.t), arrival(second, v.t)))
+  if (!u || !v || u.x*v.x + u.y*v.y + u.z*v.z > -.1) return false
+  const radii = beamRadius(first.beam.level) + beamRadius(second.beam.level)
+  const aim = 1.25 + Math.min(.8, distance * .04)
+  if (Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) > radii + aim) return false
+
+  // Credit up to 400 ms of the earlier beam's travel. This lets a later
+  // counter meet an advancing beam before it reaches the midpoint.
+  const startA = first.beam.firedAt ?? first.attackAt
+  const startB = second.beam.firedAt ?? second.attackAt
+  const start = Math.max(startA, startB)
+  const speedA = profiles[first.kind].speed * distance / (2*u.t)
+  const speedB = profiles[second.kind].speed * distance / (2*v.t)
+  const lead = (speedA * Math.min(400, start-startA) + speedB * Math.min(400, start-startB)) / 1000
+  return Math.ceil(start + 100 + 1000 * Math.max(0, distance - radii - lead) / (speedA + speedB))
 }
 
 function send(socket, packet) {
@@ -183,8 +194,11 @@ export class Battle extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
       if (!player) continue
+      // Store tenths so opposing fractional taps can cancel exactly.
+      const bonus = player.kind === 'galick' ? 2 : player.kind === 'kame' ? 1 : 0
+      const weight = 10 + (player.beam.level - 1) + bonus
       player.beam = null
-      player.clash = { count: 0, last: 0, key: '', end: now + duration }
+      player.clash = { count: 0, weight, last: 0, key: '', end: now + duration }
       socket.serializeAttachment(player)
     }
     this.ctx.storage.setAlarm(now + duration)
@@ -256,9 +270,10 @@ export class Battle extends DurableObject {
       if (!other) return
       p.clash.key = key
       p.clash.last = now
-      p.clash.count++
+      p.clash.count += p.clash.weight
       socket.serializeAttachment(p)
-      const score = (p.clash.count - other.count) * (p.slot ? -1 : 1)
+      const delta = (p.clash.count - other.count) * (p.slot ? -1 : 1)
+      const score = Math.max(-12, Math.min(12, delta / 10))
       this.broadcast({ type: 'score', score })
       if (Math.abs(score) >= 12) this.finish()
       return
