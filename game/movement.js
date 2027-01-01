@@ -66,7 +66,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   document.addEventListener('pointerlockerror', lockChanged, { signal })
   window.addEventListener('blur', clearInput, { signal })
   function flight() {
-    if (!canControl()) return
+    if (!canControl() || state.world==='night' || state.battle?.local?.firing) return
     self.flying = !self.flying
     self.vy = motion.jumpBuffer = 0
     motion.lift = self.flying && self.y < .7 ? .22 : 0
@@ -84,6 +84,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     event.preventDefault()
     if (event.repeat) return
     if (event.code === 'KeyF') return flight()
+    if (state.world==='night' && event.code==='Space') return
     keys.add(event.code)
     if (event.code === 'Space' && !self.flying) motion.jumpBuffer = 0.11
   }, { signal })
@@ -128,6 +129,16 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   }
 
   function collide() {
+    if (state.world==='night') {
+      for (const {x,z,w,d} of state.nightBoxes || []) {
+        const dx=self.x-x, dz=self.z-z
+        const ox=w*.5+.28-Math.abs(dx), oz=d*.5+.28-Math.abs(dz)
+        if (ox<=0 || oz<=0) continue
+        if (ox<oz) slide(dx<0?-1:1,0,ox)
+        else slide(0,dz<0?-1:1,oz)
+      }
+      return
+    }
     for (const { x, z, r, height } of obstacles) {
       // Clear the lanterns, banners and gate posts once above their tops.
       if (self.y > (height ?? (r >= .8 ? 8.8 : r === .45 ? 6.1 : 3))) continue
@@ -158,8 +169,9 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     if (target && canControl() && !shooting && !(performance.now() < state.aimUntil)) {
       followTarget(self, target, dt, cast?.started != null)
     }
-    if (state.frozen) {
+    if (state.frozen || shooting) {
       motion.vx = motion.vz = self.vy = motion.lift = 0
+      motion.jumpBuffer = push.x = push.y = push.z = 0
       dt = 0
     }
     const pad = canControl() && state.gamepad ? state.pad : null
@@ -171,7 +183,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     const pitch = self.flying ? self.pitch : 0
     const ahead = forward * Math.cos(pitch)
     const up = forward * Math.sin(pitch) + rise
-    const speed = self.flying ? (sprint ? 15 : 8) : (sprint ? 9 : 5.2)
+    const speed = state.world==='night' ? (sprint ? 5.4 : 2.95) : self.flying ? (sprint ? 15 : 8) : (sprint ? 9 : 5.2)
     const scale = speed / Math.max(1, Math.hypot(right, ahead, up))
     const c = Math.cos(self.yaw)
     const s = Math.sin(self.yaw)
@@ -209,7 +221,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
       if (self.y === 0 || self.y === ceiling) self.vy = 0
       collide()
       // Keep space between the fighters when circling at melee range.
-      if (target && !state.frozen && Math.abs(target.y - self.y) < 1.5) {
+      if (target && !state.frozen && !shooting && Math.abs(target.y - self.y) < 1.5) {
         const dx=self.x-target.x, dz=self.z-target.z, d=Math.hypot(dx,dz)
         if (d > 0 && d < 1.16) { slide(dx/d,dz/d,1.16-d); collide() }
       }
