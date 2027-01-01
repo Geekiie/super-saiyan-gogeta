@@ -31,7 +31,7 @@ function circuit(curve,sample) {
     const grip=clamp((speed-25)/38,0,1)
     const normal=.246-.046*grip
     const tight=clamp((Math.abs(ahead)-.014)/.016,0,1)
-    const reserve=Math.max(normal-10*Math.abs(bend),.078+.112*tight*tight*(3-2*tight))
+    const reserve=Math.max(normal-11*Math.abs(bend),.070+.120*tight*tight*(3-2*tight))
     const driftWash=clamp(load*.146,-.21,.21)
     const driftSteer=Math.abs(driftWash)+reserve*Math.min(1,49/Math.max(1,speed))
     const steering=normal+(driftSteer-normal)*slide
