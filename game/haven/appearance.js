@@ -65,6 +65,9 @@ export function resolveLook(ctx,look) {
     crimson:scarf.a,red:scarf.b,silk:scarf.c,fire:scarf.d,
     trim1:scarf.a,trim2:scarf.b,trim3:scarf.c,trim4:scarf.d}
   const face=Object.fromEntries(Object.entries({...hair,...skin,...eyes}).map(([k,v])=>[k,'#'+v]))
+  // The two-pixel chestnut iris needs a darker lower accent beside the
+  // warm cheek highlight. Keep the lid, iris and sclera on the same cells.
+  if(indices[1]>=6 && indices[2]===7)Object.assign(face,{k:'#2f1823',j:'#632527',h:'#efc7ac'})
   const result={palette,heads:atlas.costume(cels[shape],face)}
   if(book.size>=36)book.delete(book.keys().next().value)
   book.set(look,result)
