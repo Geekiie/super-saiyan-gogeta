@@ -17,14 +17,18 @@ export function createChapters(session,name,mastery,storage=()=>localStorage) {
     // Keep the newest server snapshot across a hot install even when the
     // revision changed only codex details and the open journal can stay put.
     session.activeKeeper=character??null
-    const next=character?mastery.storyFacts(character.enemies?.bellhart):null
-    const changed=switched || facts?.freed!==next?.freed || facts?.crossing!==next?.crossing
+    const next=character?{
+      story:mastery.storyFacts(character.enemies?.bellhart),
+      latch:mastery.storyFacts(character.enemies?.windray)
+    }:null
+    const changed=switched || Object.keys(next??{}).some(k=>facts[k].freed!==next[k].freed ||
+      facts[k].crossing!==next[k].crossing)
     facts=next
     if(changed)return switched?'switch':'progress'
   }
   if(!bind(session.activeKeeper))bind(null)
   function chapter(id) {
-    const registered=!!facts,story=registered&&id==='story'
+    const registered=!!facts,story=registered&&Object.hasOwn(facts,id)
     const key=registered?'haven.keeper.1.'+owner.slice(7)+'.'+id:'haven.'+id+'.1.'+name
     let record=cache.get(key)
     if(!record){
@@ -35,7 +39,7 @@ export function createChapters(session,name,mastery,storage=()=>localStorage) {
       cache.set(key,record)
     }
     const value=record.value
-    const saved=story?{...(value?.version===1?value:{}),version:1,...facts}:value
+    const saved=story?{...(value?.version===1?value:{}),version:1,...facts[id]}:value
     return {saved,onSave(snapshot){
       if(story){
         const {freed,crossing,...local}=snapshot

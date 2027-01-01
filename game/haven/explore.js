@@ -32,9 +32,11 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   let wood=openWood()
   const port=mod('latchQuest')
   let knockAt=-Infinity
-  const openCoast=()=>port.createLatchQuest({...chapter('latch'),onAction(action){
+  const openCoast=()=>port.createLatchQuest({...chapter('latch'),
+    qualify:result=>mod('mastery').advance(null,result,mod('catalog').windray),
+    onAction(action){
     if(action==='skiff')return goto('dunlin',{x:12,z:13,yaw:Math.PI})
-    if(action!=='thimble')return
+    if(action!=='thimble')return onAction(action,{id:'windray'})
     // Use the output clock for the three brass studs and the water rings.
     knockAt=performance.now()+85
     for(const delay of [0,220,920])bells.play('copper',{at:knockAt+delay,rate:.68,gain:.64*settings.effects})
@@ -54,7 +56,18 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const echo=mod('echo').createEcho(ctx,root,()=>town.answer())
   const camera=mod('fieldCamera')
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
-  let duellists,route,returnAge=99,canWatch=false
+  let duellists,site,route,returnAge=99,canWatch=false,watchId
+  // Bind effects to the stage the performer actually occupies. A distant
+  // partner should never swing at an idle animal in the viewer's district.
+  const actors={
+    reset:()=>duellists?.reset(),
+    strike:event=>duellists?.strike(event),
+    finish:(...args)=>duellists?.finish(...args)
+  }
+  const observed=id=>{
+    const area=Object.keys(camera.sites).find(key=>camera.sites[key].id===id)
+    return stages.get(area)?.duellists
+  }
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
@@ -65,12 +78,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const reopen=hud.reading && change==='progress'
     hud.close()
     town=openTown()
+    coast=openCoast()
     if(change==='switch'){
       echo.close()
       folio?.dispose()
       folio=openFolio()
       wood=openWood()
-      coast=openCoast()
       knockAt=-Infinity
       signalAt=-Infinity
       if(journey.zone==='resonator' && !town.snapshot().solved)goto('dunlin',journey.outside)
@@ -84,22 +97,24 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     folio.open(journey.zone)
   }
   function customize(){release();onAction('outfit')}
-  function shortcut(){onAction(canWatch?'watch':'return')}
+  function shortcut(){onAction(canWatch?'watch':'return',{id:canWatch?watchId:site?.id})}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
     echo.close()
     release()
     hud.close()
     near=null
+    returnAge=99
+    site=camera.sites[zone]
     if (!stages.has(zone)) {
       const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
         mod('alder').createAlder(ctx):zone==='resonator'?mod('resonator').createResonator(ctx):
         zone==='latch'?mod('latch').createLatch(ctx):mod('interiors').createInterior(ctx,zone)
       const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
-      if (zone==='dunlin') duellists=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
-      stages.set(zone,{stage,people})
+      const duellists=site && mod('duellists').createDuellists(ctx,stage.scene,stage.camera,site.id)
+      stages.set(zone,{stage,people,duellists})
     }
-    ;({stage,people}=stages.get(zone))
+    ;({stage,people,duellists}=stages.get(zone))
     travel=mod('dunlinTravel').createTravel(stage,{spawn:pos})
     journey.zone=zone
     if(zone==='alder')kilns??=ctx.sfx.bank('alder')
@@ -126,15 +141,22 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     hud.close()
     return walkTo(stage.practice.point)
   }
-  async function walkToHart(watch=false) {
+  async function walkToEncounter(id,watch=false) {
     release()
     hud.close()
-    if (journey.zone!=='dunlin') {
+    const zone=id==='windray'?'latch':'dunlin'
+    if (journey.zone!==zone && journey.zone!=='dunlin') {
       const door=stage.landmarks.find(p=>p.id==='exit')
       if (!door || !await walkTo(door)) return false
       goto('dunlin',journey.outside)
     }
-    return walkTo(watch?{x:40.75,z:8.25}:camera.home)
+    if (zone!==journey.zone) {
+      const road=stage.landmarks.find(p=>p.id===zone)
+      if (!road || !await walkTo(road)) return false
+      journey.outside={...travel.player,yaw:0}
+      goto(zone)
+    }
+    return walkTo(watch?site.stand:site.home)
   }
   function cancelWalk() {
     route?.done(false)
@@ -168,6 +190,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   function nearby(npcs) {
     if (journey.zone==='dunlin' && Math.hypot(travel.player.x-43,travel.player.z-6)<3.72)
       return {id:'causeway',verb:'Approach ',name:'the Bellhart'}
+    if (site?.id==='windray' && Math.hypot(travel.player.x-site.origin.x,travel.player.z-site.origin.z)<3.3)
+      return {id:'windray',verb:'Approach ',name:'the Windray'}
     const person=travel.closest(npcs,2.16)
     const fixtures=stage.landmarks.filter(p=>p.id!=='tavi' && p.id!=='dessa' && !npcs.some(n=>n.id===p.id))
     const point=travel.closest(fixtures,2.04)
@@ -253,7 +277,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     music.loop('theme','canal',{gain:playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
     const listening=performance.now()-knockAt<1810
-    harbor?.loop('harbor','thimble',{gain:coastal?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
+    harbor?.loop('harbor','thimble',{gain:coastal&&!playing?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
     const bank=coastal?.65+.35*clamp(-player.z/10):wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
     foley.loop('canal','surf2',{gain:gain*(.05+.28*bank),rate:.86,pan:-Math.sign(player.x)*.25})
     foley.loop('birds','birds',{gain:outdoors?gain*sky.daylight*(1-sky.rain)*.21:0,rate:.84,fade:1})
@@ -296,12 +320,14 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     near=shown?nearby(npcs):null
     const {reduceMotion,reduceFlashes}=settings
     returnAge=playing?0:returnAge+dt
-    const aim=journey.zone==='dunlin'&&(playing||returnAge<.71)?
-      camera.frameCamera(view,playing?view.elapsed:returnAge,t):null
-    const spectator=!playing&&watching
-    canWatch=!!spectator&&!ensemble.invited&&(journey.zone!=='dunlin'||Math.hypot(player.x-43,player.z-6)>5)
-    if (spectator && near?.id==='causeway') near=null
-    const acting=playing||spectator
+    const aim=site&&(playing||returnAge<.71)?
+      camera.frameCamera(view,playing?view.elapsed:returnAge,t,site.origin):null
+    watchId=watching?.id
+    const spectator=!playing && site && watchId===site.id ? watching : null
+    canWatch=!!watching&&!playing&&!ensemble.invited&&
+      (!spectator||Math.hypot(player.x-site.origin.x,player.z-site.origin.z)>5)
+    if (spectator && (near?.id==='causeway'||near?.id==='windray'))near=null
+    const acting=!!(playing||spectator)
     const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:tide!==null?
       {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:null
@@ -311,23 +337,27 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
     people.update(dt,t,{...cast,look:s.look,partnerLook:s.partnerLook,
       partner:spectator||view.peer?null:partner,reduceMotion,ground:stage.ground,
-      visitorFade:playing && partner && partner.z>=5.9 && Math.abs(partner.x-43)<3.85?.7:0,
+      visitorFade:playing && partner && site && partner.z>=site.origin.z-.1 &&
+        Math.abs(partner.x-site.origin.x)<3.85?.7:0,
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})
-    duellists.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:camera.mark,
+    duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
       look:s.look,partnerLook:s.partnerLook,
-      phase:spectator?'watching':view.phase,visible:journey.zone==='dunlin'&&(acting||player.x>=23),
+      phase:spectator?'watching':view.phase,visible:acting||(site.id==='windray'?player.z<-5&&player.x>10:player.x>=23),
       weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
       stance:spectator?clamp((spectator.age-.11)/.72):aim?.stance??0,
       fullCombo:spectator?.fullCombo??view.fullCombo})
     renderer.render(stage.scene,stage.camera)
     sound(player,sky,dt,playing)
     hud.frame({player,partner,look:s.look,partnerLook:s.partnerLook,zone:journey.zone,near,invited:ensemble.invited,
-      watch:sky.watch,pad:state.gamepad,watching:!!spectator,canWatch})
+      watch:sky.watch,pad:state.gamepad,watching:watchId,canWatch})
   }
   function dispose() {
     cancelWalk()
-    duellists.dispose()
-    for (const {people,stage} of stages.values()) {people.dispose();stage.dispose()}
+    for(const {people,stage,duellists} of stages.values()){
+      duellists?.dispose()
+      people.dispose()
+      stage.dispose()
+    }
     music?.dispose()
     kilns?.dispose()
     harbor?.dispose()
@@ -338,12 +368,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     echo.dispose()
     hud.dispose()
   }
-  return {show,receive,key:keyEvent,pad,release,frame,dispose,actors:duellists,
-    bindKeeper,encounter:result=>books.encounter(town,result),get chapterOwner(){return books.owner},
+  return {show,receive,key:keyEvent,pad,release,frame,dispose,actors,observed,
+    bindKeeper,encounter:result=>books.encounter(result.chart?.id==='windray'?coast:town,result),get chapterOwner(){return books.owner},
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
     interrupt:echo.interrupt,
     enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},
     enterLatch:()=>{journey.outside={...travel.player,yaw:0};goto('latch')},
     get pans(){return stage.practice},walkToPans,
-    walkToHart,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
+    walkToEncounter,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
 }

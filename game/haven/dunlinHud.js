@@ -96,13 +96,14 @@ export function createDunlinHud(ctx,root,story,actions) {
     const data=ui.dataset
     for (const [k,v] of Object.entries({look:look??'',partnerLook:partnerLook??'',x:player.x.toFixed(3),z:player.z.toFixed(3),zone,
       partner:partner?'yes':'no',near:near?.id??''})) if(data[k]!==v) data[k]=v
-    if (data.watching!==String(watching)) data.watching=String(watching)
+    if (data.watching!==String(!!watching)) data.watching=String(!!watching)
     text(place,zone==='dunlin'&&player.x>32?'Reedwake Causeway':names[zone])
     text(district,(zone==='dunlin'||zone==='latch'||zone==='alder'?'Floor 01':'Dunlin')+'  ·  '+watch)
     text($('.rh-journal small'),'Floor 01   /   '+(zone==='dunlin'?'Canal quarter':names[zone]))
-    text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':'The Bellhart ↗')
+    text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':zone==='latch'?'The Windray ↗':'The Bellhart ↗')
     go.classList.toggle('rh-invite',invited)
     text(guide,zone==='resonator'?'Listen at the brass bench. The four bells carry a message.':
+      watching==='windray'?'Your partner is dueling at the east watch above Latch.':
       watching?'Your partner is dueling on the east causeway.':story.objective)
     text(hint,pad?'A':'E')
     text(journalKey,pad?'Y':'J')

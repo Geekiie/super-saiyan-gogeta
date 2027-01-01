@@ -1,4 +1,4 @@
-// The Bellhart performance is a world animation. Observers keep their own
+// A solo performance is a world animation. Observers keep their own
 // camera, movement and music. No chart data, inputs or rewards cross this wire.
 const heads = new Map([['longsword',90], ['hammer',142], ['daggers',141]])
 const poses = new Set(['playing','paused','rescue','ferry','retreat','defeat'])
@@ -6,6 +6,21 @@ const grades = new Set(['perfect','great','good','miss'])
 const phases = new Set(['head','tap','release'])
 const positive = n => Number.isSafeInteger(n) && n > 0
 const interval = .75, timeout = 2.5
+
+// Keep the original pose and strike sizes for Bellhart. New encounters
+// identify themselves on every packet, including after a lost start.
+function identity(msg,catalog) {
+  const {id,version} = msg
+  if (id===undefined && version===undefined) return catalog?.opening??{id:'bellhart',version:1}
+  if (catalog) return catalog.encounter(id,version)
+  if (version===1 && (id==='bellhart'||id==='windray')) return msg
+}
+function wire({id,version}) {
+  return id==='bellhart' && version===1 ? {} : {id,version}
+}
+function same(view,packet) {
+  return (view.id??'bellhart')===(packet.id??'bellhart') && (view.version??1)===(packet.version??1)
+}
 
 function visual(event) {
   const {lane,grade,defense,phase='tap'} = event ?? {}
@@ -15,33 +30,39 @@ function visual(event) {
 
 // This pure allowlist is used on both sides of the socket. Construct a new
 // packet even for the host. A position, name, file or score has no place here.
-export function readPerformance(msg) {
+export function readPerformance(msg,catalog) {
   if (msg?.type!=='haven' || msg.op!=='performance') return
-  const {kind,run,seq,age,weapon,pose} = msg
-  if (!positive(run) || !positive(seq)) return
-  const packet = {type:'haven',op:'performance',kind,run,seq}
+  const {run,seq,age,weapon,pose} = msg
+  const kind=msg.kind==='scene'?msg.action:msg.kind
+  const encounter=identity(msg,catalog)
+  if (!positive(run) || !positive(seq) || !encounter) return
+  if (msg.kind==='scene' && encounter.id==='bellhart' && encounter.version===1) return
+  const packet = {type:'haven',op:'performance',kind,run,seq,...wire(encounter)}
   if (kind==='stop') return packet
   if (kind==='strike') {
     const event = visual(msg.event)
     if (event) return {...packet,event}
-  } else if (kind==='pose' && heads.has(weapon) && poses.has(pose) &&
+  } else if (kind==='pose' && heads.has(weapon) && (!catalog || Object.hasOwn(encounter.heads,weapon)) && poses.has(pose) &&
              Number.isFinite(age) && age>=0 && age<=120) {
     return {...packet,weapon,pose,age:Math.round(age*100)/100}
   }
 }
 
-function publicWeapon(plan) {
-  // The caller may provide an already classified {weapon} or pass its whole
+function publicPose(plan,catalog) {
+  // The caller may provide an already classified descriptor or pass its whole
   // launch plan. Practice is a mode on the plan. Alternate campaign charts
   // carry their own "practice" marker for record eligibility only.
   if (!plan || plan.local || plan.replay || plan.duet || plan.lesson || plan.practice ||
       plan.loop || plan.start || plan.end) return
   const c = plan.chart ?? plan
-  if (!heads.has(c.weapon)) return
-  if (!plan.chart && Object.keys(plan).length===1) return c.weapon
+  const encounter=identity(c,catalog)
+  if (!heads.has(c.weapon) || !encounter || (catalog && !Object.hasOwn(encounter.heads,c.weapon))) return
+  const pose={weapon:c.weapon,...wire(encounter)}
+  if (!plan.chart && Object.keys(plan).every(k=>k==='weapon'||k==='id'||k==='version')) return pose
+  if (catalog) return catalog.campaignPlan(plan,encounter) && pose
   if (!c.local && !c.tutorial && c.id==='bellhart' && c.version===1 &&
       c.keys===4 && c.duration===66000 && c.finalImpact===55034 &&
-      c.notes?.length===heads.get(c.weapon) && c.phrases?.length===10) return c.weapon
+      c.notes?.length===heads.get(c.weapon) && c.phrases?.length===10) return pose
 }
 
 export function createObserver(state,callbacks={}) {
@@ -51,12 +72,14 @@ export function createObserver(state,callbacks={}) {
   const current = ()=>s.owner===owner
   const online = ()=>state.channel?.online && state.channel.peer
   let rebind = !!s.other
+  if (s.other && !s.other.view.id) Object.assign(s.other.view,{id:'bellhart',version:1})
 
   function clear() {
     if (!s.other) return
+    const {id,version}=s.other.view
     s.other = null
     rebind = false
-    callbacks.end?.()
+    callbacks.end?.(id,version)
   }
   function disconnect() {
     s.connected = false
@@ -66,7 +89,7 @@ export function createObserver(state,callbacks={}) {
   function emit(kind,fields) {
     const a = s.mine
     if (!a || !online()) return false
-    return state.channel.send({type:'haven',op:'performance',kind,run:a.run,seq:++a.seq,...fields})
+    return state.channel.send({type:'haven',op:'performance',kind,run:a.run,seq:++a.seq,...wire(a),...fields})
   }
   function pose() {
     const a = s.mine
@@ -86,10 +109,10 @@ export function createObserver(state,callbacks={}) {
     stop()
     clear()
     s.busy = true
-    const weapon = publicWeapon(plan)
-    if (!weapon) return false
+    const descriptor = publicPose(plan,callbacks.catalog)
+    if (!descriptor) return false
     const run = state.havenRun = (state.havenRun ?? 0)+1
-    s.mine = {weapon,run,seq:0,age:0,pose:'playing',ended:false}
+    s.mine = {...descriptor,run,seq:0,age:0,pose:'playing',ended:false}
     pose()
     return true
   }
@@ -113,17 +136,18 @@ export function createObserver(state,callbacks={}) {
   function restore() {
     if (!rebind || !s.other) return
     rebind = false
-    callbacks.begin?.()
     const v = s.other.view
+    callbacks.begin?.(v.id,v.version)
     if (v.finished) callbacks.finish?.(v.won,v.survived)
   }
   function receive(msg) {
     if (!current()) return
     if (msg?.type==='peer' && msg.online===false) return disconnect()
     if (s.busy || !online()) return
-    const m = readPerformance(msg)
+    const m = readPerformance(msg,callbacks.catalog)
     if (!m || m.run<=s.closed || m.run<s.last || (m.run===s.last && m.seq<=s.seq)) return
     let b = s.other
+    if (b?.run===m.run && !same(b.view,m)) return
     if (m.kind!=='pose') {
       if (m.kind==='stop') {
         s.closed = m.run
@@ -141,7 +165,7 @@ export function createObserver(state,callbacks={}) {
     if (!b || b.run!==m.run) {
       clear()
       s.last = m.run
-      b = s.other = {run:m.run,view:{weapon:m.weapon,age:m.age,finished:false}}
+      b = s.other = {run:m.run,view:{id:m.id??'bellhart',version:m.version??1,weapon:m.weapon,age:m.age,finished:false}}
       rebind = true
     }
     if (b.view.weapon!==m.weapon) return

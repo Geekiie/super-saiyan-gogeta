@@ -27,8 +27,11 @@ async function submit(action,body) {
   return {error:'unavailable'}
 }
 
-function loadGuest(name,mastery) {
-  const guest = {name,key:'haven.guest.codex.1.'+name,entry:null}
+function loadGuest(name,mastery,id) {
+  // Preserve the original Bellhart key verbatim. Put new creature IDs
+  // before the version so even a nickname containing dots cannot collide.
+  const prefix=id==='bellhart'?'':id+'.'
+  const guest = {name,key:'haven.guest.codex.'+prefix+'1.'+name,entry:null}
   try {
     const raw = localStorage.getItem(guest.key)
     if (!raw || raw.length > 2048) return guest
@@ -48,10 +51,21 @@ function loadGuest(name,mastery) {
 export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   const mastery = ctx.modules['haven/mastery.js']
   const catalog=ctx.modules['haven/catalog.js']
-  const official=plan=>catalog.campaignPlan(plan,catalog.opening,ctx.modules)
+  function official(plan) {
+    const chart=plan?.chart
+    const entry=chart && catalog.encounter(chart.id,chart.version)
+    return entry && catalog.campaignPlan(plan,entry,ctx.modules)
+  }
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
-  if (shared.guest?.name !== name) shared.guest = loadGuest(name,mastery)
+  if (shared.guest?.name !== name) {
+    shared.guest = loadGuest(name,mastery,catalog.opening.id)
+    shared.volumes = null
+  }
+  // An in-flight attempt from the previous client can still hold a
+  // reference to the original guest object. Retain that object on reload.
+  const volumes=shared.volumes??=new Map([[catalog.opening.id,shared.guest]])
+  for(const {id} of catalog.encounters)if(!volumes.has(id))volumes.set(id,loadGuest(name,mastery,id))
   const owner = shared.owner = {passport,notice,confirmed}
   function remember(account,character) {
     shared.identity=account?.id && character?.id ? {accountId:account.id,id:character.id} : null
@@ -82,11 +96,11 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const accountId = passport?.account?.id ?? prior?.accountId
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
-      shared.attempt = {chart:plan.chart,guest:shared.guest}
+      shared.attempt = {chart:plan.chart,guest:volumes.get(chart.id)}
       return
     }
     if (!keeper?.id) return report('character_required')
-    const current = {chart:plan.chart,accountId,id:keeper.id,cleared:!!keeper.enemies?.bellhart?.clears}
+    const current = {chart:plan.chart,accountId,id:keeper.id,cleared:!!keeper.enemies?.[chart.id]?.clears}
     shared.attempt = current
     current.ready = schedule(async ()=>{
       if (shared.attempt !== current && !current.finishing) return
@@ -101,11 +115,12 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     if (!run || result?.chart !== run.chart || !official(result) ||
         !replay?.finished || replay.chartId !== run.chart.id ||
         !Array.isArray(replay.inputs)) return
+    const entry=catalog.encounter(run.chart.id,run.chart.version)
     shared.attempt = null
     run.finishing = true
     if (run.guest) {
       const prior = run.guest.entry
-      const next = mastery.advance(prior,result)
+      const next = mastery.advance(prior,result,entry)
       if (next === prior) return
       run.guest.entry = next
       try { localStorage.setItem(run.guest.key,JSON.stringify(next)) }
@@ -130,8 +145,8 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
         shared.confirmed = data.character
         shared.owner.confirmed?.(data.character)
         if (!run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
-            data.character.enemies?.bellhart?.clears === 1)
-          shared.owner.notice?.('Bellhart entered in your codex · 1 skill point earned')
+            data.character.enemies?.[entry.id]?.clears === 1)
+          shared.owner.notice?.(entry.name.replace(/^The /,'')+' entered in your codex · 1 skill point earned')
       }
       // Updating the optional register must not defer the next song's start.
       shared.owner?.passport?.refresh?.()
@@ -146,9 +161,13 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       return {name:person?.name ?? passport.account.displayName,authenticated:true,
         enemies:person?.enemies ?? {},skillPoints:person?.skillPoints ?? 0}
     }
-    const entry = shared.guest.entry
-    return {name:shared.guest.name,authenticated:false,enemies:entry ? {bellhart:entry} : {},
-      skillPoints:entry?.clears ? 1 : 0}
+    const enemies={}
+    let skillPoints=0
+    for(const [id,{entry}] of volumes) if(entry){
+      enemies[id]=entry
+      if(entry.clears)skillPoints++
+    }
+    return {name:session.guestStyle?.name||name,authenticated:false,enemies,skillPoints}
   }
   function dispose() {
     if (shared.owner === owner) shared.owner = null

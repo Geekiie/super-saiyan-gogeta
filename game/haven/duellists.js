@@ -1,4 +1,4 @@
-// Reedwake Causeway. The animation clock controls only visuals. Every
+// Reedwake Causeway and the Latch lookout. The animation clock controls only visuals. Every
 // judgement spawns an impact immediately, even during a dense handstream.
 const {sin,cos,PI,exp,pow,min,max}=Math
 const clamp=x=>max(0,min(1,x))
@@ -6,15 +6,16 @@ const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
 const mix=(a,b,r)=>a+(b-a)*r
 const PPM=36
 
-export function createDuellists(ctx,scene,camera) {
+export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   const {THREE:T,modules}=ctx
   const heads=modules['haven/headAtlas.js'].createHeads(ctx)
   const {createRaster}=modules['haven/spriteRaster.js']
   const {drawKeeper,keeperColors,partnerColors}=modules['haven/spriteKeeper.js']
-  const {drawBellhart,drawLooseBell,hartColors}=modules['haven/spriteBellhart.js']
-  const {drawFerry,ferryColors}=modules['haven/spriteFerry.js']
+  const windray=encounter==='windray'
+  const opponent=modules[windray?'haven/spriteWindray.js':'haven/spriteBellhart.js']
+  const colors=windray?opponent.windrayColors:opponent.hartColors
   const group=new T.Group()
-  group.name='Bell keepers and Bellhart'
+  group.name=windray?'Bell keepers and Windray':'Bell keepers and Bellhart'
   scene.add(group)
   const resources=new Set()
   function own(resource){resources.add(resource);return resource}
@@ -82,26 +83,34 @@ export function createDuellists(ctx,scene,camera) {
   }
   const keeper=makeActor('Keeper',keeperColors,drawKeeper,168,130,76,116,1,.06,1.96)
   const ally=makeActor('Partner',partnerColors,drawKeeper,168,130,76,116,.98,-1.65,1.87)
-  const hart=makeActor('Bellhart',hartColors,drawBellhart,166,164,94,151,1,-.06,3.38)
-  const bell=makeActor('Ferry bell',hartColors,drawLooseBell,32,32,16,16,1,.12,.71)
-  bell.ground.scale.y=.5
+  const foe=makeActor(windray?'Windray':'Bellhart',colors,
+    windray?opponent.drawWindray:opponent.drawBellhart,166,164,94,151,1,-.06,3.38)
+  const prop=makeActor(windray?'Torn net':'Ferry bell',colors,
+    windray?opponent.drawTornNet:opponent.drawLooseBell,32,32,16,16,1,.12,.71)
+  const hart=windray?null:foe,bell=windray?null:prop
+  prop.ground.scale.y=.5
   // The ferry surfaces only on a winning Full Combo. A reflected cutout
   // fits over the causeway's static water capture without another pass.
-  const hull=createRaster(T,136,88,68,84,ferryColors)
-  const ferry=mesh(new T.PlaneGeometry(5.44,3.52).translate(0,1.6,0),
-    new T.MeshBasicMaterial({map:own(hull.texture),transparent:true,depthWrite:false,fog:false}))
-  const mirror=mesh(new T.PlaneGeometry(5.7,10,1,36).translate(0,-5,0),
-    new T.MeshBasicMaterial({map:hull.texture,transparent:true,depthWrite:false,
-      side:T.DoubleSide,forceSinglePass:true,fog:false,color:0x70dacf}))
-  mirror.rotation.x=-PI/2
-  const waterUV=mirror.geometry.getAttribute('uv')
-  for(let i=0;i<waterUV.count;i++)waterUV.setY(i,1-waterUV.getY(i))
-  ferry.name='The Halfpenny'
-  ferry.renderOrder=1
-  ferry.visible=mirror.visible=false
+  let hull,ferry,mirror,drawFerry
+  if(!windray) {
+    const art=modules['haven/spriteFerry.js']
+    drawFerry=art.drawFerry
+    hull=createRaster(T,136,88,68,84,art.ferryColors)
+    ferry=mesh(new T.PlaneGeometry(5.44,3.52).translate(0,1.6,0),
+      new T.MeshBasicMaterial({map:own(hull.texture),transparent:true,depthWrite:false,fog:false}))
+    mirror=mesh(new T.PlaneGeometry(5.7,10,1,36).translate(0,-5,0),
+      new T.MeshBasicMaterial({map:hull.texture,transparent:true,depthWrite:false,
+        side:T.DoubleSide,forceSinglePass:true,fog:false,color:0x70dacf}))
+    mirror.rotation.x=-PI/2
+    const waterUV=mirror.geometry.getAttribute('uv')
+    for(let i=0;i<waterUV.count;i++)waterUV.setY(i,1-waterUV.getY(i))
+    ferry.name='The Halfpenny'
+    ferry.renderOrder=1
+    ferry.visible=mirror.visible=false
+  }
   const impacts=[]
   let time=0,finishAge=0,ending=null,lastPhase='',reduced=false,quiet=false
-  let hartHit=10,dive=10,nextFrame=0,fullCombo=false,stance=1,linked=false
+  let lastHit=10,dive=10,nextFrame=0,fullCombo=false,stance=1,linked=false
   const attacks=[
     {load:-1.37,follow:.47,arm:1,curve:-.52,reach:49,depth:1.36,rise:.12}, // cut
     {load:.56,follow:-1.05,arm:-6,curve:.73,reach:47,depth:1.38,rise:.28}, // rising
@@ -186,7 +195,10 @@ export function createDuellists(ctx,scene,camera) {
       point(x+bx*v,y+by*v,z,c,opacity*.07)
     }
   }
-  const lights=Array.from({length:3},()=> {
+  const flight=windray?modules['haven/rayEffects.js'].createFlight({
+    T,camera,foe,prop,own,mesh,halo,createRaster,poseActor,point,lozenge,gleam,sweep
+  }):null
+  const lights=Array.from({length:windray?0:3},()=> {
     const mat=own(new T.SpriteMaterial({map:halo,color:0x52f4dd,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
     const sprite=new T.Sprite(mat)
     sprite.renderOrder=4;group.add(sprite)
@@ -231,11 +243,12 @@ export function createDuellists(ctx,scene,camera) {
       o.miss=miss
       o.hurt=o.miss && o.defense?1:0
       if(o.defense)dive=0
-      if(!o.miss && !o.defense)hartHit=0
+      if(!o.miss && !o.defense)lastHit=0
     }
     const phase=event.lane+o.strike*1.61
-    const x=o.defense||miss?(o.x+.69):(hart.x-.9)
-    const y=1.2+.18*sin(phase)+.26*(event.remote?1:0)
+    const knot=!o.defense&&!miss&&flight?.knot
+    const x=o.defense||miss?(o.x+.69):(knot?.x??foe.x-.9)
+    const y=(knot?.y??1.2)+.18*sin(phase)+.26*(event.remote?1:0)
     impacts.push({age:0,x,y,phase,miss,defense:o.defense,chord,remote:event.remote,weapon:o.weapon,
       perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve})
     if(impacts.length>14)impacts.shift()
@@ -258,14 +271,14 @@ export function createDuellists(ctx,scene,camera) {
         o.elapsed=o.hurt=0
         o.ribbon.length=0
       }
-      dive=hartHit=10
+      dive=lastHit=10
     }else if(won){
       keeper.from=keeper.angle
       keeper.attack=1
       keeper.defense=keeper.miss=false
       keeper.elapsed=0
       keeper.hurt=0
-      dive=hartHit=10
+      dive=lastHit=10
     }
   }
   // A bowed note keeps drawing a bright thread between blade and brass.
@@ -275,7 +288,7 @@ export function createDuellists(ctx,scene,camera) {
     const ox=x+o.tip.x*o.r/PPM,oy=y+o.tip.y*o.r/PPM,oz=o.z+.11
     for(const [lane,guard] of o.held) {
       const ink=guard?gold:o===ally?violet:aqua
-      const dx=hart.x-.94,dy=1.21+.09*lane,dz=hart.z+.17
+      const dx=flight?.knot.x??foe.x-.94,dy=(flight?.knot.y??1.21)+.09*lane,dz=foe.z+.17
       let px=ox,py=oy,pz=oz
       for(let j=1;j<=20;j++){
         const u=j/20,wave=sin(PI*u)
@@ -365,8 +378,10 @@ export function createDuellists(ctx,scene,camera) {
     }
     o.r=mix(.897,o.channel,stance)
     for (const piece of [o.sprite,o.cast,o.ghost]) piece.scale.setScalar(o.r)
-    const rest=remote?mix(-2,-3.53,stance):(view.peer?mix(-2,-1.79,stance):-2)
-    o.z=remote?mix(.06,-1.65,stance):(view.peer?mix(.06,.49,stance):.06)
+    // Start the second keeper on the far edge of the watch, clear of
+    // the local silhouette while the camera swings down from above.
+    const rest=remote?mix(flight?-3.27:-2,-3.53,stance):(view.peer?mix(-2,-1.79,stance):-2)
+    o.z=remote?mix(flight?-1.28:.06,-1.65,stance):(view.peer?mix(.06,.49,stance):.06)
     if(linked && finishAge<.9)return jointCut(o,dt,remote,rest)
     const e=o.elapsed
     const action=attacks[o.attack??0]
@@ -385,7 +400,8 @@ export function createDuellists(ctx,scene,camera) {
     const target=fall?0:o.miss?-.29:o.defense?(evade?-.39:.12):
       action.depth+(knives?.44:heavy?.1:0)
     const preStep=anticipation*(incoming?-.16:.95)
-    const goal=final?(knives?1.44:1.18)*power*(1-ease((e-.28)/.42)):
+    const leap=flight?(knives?1.6:heavy?1.27:1.25):(knives?1.44:1.18)
+    const goal=final?leap*power*(1-ease((e-.28)/.42)):
       mix(preStep,target,1-ease((e-.11)/.28))*power
     const old=o.move
     o.move=mix(o.move,goal,1-exp(-dt*(e<.1?39:17)))
@@ -399,11 +415,14 @@ export function createDuellists(ctx,scene,camera) {
     o.angle=mix(mix(ready,prep,anticipation),follow,recovery)
     o.angle=mix(o.angle,.43,fall)
     if(final){
-      const up=mix(.49,-1.37,ease((e-.06)/.123))
+      // Hold the hooked edge on the float until it drops, allowing
+      // the contact pose to survive a low refresh rate.
+      const up=mix(.49,-1.37,ease((e-.06)/(flight?.108:.123)))
       o.angle=mix(up,-.24,ease((e-.27)/.39))
     }
     const bob=sin(time*3.5+(remote?2:0))
-    const y=final?(knives?.8:.51)*power*sin(PI*clamp(finishAge/.45)):
+    const height=flight?(knives?.49:heavy?.35:.08):(knives?.8:.51)
+    const y=final?height*power*sin(PI*clamp(finishAge/.45)):
       lift*(evade?.44:o.defense?.08:heavy?.07:action.rise)*(1-fall)
     const x=rest+move
     const pose={
@@ -500,7 +519,7 @@ export function createDuellists(ctx,scene,camera) {
       1-ease(upcoming.inMs/275):0
     const headbutt=mix(lead*.84,1,1-ease((dive-.08)/.3))*(reduced?.38:1)
     const freeLift=freed?sin(PI*clamp((t-.18)/.46)):0
-    const hurt=(1-ease(hartHit/.32)+freeLift*.76)*(reduced?.28:1)
+    const hurt=(1-ease(lastHit/.32)+freeLift*.76)*(reduced?.28:1)
     const step=headbutt+hurt*.25
     const target=-1.63*headbutt+.24*hurt
     const old=hart.move
@@ -514,7 +533,7 @@ export function createDuellists(ctx,scene,camera) {
     poseActor(hart,2+hart.move+travel+gather*.32,leap,(hart.move-old)*1.42,pose,quiet?0:hurt)
     hart.cast.material.opacity*=material.opacity
     hart.ground.material.opacity*=material.opacity
-    hartHit+=dt;dive+=dt
+    lastHit+=dt;dive+=dt
   }
   function crossing(){
     ferry.visible=mirror.visible=fullCombo && finishAge>.8 && finishAge<3.65
@@ -562,8 +581,7 @@ export function createDuellists(ctx,scene,camera) {
     }
   }
   function effects(dt){
-    spirits()
-    crossing()
+    if(!flight){spirits();crossing()}
     for(let j=impacts.length-1;j>=0;j--){
       const e=impacts[j],age=e.age
       e.age+=dt
@@ -619,7 +637,7 @@ export function createDuellists(ctx,scene,camera) {
         lozenge(x,y,z,e.angle-.8,.76*r*flash,.04*r,white,flash)
       }
     }
-    if(ending==='rescue' && finishAge<1.87){
+    if(!flight && ending==='rescue' && finishAge<1.87){
       const k=max(0,finishAge-.15),u=ease(k/.41),v=1-ease((k-.2)/1.35)
       const x=.32,y=2.36
       const r=reduced?.44:1
@@ -668,8 +686,9 @@ export function createDuellists(ctx,scene,camera) {
   }
   function reset() {
     ending=null;linked=fullCombo=false;finishAge=0;impacts.length=0
-    hartHit=dive=10
-    for(const o of [keeper,ally,hart]) {
+    lastHit=dive=10
+    flight?.reset()
+    for(const o of [keeper,ally,foe]) {
       o.move=o.hurt=o.strike=0
       o.held.clear()
       o.ribbon.length=0
@@ -695,9 +714,14 @@ export function createDuellists(ctx,scene,camera) {
     time=t
     nextFrame=Math.floor(t*(reduced?20:48))
     count=0
+    if(flight) {
+      flight.update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming:view.upcoming})
+      lastHit+=dt
+      dive+=dt
+    }
     animateKeeper(keeper,dt,view,false)
     animateKeeper(ally,dt,view,true)
-    animateHart(dt,view.upcoming)
+    if(!flight)animateHart(dt,view.upcoming)
     effects(dt)
     if(ending!==null)finishAge+=dt
   }

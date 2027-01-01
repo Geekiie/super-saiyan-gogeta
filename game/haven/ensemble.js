@@ -1,5 +1,6 @@
 const rejected = {
   chart: 'This song or version is unavailable for duets.',
+  encounter: 'Choose the same opponent and song version for a duet.',
   busy: 'A duet is already in progress.',
   declined: 'Your partner declined the duet.',
   expired: 'This duet invitation has expired.',
@@ -26,6 +27,15 @@ export function createEnsemble(state, callbacks = {}) {
   function clearInvite() {
     if (s.invite) status('')
     s.invite = null
+  }
+
+  // Only the opening encounter predates versioned invitations. Private
+  // rehearsals must never acquire a public song ID, even after a hot update.
+  function identity(m) {
+    if (!m || m.practice) return
+    if (m.id === undefined && m.version === undefined) return { id:'bellhart', version:1 }
+    if (callbacks.catalog) return callbacks.catalog.encounter(m.id, m.version)
+    if (m.version === 1 && (m.id === 'bellhart' || m.id === 'windray')) return m
   }
 
   function decline() {
@@ -160,7 +170,12 @@ export function createEnsemble(state, callbacks = {}) {
     if (!a) {
       if (m.op === 'invite') {
         const until = best() ? m.expires - best().offset : t + 60000
-        s.invite = { until, offer: m.offer, practice: !!m.practice }
+        const song = identity(m)
+        if (!m.practice && !song) {
+          send({ op:'decline', offer:m.offer })
+          return status(rejected.chart)
+        }
+        s.invite = { until, offer: m.offer, practice: !!m.practice, id:song?.id, version:song?.version }
         status(m.practice ? 'Your partner wants to practice a local song together.' :
           'Your partner is ready for a duet.')
       } else if (m.op === 'withdraw' && s.invite?.offer === m.offer) {
@@ -191,6 +206,11 @@ export function createEnsemble(state, callbacks = {}) {
       a.until = best() ? m.expires - best().offset : t + 60000
     }
     if (m.op !== 'start' || (a.local && !a.proved)) return
+    const song = a.local ? null : identity(m)
+    if (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version)) {
+      send({ op: 'cancel', token: a.token })
+      return interrupted(rejected.encounter)
+    }
     const start = m.start - best()?.offset
     if (!Number.isFinite(start) || start < t + 250 || start > t + 6000) {
       send({ op: 'cancel', token: a.token })
@@ -216,7 +236,8 @@ export function createEnsemble(state, callbacks = {}) {
     if (!current() || !a?.active || a.local || a.verifying || !paired() || now() >= a.until) return false
     const { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished, inputs } = record ?? {}
-    if (!finished || chartId !== 'bellhart' || !Array.isArray(inputs) || inputs.length > 2048) return false
+    if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version ||
+        !Array.isArray(inputs) || inputs.length > 2048) return false
     const meta = { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished }
     const edges = []
@@ -251,6 +272,8 @@ export function createEnsemble(state, callbacks = {}) {
     get verifying() { return !!s.attempt?.verifying },
     get partnerWeapon() { return s.attempt?.partnerWeapon },
     get invited() { return !!s.invite },
+    get invitedId() { return identity(s.invite)?.id },
+    get invitedVersion() { return identity(s.invite)?.version },
     get privateInvite() { return !!s.invite?.practice },
     get worldTime() { const sample=best(); return sample?now()+sample.offset:Date.now() },
     get rtt() { return best()?.rtt ?? null }

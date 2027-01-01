@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { unstable_dev } from 'wrangler'
 import { chart as bellhart } from '../game/haven/bellhart.js'
+import { chart as ray } from '../game/haven/windray.js'
+import * as catalog from '../game/haven/catalog.js'
 import { createEnsemble } from '../game/haven/ensemble.js'
 import { createJudge } from '../game/haven/timing.js'
 import { loadLibrary, practiceProof } from '../game/haven/library.js'
@@ -15,6 +17,77 @@ const socket = () => ({
   attachment: { world: 'haven' }, inbox: [],
   serializeAttachment(p) { this.attachment = structuredClone(p) },
   deserializeAttachment() { return structuredClone(this.attachment) }
+})
+
+test('Rivals cannot consent to two different opponents, editions or stale invitations',()=>{
+  const a=socket(),b=socket()
+  const campaign=({id,version,keys,duration})=>({id,version,keys,duration})
+  const windray=campaign(ray)
+  let t=100000
+  const incoming=(ws,op,fields={})=>handleHaven(ws,ws.deserializeAttachment(),ws===a?b:a,
+    {type:'haven',op,token:ws===a?1:2,...fields},t,(ws,message)=>ws.inbox.push(message))
+  const other=createEnsemble({channel:{online:true,peer:true,send:()=>true}},{catalog,now:()=>t})
+  for (const bad of [{duration:chart.duration},{version:2},{version:'1'},{id:'Windray'},{id:'local-'},{keys:7}]){
+    incoming(a,'ready',{chart:{...windray,...bad}})
+    assert.equal(a.inbox.pop().reason,'chart')
+    assert.equal(b.inbox.length,0)
+    t+=500
+  }
+  for(const [one,two] of [[windray,chart],[chart,windray]]){
+    incoming(a,'ready',{chart:one})
+    assert.equal(a.inbox.pop().op,'waiting')
+    const invite=b.inbox.pop()
+    assert.equal(invite.id,one.id)
+    assert.equal(invite.version,one.version)
+    other.receive(invite)
+    assert.equal(other.invitedId,one.id)
+    assert.equal(other.invitedVersion,one.version)
+    incoming(b,'ready',{chart:two,offer:invite.offer})
+    for(const player of [a,b]){
+      assert.equal(player.inbox.pop().reason,'encounter')
+      assert.equal(player.attachment.haven,undefined)
+    }
+    t+=500
+  }
+  incoming(a,'ready',{chart:windray})
+  const invite=b.inbox.pop()
+  incoming(b,'ready',{chart:windray,offer:invite.offer})
+  const start = a.inbox.pop()
+  assert.equal(start.id,ray.id)
+  assert.equal(start.version,ray.version)
+  assert.equal(b.inbox.pop().start,start.start)
+  t=start.start+bellhart.finalImpact+1000
+  incoming(a,'cancel')
+  assert.equal(b.inbox.pop().op,'cancel','the ray is still playing')
+  incoming(a,'ready',{chart:windray})
+  incoming(b,'ready',{chart:windray,offer:invite.offer})
+  assert.equal(b.inbox.pop().reason,'expired')
+  incoming(b,'ready',{chart:windray})
+  t=b.inbox.pop().start+ray.finalImpact+600
+  incoming(a,'cancel')
+  assert.equal(b.inbox.pop().op,'finish')
+})
+
+test('Private and legacy invitations retain their own scope across hot updates',()=>{
+  const state={channel:{online:true,peer:true,send:m=>{sent.push(m);return true}}}
+  const sent=[]
+  const invite={type:'haven',op:'invite',offer:'b'.repeat(32),expires:70000}
+  const mount=()=>createEnsemble(state,{catalog,now:()=>10000})
+  let client=mount()
+  client.receive(invite)
+  assert.equal(client.invitedId,'bellhart')
+  assert.equal(client.invitedVersion,1)
+  client.receive({...invite,id:'windray',version:1})
+  client=mount()
+  assert.equal(client.invitedId,'windray')
+  client.receive({...invite,practice:true})
+  assert.equal(client.privateInvite,true)
+  assert.equal(client.invitedId,undefined)
+  assert.equal(client.invitedVersion,undefined)
+  client.decline()
+  client.receive({...invite,id:'windray',version:12})
+  assert.equal(client.invited,false)
+  assert.deepEqual(sent.at(-1),{type:'haven',op:'decline',offer:invite.offer})
 })
 
 // Synthetic, unplayable audio bytes suffice to exercise exact file matching.

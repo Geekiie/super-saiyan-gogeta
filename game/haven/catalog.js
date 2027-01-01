@@ -15,7 +15,21 @@ export const opening=Object.freeze({
   sha256Wav:'369c597ddac12a27ef3452d71043abab220d28f70477c00cdf54ea526ec04ad9',
   sha256Ogg:'124d1ae6281a75dced90b58a2c1bff3dd680b980008fa32b1b94bf5ebca5f859'
 })
-export const encounters=Object.freeze([opening])
+export const windray=Object.freeze({
+  id:'windray',version:1,name:'The Windray',zone:'latch',landmark:'windray',
+  title:'A Net Full of Stars',keys:4,weapon:'longsword',duration:79000,finalImpact:69007,
+  chartModule:'haven/windray.js',music:'haven/music/windray.json',
+  sprite:'haven/spriteWindray.js',draw:'drawWindray',
+  terrain:'haven/latchSurvey.js',survey:'createLatchTerrain',
+  phraseStarts:Object.freeze([0,5996,11995,18011,24007,30002,36001,42005,48006,54003,59996,65992]),
+  heads:Object.freeze({longsword:214,hammer:280,daggers:317}),
+  releases:Object.freeze({longsword:6,hammer:0,daggers:0}),
+  arranger:'haven/quantum.js',algorithmVersion:1,chartChecksum:'b4843899',
+  sha256Chart:'d9ea2c1ab8f4c8a66434eedcf4cc5e31ccd99747f4b589b4a7c26c3173ebe1b9',
+  sha256Wav:'7f88bd502d6043ca004540fada5661afb98d5cb01c5f26a35488d6a06f92c009',
+  sha256Ogg:'78520718a848152f9995f362296758944fd95b9fb7d8e2a7923cd73613c5b252'
+})
+export const encounters=Object.freeze([opening,windray])
 export function encounter(id,version) {
   return encounters.find(entry=>entry.id===id && entry.version===version)
 }

@@ -94,12 +94,15 @@ export function createLatch(ctx) {
     const east=sweep(15,20,x)*sweep(-10,-17.5,z)
     const berth=sweep(3,0,abs(x+15))*sweep(-2,-11,z)
     const arch=sweep(7,1,abs(x))*sweep(3,-6,z)
+    const fight=unit(view.fight??0)
     const reveal=view.reduceMotion?0:max(west,east)
     const pitch=view.reduceMotion?.73:.71-.40*reveal-.219*berth+.064*arch
     const tilt=view.reduceMotion?.635:pitch-.09-.05*east-.069*west-.038*berth
     camera.position.set(x,y+23.8*sin(pitch),z+23.8*cos(pitch))
     camera.rotation.x=-tilt
+    view.frameCamera?.(camera)
     camera.updateProjectionMatrix()
+    view.lens?.(camera)
     camera.updateMatrixWorld()
     scale.value=camera.projectionMatrix.elements[5]*dims.y
     const d=daylight.value,r=rain.value
@@ -109,8 +112,11 @@ export function createLatch(ctx) {
     sun.intensity=(.47+3.04*d)*(1-r*.75)
     fill.intensity=.64+1.04*d
     scene.fog.color.lerpColors(night,noon,d).lerp(mist,r*d*.87)
-    scene.fog.near=30-3*r
-    scene.fog.far=65+40*reveal+19*berth-12*r
+    // Lift a thin band of sea mist behind the action. At full zoom the
+    // packet passes behind the keeper. Keep enough contrast between
+    // a diving fin and the shadow from the mill on the far side.
+    scene.fog.near=30-3*r-12*fight
+    scene.fog.far=65+40*(reveal*(1-fight)+.61*fight)+19*berth-12*r
     scene.background.copy(scene.fog.color)
     const frame={...view,x,z,daylight:d,rain:r,tide:tide.value,reveal}
     k.update()

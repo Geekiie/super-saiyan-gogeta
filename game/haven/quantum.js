@@ -92,6 +92,144 @@ const bellhart = {
     peakStrain:2.1,handImbalance:.08,maxLaneShare:.35}
 }
 
+// A Net Full of Stars. Two related themes return above a changing
+// bass part. Preserve their connection, and let the last dive depart
+// from both themes when the orchestra descends into the final run.
+const windrayScores = {
+  longsword: {
+    difficulty:'Crosswind',
+    // The four statements of the ascent use the same turn of the wrist.
+    patterns:[
+      ['1 2 0 1  3 1 2  0 2 1',
+       '2 3 0 2  3 0 1  0 3 2'],
+      ['0 1 2 3 1  3 1 2 0  0 1 2 3 1  3 1 2 0',
+       '0 2 1 3 1  3 0 2 1  0 2 1 3 1  3 0 2 1'],
+      ['3 2 1 0 2  3 1 2 0  1 3 2 0  1 2 3 1',
+       '3 1 2 0 1  2 0 3 1  2 3 1 0  2 1 3 0'],
+      ['0 1 2 3 1  3 1 2 0 2  0 1 2 3 1  3 1 2 0 1',
+       '0 2 1 3 1  3 0 2 1 2  0 2 1 3 1  3 0 2 0 1'],
+      ['03 1 3 2 1 0  3 2 1 2 0  1 3 2 1 0 2  1 2 0 3 1',
+       '03 2 3 1 2 0  2 1 3 1 0  2 3 1 2 0 1  2 1 3 2 0'],
+      ['3 ~  1 2 3 ~  0 ~  3 2 1 0 1',
+       '2 ~  0 1 3 ~  1 ~  2 1 0 3 2'],
+      ['0 1 2 ~  1 3 ~  2 0[ 3  0] 1 0',
+       '1 2 3 ~  0 2 ~  1 3[ 0  3] 1 0'],
+      ['03 1 2 3 1  3 0 1 2 0 1  03 1 2 3 2  3 0 1 2 0',
+       '03 2 1 3 1  3 1 0 2 0 1  03 2 1 3 2  3 1 0 2 1'],
+      ['3 2 3 2 1 0 1  3 1 2 0  1 3 2 1 0 2  1 2 3 1',
+       '3 1 3 1 2 0 1  2 0 3 1  2 3 1 2 0 1  2 1 3 0'],
+      ['03 1 2 3 1  3 1 3 2 0 1  03 1 2 3 1  3 0 1 2 1 0 2',
+       '03 2 1 3 1  3 0 3 2 0 1  03 2 1 3 1  3 1 0 2 1 0 2'],
+      ['3 2 3 2 1 0 1  3 1 0 2 1  3 2 1 0 2  1 3 2 0 1',
+       '3 1 3 1 2 0 1  2 0 1 3 0  3 1 2 0 1  3 2 1 2 3'],
+      ['2 0 1 2 0 1 2  3 1 2 0 1 3  03',
+       '0 1 2 3 0 2 1  3 0 1 2 1 3  12']
+    ]
+  },
+  hammer: {
+    difficulty:'Breakwater',
+    limits:{minFingerGap:180,maxChord:3,maxJack:2,peakNps:9,peakStrain:2.65},
+    layers:['Inside the floats','Frame drum','Bowed bass','Low drum and octave',
+      'Low strings and snare','Muffled drum','Bow strikes','Frame drum reprise',
+      'Bowed bass reprise','Downbeat and rim','Bass cadence','Drum and tutti'],
+    // Play the low drum. Collect each quick pair on one finger, then
+    // double the answering bass string with the other hand. Rest through
+    // most of the delicate plucked line under the flute.
+    extras:{
+      1:[8814,11057],
+      2:[13308,14802,15373],
+      3:[19879],
+      4:[26073,27378],
+      5:[31313,32830],
+      8:[51378],
+      9:[56065],
+      10:[60184,63187,63369]
+    },
+    patterns:[
+      ['12 - 3 1  03 - 03  12 - 12',
+       '03 - 0 2  12 - 12  03 - 03'],
+      ['03 1 - 12 3  03 - 12 0 3  12 0 - 03 2  12 3 3 12 03',
+       '12 0 - 03 2  12 - 03 1 2  03 1 - 12 3  03 2 2 03 12'],
+      ['03 1 - 12 2 0  12 2 03 12 3  12 0 0 - 12  2 1 03 2',
+       '12 3 - 03 0 2  03 1 12 03 1  03 2 2 - 03  1 2 03 1'],
+      ['03 1 - 12 3  03 1 - 12 0 0  12 0 - 03 2  12 3 03 1 -',
+       '12 0 - 03 2  12 0 - 03 1 1  03 1 - 12 3  03 2 12 0 -'],
+      ['12 0 0 12 - 2  03 1 1 03 12 -  03 1 1 03 - 12 -  03 12 - 03 2',
+       '03 1 1 03 - 3  12 0 0 12 03 -  12 2 2 03 - 12 -  12 03 - 12 3'],
+      ['03 - 1  2 - 12 - 3  0 -  12 03 1 1 2',
+       '12 - 2  1 - 03 - 0  3 -  03 12 2 2 1'],
+      ['12 - 03 1  2 03 1  03 2 12  12 2 0',
+       '03 - 12 0  3 12 0  12 3 03  03 3 1'],
+      ['03 1 - 12 3  03 2 2 03 1 -  12 0 - 03 2  12 3 3 12 03',
+       '12 0 - 03 2  12 3 3 12 0 -  03 1 - 12 3  03 2 2 03 12'],
+      ['03 1 - 12 - 2 -  03 2 03 03  12 0 0 12 - 03 -  2 1 03 2',
+       '12 3 - 03 - 0 -  12 1 12 12  03 2 2 03 - 12 -  1 2 03 1'],
+      ['03 1 - 12 3  03 2 2 03 - 12 -  12 0 - 03 2  12 3 3 12 - 03 -',
+       '12 0 - 03 2  12 1 1 03 - 12 -  03 1 - 12 3  03 2 2 03 - 12 -'],
+      ['12 3 0 - 03 - 1 -  12 3 3 12 03  03 1 2 - 12 03 -  1 1 12 3 -',
+       '03 1 2 - 12 - 3 -  03 1 1 03 12  12 3 0 - 03 12 -  2 2 03 0 -'],
+      ['03 1 1 2 - 03 -  12 - 03 03 12 3  012',
+       '12 3 3 0 - 12 -  03 - 12 12 03 0  123']
+    ]
+  },
+  daggers: {
+    difficulty:'Spindrift',
+    limits:{minGap:90,peakStrain:2.3},
+    layers:['Pizzicato and rolls','Fiddle ornaments','Upper fiddle reply','Fiddle and snare',
+      'Dulcimer and strings','Treble plucks','Answering plucks','High strings and rim',
+      'Flute ornaments','Violin and reed','High fiddle cascade','Flute flourish'],
+    // Trace both five-stroke dulcimer rolls within the opening seconds.
+    // High strings follow, trading hands at the eighth-note pulse,
+    // with breathing space at phrase endings and beneath the flute.
+    extras:{
+      0:[3093,3280,4592,4781],
+      1:[6939,7312,7877,8434,8814,9188,9931,10314,10681,11057,11437,11805],
+      2:[12194,12933,13308,13684,14064,14436,14802,15373,15939,16308],
+      3:[18936,19305,19879,20440,21192,21934,22322,22691,23065,23440],
+      4:[24181,25308,26073,26437,27193,27378,29445],
+      5:[30192,31123,31313,31872,32830,33380,33757,34311,34685,35057,35817],
+      6:[36376,37875,38436,38808,39185,39935,40122,40310,40505,40686,41065,41444],
+      7:[42182,42946,43319,44438,45184,45938,46316,46692,47447,47810],
+      8:[48190,49685,50058,50439,50810,51183,51378,52688],
+      9:[54192,54941,55310,56065,57191,57937,58307,58684],
+      10:[60184,61691,62803,63187,63369,64680,65059],
+      11:[66190,68442,68807]
+    },
+    patterns:[
+      ['1 2 0 3  0 2 1 3 0  3 1 2 0 3',
+       '0 3 1 2  1 3 0 2 1  2 0 3 1 2'],
+      ['0 2 1 3 1 2 0  3 1 2 0 2 1 3  0 3 0 2 1 3 1 2  0 3 1 2 1 3 0 2',
+       '1 3 0 2 0 3 1  2 0 3 1 3 0 2  1 2 1 3 0 2 0 3  1 2 0 3 0 2 1 3'],
+      ['1 3 1 2 0 3 0 2  1 3 0 2 1 2 0 3  1 2 0 3 1 3 0  2 1 3 0',
+       '0 2 1 3 0 2 0 3  0 3 1 2 0 3 1 3  0 2 1 3 0 2 1  3 1 2 0'],
+      ['0 2 1 3 1 2 0  3 1 2 0 2 1 3  0 3 0 2 1 3 1 2  0 2 1 3 1 2 0 3',
+       '1 3 0 2 0 3 1  2 0 3 1 3 0 2  1 2 1 3 0 2 0 3  1 3 0 2 0 3 1 2'],
+      ['1 3 1 2 0 3 0 2  1 3 0 2 1 3 0  2 1 3 0 3 1 2 0  2 1 3 0 2 1',
+       '1 2 0 3 1 3 0 2  0 2 1 3 1 2 0  3 0 2 1 2 0 3 1  3 0 3 1 2 0'],
+      ['3 1 2 0 3  1 2 0 3 0 2  1 3 0 2 1  3 1 2 0 2 1 3 0',
+       '2 0 3 1 2  0 3 1 2 1 3  0 2 1 3 0  2 0 3 1 3 0 2 1'],
+      ['2 1 3 0 2  0 2 1 3 0 3  1 3 0 2 1 2 0  3 0 2 1 3 1 2',
+       '3 0 2 1 3  1 3 0 2 1 2  0 2 1 3 0 3 1  2 1 3 0 2 0 3'],
+      ['0 3 0 2 1 3 1 2  0 3 1 2 0 2 1  3 0 3 1 2 0 2 1  3 0 2 1 2 0 3 1',
+       '1 2 1 3 0 2 0 3  1 2 0 3 1 3 0  2 1 2 0 3 1 3 0  2 1 3 0 3 1 2 0'],
+      ['3 1 3 0 2 1 2 0  3 1 2 0 3 0 2 1  3 0 2 1 3 1 2 0  3 1 2 0 2',
+       '2 1 3 0 2 1 2 0  2 0 3 1 2 1 3 0  2 1 3 0 2 0 3 1  3 0 2 1 3'],
+      ['0 3 0 2 1 3 1 2  0 3 1 2 0 2 1  3 0 3 1 2 0 2 1  3 0 2 1 3 0 3 1',
+       '1 2 1 3 0 2 0 3  1 2 0 3 1 3 0  2 1 2 0 3 1 3 0  2 1 3 0 2 1 2 0'],
+      ['3 1 3 0 2 1 2 0  3 1 2 0 2 1 3  1 3 0 2 1 3 0  2 0 3 1 2 0 3',
+       '2 0 2 1 3 0 3 1  2 0 3 1 3 0 2  0 2 1 3 0 2 1  3 1 2 0 3 1 2'],
+      ['0 2 1 3 0 2 1 3  1 2 0 3 0 2 1 3  12',
+       '1 3 0 2 1 3 0 2  0 3 1 2 1 3 0 2  03']
+    ]
+  }
+}
+const windray = {
+  id:'windray', version:1, keys:4, scores:windrayScores,
+  motifs:[0,1,2,1,3,4,5,1,2,1,6,7], mirror:true,
+  limits:{minFingerGap:340,minGap:170,maxChord:2,peakNps:7,maxJack:0,
+    peakStrain:2.25,handImbalance:.06,maxLaneShare:.33}
+}
+
 // Integer-only, one bit per motif. The odd multiplier permutes the first
 // nine bits so shorter recipes can be audited by enumerating 0..511.
 // Longer songs draw subsequent words from a deterministic 32-bit LCG.
@@ -112,6 +250,13 @@ function check(ok,reason) {
 
 export function arrange(chart,{weapon='longsword',seed=0}={}) {
   check(weapons.includes(weapon),'Choose a supported weapon.')
+  if(chart?.id==='windray') {
+    check(chart.version===1 && chart.keys===4 && chart.duration===79000 &&
+      chart.weapon==='longsword' && chart.notes?.length===214 && chart.phrases?.length===windray.motifs.length &&
+      chart.finalImpact===69007 && chart.finalImpact===chart.notes.at(-1)?.time && !chart.practice && !chart.local,
+      'Use the original four-key Windray chart for this arrangement.')
+    return compileArrangement(chart,windray,{weapon,seed})
+  }
   check(chart?.id==='bellhart' && chart.version===1 && chart.keys===4 && chart.duration===66000 &&
     chart.weapon==='longsword' && chart.notes?.length===90 && chart.phrases?.length===bellhart.motifs.length &&
     chart.finalImpact===chart.notes.at(-1)?.time && !chart.practice && !chart.local,

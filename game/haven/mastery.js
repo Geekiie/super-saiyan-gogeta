@@ -13,18 +13,27 @@ export function storyFacts(record) {
   return {freed,crossing:freed && (record.fullComboClear===true || record.mastery==='SS+')}
 }
 
+// Preserve the original two-argument API during a hot install. The game
+// and character Worker supply a catalog entry for each new encounter.
+const firstEdition={
+  id:'bellhart',version:1,keys:4,duration:66000,finalImpact:55034,weapon:'longsword',
+  phraseCount:10,algorithmVersion:1,heads:{longsword:90,hammer:142,daggers:141},
+  releases:{longsword:6,hammer:0,daggers:0}
+}
+
 // The editor and the rolled duelling arrangements both set chart.practice.
 // Only the attempt owner can distinguish a rehearsal from a complete duel.
-function eligible(chart,stats) {
-  if (chart?.id!=='bellhart' || chart.version!==1 || chart.keys!==4 ||
-    chart.local || chart.tutorial || chart.modifiers!=null || chart.phrases?.length!==10 ||
-    chart.duration!==66000 || chart.finalImpact!==55034 || !Array.isArray(chart.notes)) return false
+function eligible(chart,stats,entry) {
+  if (!entry || !chart || chart.id!==entry.id || chart.version!==entry.version || chart.keys!==entry.keys ||
+    chart.local || chart.tutorial || chart.modifiers!=null || !Array.isArray(chart.phrases) ||
+    chart.phrases.length!==(entry.phraseStarts?.length??entry.phraseCount) ||
+    chart.duration!==entry.duration || chart.finalImpact!==entry.finalImpact || !Array.isArray(chart.notes)) return false
   const {weapon,seed}=chart
   if (seed==null) {
-    if (chart.practice || weapon!=='longsword') return false
-  } else if (chart.algorithmVersion!==1 || !Number.isInteger(seed) || seed<0 || seed>0xffffffff) return false
-  const heads=weapon==='longsword'?90:weapon==='hammer'?142:weapon==='daggers'?141:0
-  const edges=weapon==='longsword'?96:heads
+    if (chart.practice || weapon!==entry.weapon || chart.algorithmVersion!=null) return false
+  } else if (chart.algorithmVersion!==entry.algorithmVersion || !Number.isInteger(seed) || seed<0 || seed>0xffffffff) return false
+  if (!Object.hasOwn(entry.heads,weapon)) return false
+  const heads=entry.heads[weapon],edges=heads+entry.releases[weapon]
   if (!heads || chart.notes.length!==heads || stats?.total!==edges || stats.judged!==edges) return false
   const {score,accuracy,fullCombo,hp,stamina}=stats
   return [accuracy,hp,stamina].every(Number.isFinite) &&
@@ -33,8 +42,8 @@ function eligible(chart,stats) {
     Number.isInteger(score) && score===Math.round(accuracy*1e6) && (accuracy<1 || fullCombo)
 }
 
-export function advance(saved,{stats,chart,practice=false,replay=false}={}) {
-  if (practice || replay || !eligible(chart,stats)) return saved
+export function advance(saved,{stats,chart,practice=false,replay=false}={},entry=firstEdition) {
+  if (practice || replay || !eligible(chart,stats,entry)) return saved
   const {score,accuracy,fullCombo,hp,stamina}=stats
   const cleared=hp>0 && stamina===0
   const grade=thresholds.findLastIndex(min=>accuracy>=min)

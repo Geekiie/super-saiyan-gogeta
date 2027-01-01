@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import { createClaims } from '../game/haven/claims.js'
 import * as mastery from '../game/haven/mastery.js'
 import { chart } from '../game/haven/bellhart.js'
+import { chart as ray } from '../game/haven/windray.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
 import {chartInfo} from '../game/haven/timing.js'
 import * as catalog from '../game/haven/catalog.js'
 const modules={'haven/mastery.js':mastery,'haven/catalog.js':catalog,'haven/quantum.js':{arrange},
-  'haven/bellhart.js':{chart},'haven/timing.js':{chartInfo}}
+  'haven/bellhart.js':{chart},'haven/windray.js':{chart:ray},'haven/timing.js':{chartInfo}}
 
 function perform(chart, failed=false) {
   const judge = createJudge(chart)
@@ -92,6 +93,74 @@ test('Guest codex recovers from malformed storage and survives an unavailable di
   guest.finish(...perform(chart))
   assert.equal(mount(session).progress.enemies.bellhart.clears,1)
   assert.match(notices.join(),/this visit/)
+})
+
+test('Guest records survive an older client and keep separate first clears for both creatures',async t=>{
+  const {mount,store,calls}=game(t)
+  const oldEntry=mastery.advance(null,perform(chart)[0])
+  const key='haven.guest.codex.1.Perrin'
+  const legacy={name:'Perrin',key,entry:oldEntry}
+  store.set(key,JSON.stringify(oldEntry))
+  const session={keeperClaims:{guest:legacy,attempt:{chart,guest:legacy},queue:Promise.resolve()}}
+  const claims=mount(session)
+  claims.finish(...perform(chart))
+  const saved=store.get(key)
+  assert.equal(claims.progress.enemies.bellhart.clears,2)
+  assert.equal(claims.progress.skillPoints,1)
+  claims.start({chart:ray})
+  claims.finish(...perform(ray,true))
+  assert.equal(claims.progress.enemies.windray.mastery,'F')
+  assert.equal(claims.progress.skillPoints,1)
+  claims.start({chart:ray,duet:true})
+  const next=mount(session)
+  claims.dispose()
+  next.finish(...perform(ray))
+  assert.equal(next.progress.enemies.windray.mastery,'SS+')
+  assert.equal(next.progress.skillPoints,2)
+  assert.equal(store.size,2)
+  assert.equal(store.get(key),saved)
+  assert.equal(JSON.parse(store.get('haven.guest.codex.windray.1.Perrin')).clears,1)
+  assert.deepEqual(mount().progress,next.progress)
+  assert.deepEqual(mount({},null,'windray.1.Perrin').progress.enemies,{})
+  assert.equal(calls.length,0)
+})
+
+test('Signed Windray clear uses its own identity, skill point and saved chart selection',async t=>{
+  const {mount,portal,api,saved,calls,notices,store}=game(t)
+  const record=mastery.advance(null,perform(ray)[0],catalog.encounter(ray.id,ray.version))
+  portal.character=saved
+  api.finish=()=>({character:{...saved,revision:3,skillPoints:2,enemies:{...saved.enemies,windray:record}}})
+  const claims=mount({},portal)
+  await claims.start({chart:ray})
+  await claims.finish(...perform(chart))
+  assert.equal(calls.length,1)
+  await claims.finish(...perform(ray))
+  assert.equal(calls[0].data.chart.id,'windray')
+  assert.equal(calls[1].data.replay.chartId,'windray')
+  assert.equal(claims.progress.skillPoints,2)
+  assert.equal(claims.progress.enemies.windray.best.score,1000000)
+  assert.match(notices.join(),/Windray.*1 skill point/)
+  assert.equal(store.size,0)
+})
+
+test('Display names can change while a guest keeps their own instrument mastery',t=>{
+  const {mount,store}=game(t)
+  const session={guestStyle:{name:'Orris'}}
+  const guest=mount(session)
+  for(const weapon of ['daggers','hammer','longsword']){
+    const score=arrange(ray,{weapon,seed:134})
+    guest.start({chart:score,duet:true})
+    guest.finish(...perform(score))
+  }
+  assert.deepEqual(Object.keys(guest.progress.enemies),['windray'])
+  assert.equal(guest.progress.enemies.windray.clears,3)
+  assert.equal(guest.progress.skillPoints,1)
+  assert.equal(guest.progress.name,'Orris')
+  session.guestStyle.name='Kite'
+  assert.equal(guest.progress.name,'Kite')
+  assert.equal(mount().progress.enemies.windray.clears,3)
+  assert.equal(mount({},null,'Kite').progress.skillPoints,0)
+  assert.deepEqual([...store.keys()],['haven.guest.codex.windray.1.Perrin'])
 })
 
 test('Practice and private files never submit, even when an account is active',async t=>{
@@ -220,10 +289,11 @@ test('Failed starts and missing keeper never become successful account or guest 
 })
 
 
-// Optional sustained test. Exercise a real local Worker, virtual passkey and
-// the production timing engine over a full song. Never touch normal saves.
-test('Chrome remount during a timed performance, then reload from the keeper service',
-  {skip:process.env.HAVEN_BROWSER_CLAIMS!=='1',timeout:100000},async ()=>{
+// Set HAVEN_BROWSER_CLAIMS=1 for the opening duel, windray for Latch, or
+// all for both. Use a temporary local Worker and virtual passkeys.
+const browserClaims=process.env.HAVEN_BROWSER_CLAIMS==='1'?'bellhart':process.env.HAVEN_BROWSER_CLAIMS
+for(const {id,finalImpact} of [chart,ray])test('Chrome remount during '+id+', then reload from the keeper service',
+  {skip:browserClaims!=='all'&&browserClaims!==id,timeout:100000},async ()=>{
   const {createServer}=await import('node:http')
   const {once}=await import('node:events')
   const {build}=await import('esbuild')
@@ -234,12 +304,12 @@ test('Chrome remount during a timed performance, then reload from the keeper ser
   import {createPassport} from './game/haven/passport.js'
   import * as mastery from './game/haven/mastery.js'
   import {createJudge} from './game/haven/timing.js'
-  import {chart} from './game/haven/bellhart.js'
+  import {chart} from './game/haven/${id}.js'
   import {arrange} from './game/haven/quantum.js'
   import {chartInfo} from './game/haven/timing.js'
   import * as catalog from './game/haven/catalog.js'
   const modules={'haven/mastery.js':mastery,'haven/catalog.js':catalog,'haven/quantum.js':{arrange},
-    'haven/bellhart.js':{chart},'haven/timing.js':{chartInfo}}
+    'haven/${id}.js':{chart},'haven/timing.js':{chartInfo}}
   const ctx = {localRooms:true,modules,sources:{'haven/passport.css':''},state:{name:'Guest'}}
   const session = {}
   window.messages=[]
@@ -252,7 +322,7 @@ test('Chrome remount during a timed performance, then reload from the keeper ser
   }
   mount()
   window.begin=async ()=>{
-    const score=arrange(chart,{weapon:'daggers',seed:17})
+    const score=chart.id==='bellhart'?arrange(chart,{weapon:'daggers',seed:17}):chart
     const judge=createJudge(score)
     const edges=score.notes.flatMap(n=>[[n.time,n.lane,1],[n.end??n.time+44,n.lane,0]])
     const start=performance.now()
@@ -323,7 +393,7 @@ test('Chrome remount during a timed performance, then reload from the keeper ser
     await p.waitForTimeout(4200)
     await p.evaluate(()=>mount())
     await p.waitForFunction(()=>window.passport.character?.name==='Marsh')
-    await p.waitForTimeout(52500)
+    await p.waitForTimeout(finalImpact+1600-4200)
     const stats=await p.evaluate(()=>window.finish())
     await p.waitForFunction(()=>window.passport.character?.skillPoints===1)
     assert.equal(stats.fired,stats.total)
@@ -332,9 +402,10 @@ test('Chrome remount during a timed performance, then reload from the keeper ser
     await p.waitForFunction(()=>window.passport.character?.name==='Marsh')
     const progress=await p.evaluate(()=>window.claims.progress)
     assert.equal(progress.skillPoints,1)
-    assert.equal(progress.enemies.bellhart.clears,1)
-    assert.equal(progress.enemies.bellhart.best.weapon,'daggers')
-    assert.equal(progress.enemies.bellhart.best.accuracy,stats.accuracy)
+    assert.deepEqual(Object.keys(progress.enemies),[id])
+    assert.equal(progress.enemies[id].clears,1)
+    assert.equal(progress.enemies[id].best.weapon,id==='bellhart'?'daggers':'longsword')
+    assert.equal(progress.enemies[id].best.accuracy,stats.accuracy)
     assert.equal(actions.filter(x=>x==='finish').length,1)
     assert.deepEqual(errors,[])
   }finally{

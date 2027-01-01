@@ -132,7 +132,7 @@ function swatches(k){
   return {wall,timber,wood,rush,strands,roof}
 }
 
-function dockPainting(k,t){
+function dockPainting(k,t,watch){
   const S=36,X=x=>round((x+32)*S),Z=z=>round((z+24)*S)
   const {pick,rr}=k
   return k.texture('Latch · traffic and light',64*S,47*S,(g,w,h)=>{
@@ -276,12 +276,13 @@ function dockPainting(k,t){
         else rect(u-(side>0?length:0),v+j,length,2,c)
       }
     }
+    watch.paintWatch(g,X(23),Z(-16),S)
   })
 }
 
-function platform(k,t,{wall,timber,wood}){
+function platform(k,t,{wall,timber,wood},watch){
   const {quad,box,beam,post,pick}=k
-  const map=dockPainting(k,t)
+  const map=dockPainting(k,t,watch)
   for(const d of t.decks){
     const {x0,x1,z0,z1,w,kind,base,end}=d
     const level=kind!=='stair'
@@ -391,7 +392,7 @@ function piling(k,t,{timber,rush,strands}){
       return [x,d.base+(d.end-d.base)*(d.z1-z)/d.d+h,z]
     }
     const banister=d.kind==='stair'
-    const height=banister?.97:thin?.38:stone?.73:.81
+    const height=banister?.97:thin?.38:stone?.73:axis===-20?.48:.81
     const r=thin?.07:stone?.139:.103
     for(let j=0;j<=n;j++){
       const at=from+.16+j*step,[x,y,z]=point(at,0)
@@ -633,7 +634,7 @@ function fishingGear(k) {
     })
   }
   for(const [x,z,yaw,deck] of [[-5.95,-3.55,.035,1.2],[.67,15.89,.027,1.2],
-    [23,-15,-.05,3.6],[27.4,7.48,-.13,1.2]]){
+    [19.1,-14.3,-.05,3.6],[27.4,7.48,-.13,1.2]]){
     frame(x,deck+.017,z,yaw,1,()=>{
       box(0,0,0,1.27,.018,.91,ink)
       for(let j=-4;j<=4;j++)box(j*.134,.014,0,.125,.019,.83,j%2?'#814d37':'#925a43')
@@ -652,7 +653,8 @@ function fishingGear(k) {
 export function buildQuays(k,t,pass) {
   k.random(88009)
   const maps=swatches(k)
-  platform(k,t,maps)
+  const watch=pass.modules['haven/latchWatch.js']
+  platform(k,t,maps,watch)
   piling(k,t,maps)
   oldSpans(k,t,maps)
   westGate(k,maps)
@@ -665,4 +667,5 @@ export function buildQuays(k,t,pass) {
   for(const {x,z,text} of t.ways){
     k.frame(x,t.ground(x,z),z,0,1.06,()=>prop(k,{type:'sign',text}))
   }
+  watch.buildWatch(k,maps)
 }

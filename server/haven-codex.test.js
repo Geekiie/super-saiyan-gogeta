@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
 import {chart} from '../game/haven/bellhart.js'
+import {chart as windray} from '../game/haven/windray.js'
+import {encounter} from '../game/haven/catalog.js'
 import {createJudge} from '../game/haven/timing.js'
 import {arrange,weapons} from '../game/haven/quantum.js'
 import {readCodex} from '../game/haven/codex.js'
@@ -136,6 +138,40 @@ test('Hidden plates reveal only the next mastery target. SS+ unlocks Nera’s or
   }
 })
 
+test('Windray resolves to distinct hidden and earned leaves, with a complete verified chart',()=>{
+  const volume=encounter(windray.id,windray.version)
+  const win=result(windray)
+  const earned=advance(null,win,volume)
+  assert.equal(earned.mastery,'SS+')
+  assert.equal(earned.clears,1)
+  for(const weapon of weapons){
+    const attempt=result(arrange(windray,{weapon,seed:392}))
+    const high=advance(null,attempt,volume)
+    assert.equal(high.best.weapon,weapon)
+    assert.equal(high.mastery,'SS+')
+    assert.equal(high.clears,1)
+    assert.equal(advance(high,{...attempt,practice:true},volume),high)
+  }
+  for(const unreliable of [{practice:true},{replay:true},{chart:{...windray,notes:windray.notes.slice(1)}},
+    {chart:{...windray,id:chart.id}},{stats:{...win.stats,judged:1}}]){
+    assert.equal(advance(earned,{...win,...unreliable},volume),earned)
+  }
+  assert.equal(advance(earned,win,encounter(chart.id,chart.version)),earned)
+  const hidden=readCodex(snapshot(earned),mastery,'windray')
+  assert.equal(hidden.pages[0].art,'wind-shadow')
+  assert.doesNotMatch(JSON.stringify(hidden),/Windray|cross-stitch|Sivi/)
+  const art=new Set()
+  for(const [i,grade] of mastery.grades.entries()){
+    const info=readCodex({enemies:{windray:{...earned,mastery:grade}}},mastery,'windray')
+    assert.equal(info.pages.length,i+1)
+    assert.equal(info.best.accuracy,'100.00%')
+    art.add(info.pages.at(-1).art)
+    if(grade!=='SS+')assert.doesNotMatch(JSON.stringify(info),/Two hems|cross-stitch/)
+    else assert.equal(info.pages.at(-1).art,'cross-stitch')
+  }
+  assert.equal(art.size,8)
+})
+
 test('Browser codex preserves silhouettes and unlocks, every illustrated plate, keyboard and controller',
   {skip:!process.env.HAVEN_BROWSER_RECORDS,timeout:60000},async t=>{
     const {chromium}=await import('playwright')
@@ -148,7 +184,7 @@ test('Browser codex preserves silhouettes and unlocks, every illustrated plate, 
     if (pictures) await mkdir(path,{recursive:true})
     const image=async id=>{if (pictures) await page.screenshot({path:path+'/'+id+'.png',animations:'disabled'})}
     const game=['haven/mastery.js','haven/codex.js','haven/codexPlates.js','haven/spriteRaster.js',
-      'haven/spriteBellhart.js','haven/spriteFerry.js','ui.css','haven/haven.css','haven/codex.css']
+      'haven/spriteWindray.js','haven/spriteBellhart.js','haven/spriteFerry.js','ui.css','haven/haven.css','haven/codex.css']
     const sources={}
     for (const name of game) sources[name]=await readFile('game/'+name,'utf8')
     sources.core=await readFile('node_modules/three/build/three.core.min.js','utf8')
@@ -184,6 +220,14 @@ test('Browser codex preserves silhouettes and unlocks, every illustrated plate, 
     assert.equal(await page.locator('.rc-forward').isVisible(),false)
     const captures=new Set([await page.evaluate(()=>snapshot())])
     await image('shadow')
+    assert.doesNotMatch(await dialog.textContent(),/Windray/)
+    await page.keyboard.press('e')
+    assert.match(await dialog.textContent(),/A second sail/)
+    assert.doesNotMatch(await dialog.textContent(),/Windray/)
+    captures.add(await page.evaluate(()=>snapshot()))
+    await image('wind-shadow')
+    await page.evaluate(()=>pad(2))
+    assert.match(await dialog.textContent(),/Tracks in the silt/)
     await page.keyboard.press('Escape')
     await dialog.waitFor({state:'hidden'})
     assert.equal(await page.evaluate(()=>document.activeElement.id),'trigger')
@@ -216,8 +260,22 @@ test('Browser codex preserves silhouettes and unlocks, every illustrated plate, 
       await image('plate-'+i)
       await page.keyboard.press('ArrowRight')
     }
-    assert.equal(captures.size,9)
+    assert.equal(captures.size,10)
     assert.match(await dialog.textContent(),/Nera/)
+    await page.evaluate(()=>{pad(1);player.enemies.windray=player.enemies.bellhart;book.open('windray')})
+    for(let i=0;i<8;i++){
+      assert.equal(await check(),0)
+      captures.add(await page.evaluate(()=>snapshot()))
+      await image('wind-'+i)
+      await page.keyboard.press('ArrowRight')
+    }
+    assert.equal(captures.size,18)
+    assert.match(await dialog.textContent(),/Two hems/)
+    await page.click('.rc-creatures [data-id=bellhart]')
+    await page.keyboard.press('q')
+    assert.match(await dialog.textContent(),/Two hems/)
+    await page.evaluate(()=>pad(2))
+    assert.match(await dialog.textContent(),/The Bellhart/)
     await page.keyboard.press('Home')
     await page.evaluate(()=>pad(5))
     assert.match(await dialog.textContent(),/The last arch/)
@@ -238,6 +296,10 @@ test('Browser codex preserves silhouettes and unlocks, every illustrated plate, 
       await page.keyboard.press('End')
       await check()
       await image(width+'-last')
+      await page.keyboard.press('e')
+      await check()
+      await image(width+'-windray')
+      await page.keyboard.press('q')
     }
     await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(200)

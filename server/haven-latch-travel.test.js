@@ -39,7 +39,7 @@ test('Latch walks the actual controller to each landing and back to Dunlin',()=>
   const local=walking.player
   const remote=createTravel(t)
   const stop=id=>t.landmarks.find(p=>p.id===id)
-  for(const id of ['gantry','finch','skiff','arch','ledge','loft','dyer','exit']){
+  for(const id of ['gantry','finch','skiff','arch','ledge','loft','windray','dyer','exit']){
     const destination=stop(id)
     const plan=createRoute(t,local,destination)
     let frame=0
@@ -55,6 +55,31 @@ test('Latch walks the actual controller to each landing and back to Dunlin',()=>
     assert.ok(!plan.failed&&frame<1800,'failed to reach '+id)
     assert.equal(walking.closest()?.id,id)
     assert.ok(Math.hypot(destination.x-local.x,destination.z-local.z)<.1)
+  }
+})
+
+test('The Windray can dive across a level sea watch with two keepers on deck',()=>{
+  const t=createLatchTerrain()
+  const mark=t.landmarks.find(p=>p.id==='windray')
+  assert.deepEqual(mark,{id:'windray',name:'The Windray',x:23,z:-16})
+  assert.equal(t.walkable(28.48,-19.4),false)
+  for(const z of [-17.65,-16,-15.94,-15.25,-14.5])for(let x=18.5;x<=27.5;x+=.125){
+    assert.equal(t.ground(x,z),3.6)
+    assert.ok(t.walkable(x,z),'blocked watch at '+x+','+z)
+  }
+  const floor=t.landmarks.find(p=>p.id==='loft')
+  for(const [x,z] of [[21,-15.94],[21,-17.65],[20.65,-14.2],[19.47,-17.65]])for(const from of [floor,t.spawn]){
+    const keeper={x,z}
+    const route=createRoute(t,from,keeper)
+    const guide=createTravel(t,{spawn:from})
+    for(let i=0;i<1800;i++){
+      const input=route.input(guide.player)
+      if(!input)break
+      guide.step(1/60,input)
+      if(from===floor)assert.equal(guide.player.y,3.6)
+    }
+    assert.ok(!route.failed)
+    assert.ok(Math.hypot(keeper.x-guide.player.x,z-guide.player.z)<.1)
   }
 })
 

@@ -6,7 +6,12 @@ const ease=x=>(x=clamp(x),x*x*(3-2*x))
 const mix=(a,b,x)=>a+(b-a)*x
 export const mark={x:43,y:0,z:6}
 export const home={x:mark.x-2,z:mark.z+.06}
-export function frameCamera(view,elapsed,t) {
+export const watch={x:23,y:3.6,z:-16}
+export const sites={
+  dunlin:{id:'bellhart',origin:mark,home,stand:{x:40.75,z:8.25}},
+  latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:20.65,z:-14.2}}
+}
+export function frameCamera(view,elapsed,t,origin=mark) {
   const entering=view.phase==='intro'||view.phase==='playing'||view.phase==='results'
   const progress=entering?clamp(elapsed/.98):1-clamp(elapsed/.71)
   const shift=ease(progress)
@@ -18,15 +23,15 @@ export function frameCamera(view,elapsed,t) {
       const {position:p,rotation:r,aspect}=camera
       const distance=12.9
       const pitch=.214
-      const heroZ=mark.z+distance*cos(pitch)
-      const heroY=1.29+distance*sin(pitch)
-      const aimX=mark.x+shake*.05*sin(79*t)
+      const heroZ=origin.z+distance*cos(pitch)
+      const heroY=origin.y+1.29+distance*sin(pitch)
+      const aimX=origin.x+shake*.05*sin(79*t)
       const aimY=heroY+shake*.048*sin(67*t)
       // Keep eye on the keeper throughout the lowering of the camera.
       const z=mix(p.z,heroZ,fight)
       const y=mix(p.y,aimY,fight)
       p.set(mix(p.x,aimX,fight),y,z)
-      r.x=mix(r.x,-Math.atan2(y-mix(.84,1.29,fight),z-mark.z),ease(fight*3))
+      r.x=mix(r.x,-Math.atan2(y-origin.y-mix(.84,1.29,fight),z-origin.z),ease(fight*3))
       camera.zoom=mix(camera.zoom,min(1.08,aspect/1.68)*(1+(view.zoom||0)*.093),fight)
     },
     lens(camera) {

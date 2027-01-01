@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chart } from '../game/haven/bellhart.js'
+import { chart as ray } from '../game/haven/windray.js'
+import * as catalog from '../game/haven/catalog.js'
 import { createJudge } from '../game/haven/timing.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createEnsemble } from '../game/haven/ensemble.js'
 import { handleHaven } from './haven.js'
-import { discardInputs, selection } from './haven-verdict.js'
+import { discardInputs, selection, scoreFor } from './haven-verdict.js'
 
 const hammer = arrange(chart, { weapon:'hammer', seed:0xffffffff })
 const daggers = arrange(chart, { weapon:'daggers', seed:0 })
@@ -46,7 +48,7 @@ function room(left, right) {
       return true
     }
     ws.channel = { online:true, peer:true, send:ws.send }
-    ws.app = createEnsemble({ channel:ws.channel }, { now:() => t, start:at => { ws.start=at },
+    ws.app = createEnsemble({ channel:ws.channel }, { catalog, now:() => t, start:at => { ws.start=at },
       peerHit:e => ws.hits.push(e), verdict:v => ws.verdicts.push(v) })
   }
   function tick(delta) {
@@ -61,8 +63,87 @@ function room(left, right) {
   }
   start()
   return { a:players[0], b:players[1], storage, kv, tick, start,
-    finish:() => tick(players[0].start+chart.finalImpact+250-t) }
+    finish:() => tick(players[0].start+left.finalImpact+250-t) }
 }
+
+test('Crosswind replays keep separate song clocks and score metadata past the Bellhart finale', () => {
+  const { a,b,finish,kv,tick,storage } = room(ray,ray)
+  assert.equal(a.data.haven.expires,a.start+ray.duration)
+  assert.equal(a.app.submit(replay(chart)),false)
+  assert.equal(a.app.submit({...replay(ray), chartVersion:2}),false)
+  tick(4000+chart.finalImpact+1000)
+  const {inputs, ...meta} = replay(ray)
+  a.send({type:'haven',op:'submit',token:a.data.haven.token,meta,total:inputs.length})
+  assert.equal(kv.size,0)
+  assert.equal(a.data.haven.upload,undefined)
+  finish()
+  assert.equal(a.app.submit(replay(ray)),true)
+  assert.equal(kv.size,1)
+  assert.equal(storage.alarm,a.start+ray.duration)
+  assert.equal(b.app.submit(replay(ray)),true)
+  assert.equal(kv.size,0)
+  const [team]=a.verdicts
+  assert.ok(team.verified && team.victory && team.personal.fullCombo && team.partner.fullCombo)
+  assert.equal(team.personal.score,1000000)
+  assert.equal(team.synchronized,new Set(ray.notes.flatMap(n=>n.end?[n.time,n.end]:[n.time])).size)
+
+  for(const patch of [{chartId:chart.id},{chartVersion:2},{chartChecksum:'1234abcd'}]){
+    const {a,b,finish}=room(ray,ray)
+    finish()
+    b.app.submit(replay(ray))
+    a.drop=m=>{ if(m.op==='submit')Object.assign(m.meta,patch) }
+    a.app.submit(replay(ray))
+    assert.equal(a.verdicts[0].verified,false)
+    assert.equal(b.verdicts[0].verified,false)
+  }
+})
+
+test('A public selection binds both song and edition, and cached weapon parts stay disjoint', () => {
+  const legacy={weapon:'longsword',seed:null}
+  assert.equal(scoreFor(legacy),chart)
+  assert.equal(scoreFor({...legacy,id:ray.id,version:ray.version}),ray)
+  for(const descriptor of [{id:ray.id},{version:1},{id:ray.id,version:'1'},{id:'unknown',version:1}])
+    assert.equal(scoreFor({...legacy,...descriptor}),undefined)
+  for(const weapon of Object.keys(catalog.windray.heads)) {
+    const seed=0xffffffff
+    const left=scoreFor({weapon,seed,id:ray.id,version:ray.version})
+    const right=scoreFor({weapon,seed})
+    assert.equal(left.id,ray.id)
+    assert.equal(right.id,chart.id)
+    const part=arrange(ray,{weapon:'longsword',seed:1})
+    const {a,b,finish} = room(left,part)
+    assert.equal(a.app.partnerWeapon,part.weapon)
+    finish()
+    assert.equal(a.app.submit(replay(left)),true)
+    assert.equal(b.app.submit(replay(part)),true)
+    assert.equal(a.verdicts[0].victory,true)
+    assert.equal(b.verdicts[0].victory,true)
+  }
+})
+
+test('All public Windray strikes including release edges survive room hibernation exactly once',()=>{
+  const score = Object.hasOwn(catalog.windray.heads,'daggers') ?
+    arrange(ray,{weapon:'daggers',seed:7}) : ray
+  for(const left of new Set([ray,score])){
+    const {a,b,tick}=room(left,ray)
+    let time=-4000
+    const hits=left.notes.flatMap(({time,lane,end,defense},index)=>{
+      const base={index,lane,grade:'perfect',defense}
+      return end ? [{...base,time,phase:'head'},{...base,time:end,phase:'release'}]
+        : [{...base,time,phase:'tap'}]
+    })
+    for(const [i,{time:at,...event}] of hits.sort((a,b)=>a.time-b.time).entries()){
+      tick(at-time)
+      time=at
+      const action={...event,combo:i+1}
+      a.app.strike(action)
+      a.app.strike(action)
+      assert.equal(b.hits.length,i+1)
+      assert.deepEqual(b.hits.at(-1),action)
+    }
+    assert.ok(JSON.stringify(a.data).length<1024)
+  }
+})
 
 test('Bellhart duet validates weapon choices and rejects unsupported variations', () => {
   assert.deepEqual(selection(chart), { weapon:'longsword', seed:null })

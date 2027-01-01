@@ -76,17 +76,96 @@ const leaves=[
   }
 ]
 
+const seaShadow={
+  name:'An empty plate',title:'A second sail',plate:'In the updraft',art:'wind-shadow',
+  image:'Above the roofs of Latch a dark wing eclipses the sun.',
+  paragraphs:[
+    'The Thimble left with one sail. The lookout counted two on the way home.',
+    'I climbed the eastern stairs to see for myself. When the pilot turned into the wind, the top sail kept going.'
+  ],
+  note:'Finish a duel beyond the signal loft in Latch to identify this creature.'
+}
+const windLeaves=[
+  {
+    title:'The Windray',plate:'A sail of silk',art:'windray',
+    image:'A turquoise ray with red crescents on its fins circles the windmills of Latch. Three glass floats trail from its jaw.',
+    paragraphs:['All the way in from the herring grounds she kept pace with the Thimble. When the boat stopped, she began to circle.'],
+    note:'A Net Full of Stars'
+  },{
+    title:'The sea watch',plate:'Above the loft',art:'watch',
+    image:'A chart of the piers of Latch. A red route crosses the long quay and goes up the east stair to the watch.',
+    paragraphs:[
+      'Follow the salt road from Dunlin’s fare board. In Latch keep to the long quay until you pass the sail dyer with the blue fingers.',
+      'Climb either stair to the signal loft. Walk round the bell to the boards where the wind comes straight up through the cracks.'
+    ],
+    note:'Her shadow sometimes gets there before you do.'
+  },{
+    title:'A false eye',plate:'The wing at rest',art:'wing',
+    image:'The scarlet crescent around a gold star on a turquoise fin. An inset depicts a much smaller amber eye.',
+    paragraphs:[
+      'The great eye on each wing is a patch of dark scales. A wave passes through them just before she turns, as if the star inside had winked.',
+      'The real eye, no bigger than a thumbnail, is tucked behind the curl that gathers the wind.'
+    ],
+    note:'Sivi has tried six times to mix that particular blue.'
+  },{
+    title:'Against the wind',plate:'The upward turn',art:'swoop',
+    image:'The ray banks over the water. A white trail traces a dive and climb past the last windmill.',
+    paragraphs:[
+      'Four plucked strings. A little space. The same four again. By the end of the second call my foot had found the beat.',
+      'Listen for the flute when the drums fall away. With the longsword, keep counting through the turn and lift each finger as the note ends.'
+    ],
+    note:'Four beats to a bar   ·   160 BPM'
+  },{
+    title:'Three glass floats',plate:'The broken mesh',art:'floats',
+    image:'Red, turquoise and cobalt glass floats hang from a torn fishing net. A strand of red line has slipped free.',
+    paragraphs:[
+      'Finch knew the floats at once. He made the red one at sixteen. The next two he bought with his first winter’s pay.',
+      'He taught me to find the one thread that holds a whole row of knots. When the ray tires and the line goes slack, it takes one cut.'
+    ],
+    note:'“Glass lasts. It’s the string you have to watch.”   ·   Finch'
+  },{
+    title:'A fourth knock',plate:'The sounding post',art:'wake',
+    image:'The Thimble in profile. Ripples spread between the boat and three brass studs on a wooden post.',
+    paragraphs:[
+      'Two knocks close together, a pause, then one. The Thimble was still half a mile out when we heard her oar through the post.',
+      'I left my hand on the wood. Something tapped back from just beneath the boards. So lightly I thought it was my pulse.'
+    ],
+    note:'The net gantry lists three calls. None has a fourth knock.'
+  },{
+    title:'Under the corks',plate:'A nursery in the wake',art:'school',
+    image:'Small luminous rays spill through a gap in the net and wheel into the stars.',
+    paragraphs:[
+      'The smallest could have slept in my palm. They had folded themselves into the mesh like letters and gone quite still.',
+      'When the last stitch came free they rose in a bright, ragged line. Their mother went on circling until the slowest caught up.'
+    ],
+    note:'Win with a full combo to see the school take flight.'
+  },{
+    title:'Two hems',plate:'From Sivi’s workbasket',art:'cross-stitch',
+    image:'Two lengths of linen embroidered with a large ray and a small one. Six blue flowers surround them.',
+    paragraphs:[
+      '“I stitched the little one into my niece’s first sailcloth. Dad kept stealing glances at it when he thought I wasn’t looking.”',
+      '“I did the big one inside his good coat. When he carries her, they fly together.”'
+    ],
+    note:'Sivi, sail dyer of Latch   ·   Thread on linen'
+  }
+]
+const volumes={
+  bellhart:{region:'Reedwake',unknown,leaves},
+  windray:{region:'Latch',unknown:seaShadow,leaves:windLeaves}
+}
 const instruments={longsword:'Longsword',daggers:'Daggers',hammer:'Hammer'}
 const comma=n=>n.toLocaleString('en-US')
-export function readCodex(progress,mastery) {
-  const entry=progress?.enemies?.bellhart
+export function readCodex(progress,mastery,id='bellhart') {
+  if(!Object.hasOwn(volumes,id))id='bellhart'
+  const {unknown,leaves}=volumes[id]
+  const entry=progress?.enemies?.[id]
   const rank=entry?.seen===true?mastery.grades.indexOf(entry.mastery):-1
   if (rank<0) return {name:unknown.name,rank:'',pages:[unknown],best:null,next:unknown.note}
   const {best}=entry
   const nextGrade=mastery.grades[rank+1]
   const gate=nextGrade && Math.round(100*mastery.thresholds[rank+1])
   return {
-    name:'The Bellhart', rank:entry.mastery,
+    name:leaves[0].title, rank:entry.mastery,
     pages:leaves.slice(0,rank+1),
     clears:Number.isSafeInteger(entry.clears)&&entry.clears>=0?comma(entry.clears):'0',
     best:best && Number.isInteger(best.score) && best.score>=0 && best.score<=1e6 &&
@@ -117,6 +196,10 @@ function fibers() {
   return tile.toDataURL()
 }
 
+const wingCrest=`<svg viewBox="0 0 86 38" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+ <path d="M43 5l3 6-3 6-3-6zM43 30L34 19Q19 17 4 4Q7 19 26 23L39 29L43 35L47 29L60 23Q79 19 82 4Q67 17 52 19ZM15 16l6 2M71 16l-6 2"/>
+ <path d="M34 29l-5 4-4-3m27-1 5 4 4-3M32 13l2-3 2 3-2 3zm18 0 2-3 2 3-2 3z"/></svg>`
+
 export function createCodex(ctx,root,progress) {
   const mastery=ctx.modules['haven/mastery.js']
   const style=document.createElement('style'),book=document.createElement('dialog')
@@ -126,12 +209,13 @@ export function createCodex(ctx,root,progress) {
   book.innerHTML=`
     <div class="rc-label"><span>Keeper’s codex</span>
       <span class="rc-owner"></span>
+      <div class="rc-creatures" role="group" aria-label="Creature records" aria-keyshortcuts="Q E"></div>
       <button type="button" class="rc-close" aria-label="Close codex">Close ${glyph('M5 5l14 14M5 19 19 5')}</button>
     </div>
     <div class="rc-cover" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End">
       <div class="rc-bound">
         <div class="rc-left">
-          <div class="rc-running"><i></i>Floor 01  ·  Reedwake<i></i></div>
+          <div class="rc-running"><i></i><span></span><i></i></div>
           <figure>
             <canvas width="216" height="180" role="img"></canvas>
             <figcaption></figcaption>
@@ -160,6 +244,32 @@ export function createCodex(ctx,root,progress) {
   let artist
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let data,index,disposed=false,animation
+  const ids=Object.keys(volumes)
+  const tabs=ids.map(id=>{
+    const button=add('button','','',$('.rc-creatures'))
+    button.type='button'
+    button.dataset.id=id
+    button.onclick=()=>select(id)
+    return button
+  })
+  const positions=new Map()
+  let current,active
+  function select(id) {
+    if(active===id)return
+    if(active)positions.set(active,index)
+    active=id
+    data=readCodex(current,mastery,id)
+    index=Math.min(positions.get(id)??0,data.pages.length-1)
+    for(const button of tabs)button.setAttribute('aria-pressed',String(button.dataset.id===id))
+    $('.rc-left .rc-running span').textContent='Floor 01  ·  '+volumes[id].region
+    $('.rc-flourish').innerHTML=id==='windray'?wingCrest:crest
+    paint()
+  }
+  function change(delta) {
+    const i=(ids.indexOf(active)+delta+ids.length)%ids.length
+    select(ids[i])
+    tabs[i].focus({preventScroll:true})
+  }
   function scrollHint(){
     if (!book.open) return
     const end=bound.scrollHeight<=bound.clientHeight+bound.scrollTop+1
@@ -198,7 +308,7 @@ export function createCodex(ctx,root,progress) {
       const line=add('div','','rc-next')
       add('span','Next leaf','rc-sub',line)
       add('span',data.next,'',line)
-    } else add('div','All Bellhart leaves collected','rc-next',copy)
+    } else add('div','All '+data.name.replace(/^The /,'')+' leaves collected','rc-next',copy)
   }
   function paint() {
     const leaf=data.pages[index],count=data.pages.length
@@ -232,17 +342,24 @@ export function createCodex(ctx,root,progress) {
     if (focused===prev && prev.disabled) next.focus({preventScroll:true})
     if (focused===next && next.disabled) prev.focus({preventScroll:true})
   }
-  function open() {
+  function open(id) {
     if (book.open||disposed) return
-    const current=progress()
-    data=readCodex(current,mastery)
+    current=progress()
+    active=null
+    positions.clear()
+    for(const button of tabs){
+      const key=button.dataset.id
+      const info=readCodex(current,mastery,key)
+      const label=info.rank?info.name.replace(/^The /,''):volumes[key].region
+      button.textContent=label
+      button.title=label+' · Q / E or controller X to change creature'
+    }
     const owner=$('.rc-owner')
     owner.textContent=(current?.name||'Keeper')+'   ·   '+(current?.authenticated?'Character':'Guest')
     owner.title=owner.textContent
     if (!book.style.getPropertyValue('--grain')) book.style.setProperty('--grain','url('+fibers()+')')
-    index=0
     book.showModal()
-    paint()
+    select(Object.hasOwn(volumes,id)?id:'bellhart')
     exit.focus({preventScroll:true})
   }
   function stop() {
@@ -255,7 +372,10 @@ export function createCodex(ctx,root,progress) {
   next.onclick=()=>turn(1)
   book.onkeydown=e=>{
     if (e.altKey||e.ctrlKey||e.metaKey||e.isComposing) return
-    if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+    if(e.code==='KeyQ'||e.code==='KeyE'){
+      e.preventDefault()
+      if(!e.repeat)change(e.code==='KeyQ'?-1:1)
+    } else if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
       e.preventDefault()
       turn(e.key==='ArrowLeft'?-1:1)
     } else if (e.key==='Home'||e.key==='End') {
@@ -271,6 +391,7 @@ export function createCodex(ctx,root,progress) {
     if (!book.open) return
     const pressed=n=>b[n]&&!old[n]
     if (pressed(1)) return book.close()
+    if (pressed(2)) return change(1)
     if (pressed(12)||pressed(13)) {
       bound.scrollBy(0,pressed(12)?-120:120)
       return

@@ -1,4 +1,59 @@
 {
+  "windray": {
+    "seconds": 79,
+    "caption": {
+      "description": "An exhilarating original instrumental fantasy action cue for a rhythm game duel on a high wooden sea watch. A luminous airborne manta ray made of patterned sea silk is caught in the fishing nets, whirling and diving over a village of windmills. 4/4, fast unbroken 160 BPM pulse with very crisp attacks, bouncing lilt, clear forward motion, sweeping melodic arcs. Start immediately with four clipped pizzicato notes answered by two little hammered dulcimer splashes. A memorable, athletic fiddle tune rises out of these first four notes, brisk and daring, with a tightly played bodhran and running viola. Tiny gaps for playful turnarounds, dance-like exchange with a high flute, then rich cinematic strings take flight. Huge satisfying cadential payoff with a precise powerful final downbeat, let the chord hang and die away naturally. Sparkling detailed studio recording, natural dynamics, stereo. Acoustic only, no voices, no vocals, no sound effects, no fade in.",
+      "genres": [
+        "fantasy action score",
+        "orchestral dance"
+      ],
+      "instruments": [
+        "fiddle",
+        "hammered dulcimer",
+        "flute",
+        "chamber strings",
+        "bodhran"
+      ],
+      "keywords": [
+        "exuberant",
+        "nimble",
+        "bittersweet",
+        "fast"
+      ]
+    },
+    "sections": [
+      {
+        "label": "The snare",
+        "start": 0,
+        "end": 6,
+        "description": "Short ringing string attacks and crackling dulcimer answer each other, setting the tempo."
+      },
+      {
+        "label": "The crosswind",
+        "start": 6,
+        "end": 30,
+        "description": "Full bouncing fast melody on fiddle leaps up and skips down over a driving hand drum, animated counterpoint."
+      },
+      {
+        "label": "Above the nets",
+        "start": 30,
+        "end": 42,
+        "description": "Brief thinning of texture, flowing high flute solo with little plucked responses, tension rising."
+      },
+      {
+        "label": "The white sail",
+        "start": 42,
+        "end": 66,
+        "description": "Full orchestra soaring dance refrain. Melodic strings sweep over the galloping pulse. A descending sequence pushes toward a climax."
+      },
+      {
+        "label": "Free",
+        "start": 66,
+        "end": 79,
+        "description": "Quick virtuosic climb with sharp orchestral stops. Massive final accented chord at 72 seconds and six seconds of sweet open resonance fading to silence."
+      }
+    ]
+  },
   "latch": {
     "seconds": 103,
     "caption": {

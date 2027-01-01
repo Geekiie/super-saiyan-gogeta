@@ -1,4 +1,4 @@
-import { chart as song } from '../game/haven/bellhart.js'
+import { encounter, opening } from '../game/haven/catalog.js'
 import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdict.js'
 import { createDunlinTerrain } from '../game/haven/dunlin.js'
 import { createInteriorTerrain } from '../game/haven/interiors.js'
@@ -34,6 +34,9 @@ function travel(socket,p,peer,msg,now,send) {
 const grades = new Set(['perfect', 'great', 'good', 'miss'])
 const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 const live = (p, now) => p?.haven?.expires > now ? p.haven : null
+// Original room snapshots stored only the opening score's weapon and seed.
+const songOf = choice => choice && (choice.id === undefined && choice.version === undefined
+  ? opening : encounter(choice.id, choice.version))
 const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
   b => b.toString(16).padStart(2, '0')).join('')
 
@@ -57,10 +60,11 @@ function practiceVisual(event, chart) {
 // must never be calculated from an unverified peer's judgement packets.
 function visual(event, round, now) {
   const { index, lane, grade, defense, combo, phase } = event ?? {}
+  const song = songOf(round.selection)
   const chart = scoreFor(round.selection)
-  if (!integer(index, 0, chart.notes.length - 1) || !grades.has(grade) ||
+  if (!song || !chart || !integer(index, 0, chart.notes.length - 1) || !grades.has(grade) ||
       typeof defense !== 'boolean' ||
-      !integer(combo, 0, chart.notes.length + chart.notes.filter(n => n.end).length)) return
+      !integer(combo, 0, chart.notes.length + song.releases[chart.weapon])) return
   const note = chart.notes[index]
   const release = phase === 'release'
   if (lane !== note.lane || (release && !note.end) ||
@@ -69,9 +73,12 @@ function visual(event, round, now) {
   // stalls and network jitter. Each head and tail can animate at most once.
   const key = index * 2 + Number(release)
   const elapsed = now - round.start
-  if (elapsed < note.time - 500 || elapsed > (release ? note.end : note.time) + 2500 ||
-      round.seen.includes(key)) return
-  round.seen.push(key)
+  if (elapsed < note.time - 500 || elapsed > (release ? note.end : note.time) + 2500) return
+  // Two bits per head keep long scores inside a socket attachment. A
+  // Bellhart round underway during deployment can still have a seen list.
+  const words = round.played ??= [], word = key >>> 5, mask = 1 << (key & 31)
+  if (words[word] & mask || round.seen?.includes(key)) return
+  words[word] = (words[word] | mask) >>> 0
   return { index, lane, grade, defense, combo, ...(phase && { phase }) }
 }
 
@@ -101,7 +108,8 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   if (op === 'submit' || op === 'edges') {
     if (mine?.token !== token || !mine.start || mine.practice || !mine.selection) return
     const other = peer?.deserializeAttachment()
-    if (live(other, now)?.start !== mine.start || !other.haven.selection) return
+    if (live(other, now)?.start !== mine.start || !other.haven.selection ||
+        songOf(mine.selection) !== songOf(other.haven.selection)) return
     return submitInputs(socket, p, peer, other, msg, now, send, storage)
   }
   if (op === 'strike') {
@@ -111,7 +119,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     const event = mine.practice ? practiceVisual(msg.event, mine.practice) : visual(msg.event, mine, now)
     if (!event) return
     const theirs = live(peer.deserializeAttachment(), now)
-    if (theirs?.start !== mine.start) return
+    if (theirs?.start !== mine.start || songOf(mine.selection) !== songOf(theirs.selection)) return
     mine.seq = msg.seq
     mine.visualAt = Math.max(mine.visualAt || 0, now) + 16
     socket.serializeAttachment(p)
@@ -130,7 +138,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
       peer.serializeAttachment(other)
       // Either client may reach the results screen a frame earlier. After
       // the final hit window, don't report that normal exit as abandonment.
-      const last = mine.practice ? mine.practice.duration - 1000 : song.finalImpact
+      const last = mine.practice ? mine.practice.duration - 1000 : songOf(mine.selection)?.finalImpact
       const finished = mine.start && now >= mine.start + last + 500
       send(peer, { type: 'haven', op: finished ? 'finish' : 'cancel', token: theirs.token })
     } else if (mine.offer && peer) {
@@ -152,12 +160,13 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   }
   function startRound(practice, arrangement) {
     const start = now + 4000
-    const expires = start + (practice?.duration ?? song.duration)
+    const expires = start + (practice?.duration ?? songOf(arrangement).duration)
     const seats = [[socket, p, token, arrangement, theirs.selection], [peer, other, theirs.token, theirs.selection, arrangement]]
     for (const [ws, player, attempt, chosen, partner] of seats) {
-      player.haven = { token: attempt, start, expires, seq: 0, ...(practice ? { practice } : { seen: [], selection:chosen }) }
+      player.haven = { token: attempt, start, expires, seq: 0, ...(practice ? { practice } : { selection:chosen }) }
       ws.serializeAttachment(player)
-      send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon })
+      send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon,
+        ...(!practice && { id:arrangement.id, version:arrangement.version }) })
     }
   }
   if (op === 'proof') {
@@ -182,7 +191,9 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   socket.serializeAttachment(p)
   if (mine) return reject('busy')
   const practice = msg.practice === 1
-  const chosen = practice ? null : selection(msg.chart)
+  const song = !practice && encounter(msg.chart?.id, msg.chart?.version)
+  const part = song && selection(msg.chart, song)
+  const chosen = part ? { id:song.id, version:song.version, ...part } : null
   if (practice ? msg.chart !== undefined :
       msg.practice !== undefined || !chosen) return reject('chart')
   if (other?.world !== 'haven') return reject('offline')
@@ -193,10 +204,14 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     p.haven = { token, expires, offer, practice, selection:chosen }
     socket.serializeAttachment(p)
     send(socket, { type: 'haven', op: 'waiting', token, expires })
-    return send(peer, { type: 'haven', op: 'invite', expires, offer, practice })
+    return send(peer, { type: 'haven', op: 'invite', expires, offer, practice,
+      ...(!practice && { id:song.id, version:song.version }) })
   }
   if (theirs.practice !== practice) return clearBoth('mode')
-  if (!practice) return startRound(null, chosen)
+  if (!practice) {
+    if (songOf(theirs.selection) !== song) return clearBoth('encounter')
+    return startRound(null, chosen)
+  }
   // Both users have now opted in. Keep the first answer only until the
   // matching attempt resolves. A retry receives an unrelated challenge.
   const challenge = nonce(), expires = now + 10000

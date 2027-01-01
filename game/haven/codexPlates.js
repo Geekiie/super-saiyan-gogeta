@@ -411,11 +411,471 @@ function palm({c,box,stroke,shape,oval,text,random}) {
   c.restore()
 }
 
-const paint={map,antler,chalk,ticket,palm}
+// The sea watch uses flat blocks of ink on a one-pixel grid. Intersecting
+// whole rows with the edges keeps the paper visible between loose stitches.
+function prints(g) {
+  const {box,stroke,star}=g
+  function cut(tone,...vertices){
+    const y=vertices.filter((v,i)=>i%2)
+    const end=round(Math.max(...y))
+    for(let j=round(Math.min(...y));j<end;j++){
+      const at=j+.5,edges=[]
+      for(let i=0,p=vertices.length-2;i<vertices.length;p=i,i+=2){
+        const a=vertices[i+1],b=vertices[p+1]
+        if((a>at)!==(b>at))
+          edges.push(round(vertices[i]+(at-a)*(vertices[p]-vertices[i])/(b-a)))
+      }
+      edges.sort((a,b)=>a-b)
+      for(let k=0;k<edges.length;k+=2)box(tone,edges[k],j,edges[k+1]-edges[k])
+    }
+  }
+  function disc(tone,x,y,w,h=w){
+    for(let j=-h;j<=h;j++){
+      const dx=round(w*Math.sqrt(1-j*j/(h*h)))
+      box(tone,x-dx,y+j,2*dx+1)
+    }
+  }
+  function glint(x,y,r,color){
+    for(let i=-r;i<=r;i++){
+      const w=round(.7*r*(1-Math.abs(i/r))**4)
+      box(color,x-w,y+i,2*w+1)
+    }
+    star(x,y,Math.max(1,Math.floor(r/2)),light)
+  }
+  function littleRay(x,y,n,tilt=0,pale=false) {
+    const dot=(u,v)=>[round(x+n*(u-v*tilt)),round(y+n*(v+u*tilt))]
+    function part(color,...pairs) {
+      const points=[]
+      for(let i=0;i<pairs.length;i+=2)points.push(...dot(pairs[i],pairs[i+1]))
+      cut(color,...points)
+    }
+    const line=pale?'#20536a':'#162e4c',wing=pale?'#fff1b9':'#328c94'
+    stroke(line,...dot(4,0),...dot(16,0),...dot(22,-2),...dot(26,-6))
+    part(line,-11,-5,-5,-4,3,-7,13,-6,8,-4,6,0,8,4,13,6,3,7,-5,4,-11,5,-8,2,-8,-2)
+    part(line,-6,-3,4,-13,12,-17,6,-9,6,-3)
+    part(line,-6,3,5,14,12,17,6,9,6,3)
+    part(wing,-8,0,-6,-3,8,-14,4,-7,4,-3,9,-5,5,0,3,7,7,13,-6,3)
+    part(pale?'#f8b850':'#7addbd',-7,0,1,-7,3,-4,1,0,4,9)
+    for(const dy of [-1,1]){
+      stroke(pale?'#e69a58':'#d64539',...dot(-3,dy*4),...dot(1,dy*6),...dot(4,dy*10))
+      const [a,b]=dot(-6,dy)
+      box(light,a,b)
+    }
+  }
+  return {...g,cut,disc,glint,littleRay}
+}
+
+function headland({box,stroke,disc,cut,random,glint,littleRay},mode){
+  const night=mode==='wind-shadow'||mode==='school',dusk=mode==='swoop'
+  const seaLine=115
+  disc('#ad754e',108,88,84)
+  disc('#ffefc6',108,88,83)
+  // Paint the circular sky as horizontal strokes. Keep a two-pixel rim.
+  const skyColors=night?['#182543','#24405c','#385675','#497885','#739f97','#e5ba7b']:
+    dusk?['#5a536e','#93728a','#be8183','#e99b72','#f8bf82','#ffdc8b']:
+    ['#367584','#4a9199','#75aba7','#abc8b9','#ebd39e','#ffe4a3']
+  const dark=night?'#163449':dusk?'#4c4055':'#21495b'
+  const seaInk=night?'#225063':dusk?'#706075':'#367888'
+  for(let i=-81;i<=81;i++){
+    const dx=round(Math.sqrt(81**2-i*i))
+    const band=Math.floor((i+81)/19)
+    box(i+88<seaLine?skyColors[band]:seaInk,108-dx,i+88,dx*2+1)
+  }
+  const sun=night?97:134,level=night?60:70
+  disc('#ffd489',sun,level,night?32:28)
+  disc('#fff2c3',sun,level,night?30:26)
+  for(let i=0;i<135;i++){
+    const y=round(12+random()*99),width=round((random()+.15)*(y/5))
+    const w=Math.sqrt(79**2-(y-88)**2)-width
+    const x=round(108+(random()-.5)*2*w)
+    if(night&&y<64&&Math.abs(x-sun)>31){
+      if(i%9===0)glint(x,y,2,sand)
+      else box(light,x,y)
+    }else if(y>level-8 || !night)box(i%2?'#fee29b88':'#f6edc250',x,y,width)
+  }
+  for(let i=0;i<195;i++){
+    const y=round(seaLine+random()*52),w=Math.sqrt(80**2-(y-88)**2)
+    const x=round(108+(random()-.5)*2*w)
+    const reflects=Math.abs(x-sun)<6+random()*16
+    box(reflects?(i%2?sand:light):(i%3===0?aqua:dark),x,y,Math.min(1+round(random()*9),108+round(w)-x))
+  }
+  // Stacks and the folded paper sails of the wind road.
+  for(const [x,y,w] of [[146,88,8],[125,98,12],[78,103,7],[91,107,9],[65,105,9]]){
+    cut(night?'#3d586a':'#7b8283',x-w,115,x-w+3,y+4,x-2,y,x+w-3,y+3,x+w,115)
+    cut(night?'#2c4b5e':'#68707b',x-1,y+2,x+w-3,y+3,x+w,115,x,115)
+    box(light,x-3,y+2,1,8)
+  }
+  function mill(x,y,n,phase){
+    const toe=117-y
+    cut(dark,x-18,120,x-12,114,x+12,114,x+18,119,x+15,121,x-18,121)
+    box('#7c8261',x-13,114,26,2)
+    cut(dark,x-7,114,x-3,y,x-6,y,x,y-8,x+6,y,x+3,y,x+7,114)
+    cut(night?'#515572':'#b27857',x-4,114,x-2,y,x+2,y,x+2,114)
+    box(light,x-2,y+round(toe*.55),2,3)
+    for(let i=0;i<4;i++){
+      const a=i*PI/2+phase
+      const p=(u,v)=>[x+round(cos(a)*u-sin(a)*v),y+round(sin(a)*u+cos(a)*v)]
+      stroke(dark,...p(0,0),...p(n,0))
+      cut(dark,...p(6,0),...p(n,0),...p(n,-5),...p(7,-3))
+      stroke(night?sand:light,...p(8,-2),...p(n-2,-3))
+    }
+    disc(gold,x,y,2)
+    box(ink,x,y)
+    for(let j=0;j<7;j++)box(night?dark:blue,x-10+j*3,120,1,4+random()*6)
+    box(dark,x-11,117,28)
+  }
+  mill(43,105,12,.6)
+  mill(168,101,12,-.52)
+  for(let side of [-1,1]){
+    const x=108+side*84
+    glint(x,88,5,brown)
+    for(let j=0;j<3;j++)stroke(dark,x-6*side-j*9,50+j*4,x-9*side-j*9,47+j*4,x-13*side-j*9,50+j*4)
+  }
+  if(mode==='swoop'){
+    for(let i=0;i<=48;i++){
+      const u=i/48
+      const x=169-118*u,y=35+85*sin(PI*u)
+      box(light,x,y,2)
+      if(i%9===0)glint(x,y,3,light)
+    }
+  }
+  if(mode==='school'){
+    for(const [x,y,n,a] of [[76,44,1.37,-.18],[101,69,1.05,.15],[139,80,.87,.32],[127,103,.69,.58],[102,119,.56,.7]])
+      littleRay(x,y,n,a,true)
+  }
+}
+
+function moorings({box,stroke,random,glint,disc},mode){
+  const school=mode==='school'
+  for(let i=0;i<28;i++)box('#265367',28+random()*33,140+random()*9,1+random()*16)
+  for(const [x,y] of [[21,105],[185,123],[194,114]]){
+    box('#342d3d',x,y,8,150-y)
+    box('#965441',x+1,y+1,3,147-y)
+    box('#e29b5e',x+1,y+2,1,144-y)
+    box(ink,x-1,y,10,3)
+    box(sand,x,y,7)
+    for(let k=0;k<3;k++)stroke(k===1?sand:brown,x-1,y+6+k*2,x+8,y+8+k*2)
+  }
+  const rope=school?[[25,115,49,130,74,136,95,132],[112,136,157,138,188,131]]:[[25,115,47,133,77,145,125,149,161,142,188,131]]
+  for(const points of rope){
+    for(let j=0;j<3;j++)stroke([ink,sienna,red][j],...points.map((v,i)=>v+(i%2?j:0)))
+    for(let i=0;i<points.length;i+=2){
+      const x=points[i],y=points[i+1]+1
+      disc(ink,x,y,3)
+      disc(i%4===0?'#3ca099':'#da593f',x,y,2)
+      box(light,x-1,y-1,2)
+      if(i===4)glint(x-1,y-1,3,light)
+    }
+  }
+  if(school){
+    stroke(red,95,133,101,129,102,126)
+    stroke(red,112,136,106,136,105,133)
+    glint(104,129,5,gold)
+  }
+}
+
+function watch(g) {
+  const {box,stroke,random,pin,text,glint,cut}=prints(g)
+  // x = 104+3x, y = 84+3z. Mark the same two stairs, the return skiff
+  // and the path behind the loft that opens onto the observation deck.
+  box('#b4c5a9',10,24,196,135)
+  for(let j=0;j<550;j++){
+    const x=10+random()*188,y=24+random()*135
+    box(j%3?'#59807870':'#fff5bd90',x,y,2+random()*6)
+  }
+  for(let i=0;i<2;i++){
+    box(i?sea:sienna,8+i,21+i,200-i*2)
+    box(i?sea:sienna,8+i,161-i,200-i*2)
+    box(i?sea:sienna,8+i,21+i,1,140-i*2)
+    box(i?sea:sienna,207-i,21+i,1,140-i*2)
+  }
+  for(const x of [8,207])for(const y of [21,161])glint(x,y,4,sienna)
+  for(const [x0,x1,z0,z1] of [
+    [-31,31,5,13],[-15,-13,-13,6],[-28,-12,-6,-3],[-13,9,-5,-3],[-2,2,-8,6],
+    [14,32,-7,-1],[18,29,-19,-5],[-12,-10,12,22],[-1,1,12,22],[12,14,12,22],[-10,12,21,22]
+  ]){
+    const x=104+3*x0,y=84+3*z0,w=3*(x1-x0),h=3*(z1-z0)
+    box(sea,x-1,y-1,w+2,h+2)
+    box('#edd39b',x,y,w,h)
+    for(let j=3;j<w;j+=3)box('#af754733',x+j,y,1,h)
+  }
+  for(const x of [155,182]){
+    box(brown,x,81,13,20)
+    for(let i=0;i<7;i++)box(sand,x+1,82+i*3,11,2)
+  }
+  function roof(x,y,w,h,tone){
+    box(ink,x,y,w,h)
+    box(tone,x+1,y+1,w-2,h-2)
+    box(sand,x+1,y+1,w-2,3)
+    stroke(ink,x,y,x+3,y+4,x+w-4,y+4,x+w-1,y)
+    box(light,x+4,y+3,w-8)
+  }
+  for(const x of [17,76,115])roof(x,86,19,13,brown)
+  for(const x of [76,115])roof(x,132,19,13,brown)
+  for(const x of [139,187])roof(x,51,16,14,sea)
+  roof(163,46,20,10,blue)
+  cut(ink,40,53,44,45,49,45,53,53,48,62,45,62)
+  box(sienna,44,48,6,8);box(light,45,48,2,5)
+  for(let j=0;j<28;j++)box(red,22+5*j,109,3,2)
+  for(let j=0;j<14;j++)box(red,161,44+j*5,2,3)
+  stroke(red,156,109,161,109,161,106)
+  stroke(red,161,41,161,36,173,36)
+  pin(20,109)
+  pin(173,36)
+  box('#f6e7c9',20,63,33,13)
+  text('Skiff',36,73)
+  box('#f6e7c9',29,114,41,13)
+  text('Dunlin',49,124)
+  box('#f6e7c9',113,29,40,13)
+  text('Watch',133,39)
+  stroke(ink,153,36,158,36)
+  box('#f6e7c9',142,116,56,13)
+  text('East stair',170,126)
+  text('Latch',108,15,sea,'italic 14px Georgia')
+  text('N',29,39,red,'bold 10px Georgia')
+  cut(red,29,41,24,56,29,52,34,56)
+  text('The salt road',108,174,brown,'italic 11px Georgia')
+}
+
+function wing(g){
+  const {box,stroke,cut,disc,glint,text,random}=prints(g)
+  const navy='#122842',jade='#63c5ae',peacock='#0e676d',cream='#ffefbd'
+  // A detached wing study. Three broad ribs carry the eyespot,
+  // the red crescent and the trailing white diamonds.
+  disc('#b0814d',92,81,70)
+  disc('#efd69d',92,81,69)
+  disc('#d4a667',92,81,63)
+  disc('#ecd29c',92,81,62)
+  const edge=[16,124,48,99,85,47,129,18,170,8,139,41,127,81,123,122,99,147,40,136,16,124]
+  cut(navy,...edge)
+  cut(peacock,25,123,49,103,90,49,131,21,161,11,136,41,123,80,120,120,97,143,41,133)
+  cut(jade,27,124,81,70,89,61,110,38,144,21,133,39,113,51,94,88,101,139,69,136)
+  cut(blue,32,126,57,106,73,96,96,135,51,132)
+  for(let i=0;i<10;i++){
+    const y=126-i*10,x=37+i*12
+    stroke('#347e7b',x,y,Math.min(118,x+19),y-7)
+  }
+  stroke(cream,35,118,52,102,91,49,131,22,157,13)
+  for(let i=0;i<14;i++){
+    const x=68+random()*24,y=112+random()*17
+    stroke(peacock,x,y,x+3,y+3)
+  }
+  disc(navy,94,83,26)
+  disc('#306a82',94,83,23)
+  disc('#173357',94,83,20)
+  disc(navy,94,83,14)
+  const flare=[85,49,99,46,112,50,123,61,128,79,125,95,108,111,118,93,118,75,112,63,101,55]
+  cut('#cb3d38',...flare)
+  stroke('#ff975b',85,49,99,46,112,50,122,61,127,79,124,94)
+  cut(gold,94,61,98,77,110,83,98,88,94,105,90,88,76,83,90,77)
+  glint(94,83,13,cream)
+  for(const [x,y,n] of [[83,108,4],[71,116,3],[59,120,2],[48,122,1],[110,45,3],[125,36,2]])
+    glint(x,y,n,cream)
+  stroke(brown,129,80,170,65,170,55)
+  text('i.',172,49,red,'italic 13px Georgia')
+  for(const [r,t] of [[34,brown],[33,light],[30,navy],[28,blue],[24,peacock]])disc(t,161,119,r)
+  cut(navy,134,121,144,109,160,103,175,107,187,124,173,133,155,134,143,129)
+  cut(cream,140,117,153,109,170,110,181,124,160,130,149,128)
+  disc(brown,160,119,11);disc(gold,160,119,9)
+  disc(ink,161,118,5,8)
+  box(cream,155,112,4,3)
+  box(cream,154,116)
+  stroke(jade,141,129,152,136,172,134,183,125)
+  text('ii.',190,86,red,'italic 13px Georgia')
+  text('i.  Wing',58,164,sea,'italic 12px Georgia')
+  text('ii.  Eye',161,164,sea,'italic 12px Georgia')
+}
+
+function floats(g){
+  const {box,stroke,disc,glint,text,random}=prints(g)
+  for(let j=0;j<13;j++){
+    const x=11+j*16
+    for(const d of [-1,1]){
+      if(j===7&&d===-1 || j===8&&d===1)continue
+      let last=null
+      for(let y=22;y<137;y+=12){
+        const xx=x+d*((y-22)/1.5)
+        if(xx<9||xx>207||y>100&&Math.abs(xx-108)<(y-100)*2.2)break
+        const yy=y+round(10*sin(PI*(xx-9)/198))
+        if(last)stroke('#91542c8c',...last,xx,yy)
+        if(d===1)box(brown,xx-1,yy-1,3,2)
+        last=[xx,yy]
+      }
+    }
+  }
+  for(let y=-3;y<4;y++)stroke([ink,brown,red,sienna,gold,red,ink][y+3],6,20+y,53,29+y,104,32+y,163,27+y,210,17+y)
+  for(let i=0;i<42;i++){
+    const x=8+i*5,y=round(19+13*sin(PI*(x-4)/209))
+    stroke(brown,x-1,y+1,x+1,y-2)
+  }
+  function globe(x,y,palette){
+    const [deep,mid,bright,shine]=palette
+    for(let k=0;k<6;k++)stroke(k<2?brown:k===3?light:gold,x+k-3,29,x+k-3,y-22)
+    for(let j=0;j<3;j++){
+      box(ink,x-7,y-32+j*3,15,3)
+      box(sand,x-6,y-32+j*3,13,2)
+    }
+    disc(ink,x,y,29)
+    disc(deep,x,y,27)
+    disc(mid,x-2,y-3,23)
+    disc(bright,x-4,y-7,19)
+    disc(mid,x+5,y-1,16)
+    disc(shine,x-9,y-14,7,5)
+    for(let i=0;i<39;i++){
+      const a=random()*PI*2,r=random()*23
+      box(i%3?bright:shine,x+cos(a)*r,y+sin(a)*r)
+    }
+    stroke(shine,x+20,y-8,x+23,y+3,x+19,y+11)
+    for(const sign of [-1,1])for(let i=0;i<3;i++){
+      const p=(n,h)=>[x+sign*(n+i),y+h]
+      stroke([ink,sand,brown][i],...p(0,-27),...p(12,-13),...p(20,0),...p(12,14),...p(0,27))
+    }
+    for(let i=0;i<3;i++)stroke([ink,gold,brown][i],x-27,y-3+i,x-21,y+i,x,y+4+i,x+21,y+i,x+27,y-3+i)
+    for(let k=-1;k<=1;k++){
+      disc(brown,x+k*20,y+(k?2:5),3)
+      box(sand,x+k*20-2,y+(k?0:3),3,2)
+    }
+    glint(x-10,y-14,5,light)
+    box(shine,x-5,y-16,2,2)
+  }
+  globe(43,68,['#782737','#b64435','#ee7852','#ffe3ac'])
+  globe(174,67,['#1f254c','#2c4d8a','#5996ca','#c0fafa'])
+  globe(108,97,['#15404c','#187779','#45cdb0','#bdffe0'])
+  stroke(red,107,125,97,134,76,139,75,145,86,149,103,143)
+  stroke(red,135,136,125,134,118,139,117,143,107,149)
+  stroke(brown,103,143,106,141,108,144)
+  text('The slipping thread',108,168,sea,'italic 13px Georgia')
+}
+
+function wake(g) {
+  const {box,stroke,cut,disc,glint,text,random}=prints(g)
+  for(const [x,y,r] of [[147,102,55],[74,80,47],[103,87,61]]){
+    disc('#916132',x,y,r)
+    disc('#fbe8b5',x,y,r-1)
+    disc('#6cafa6',x,y,r-4)
+  }
+  disc('#6cafa6',106,90,51)
+  disc('#6cafa6',129,100,48)
+  for(let j=0;j<115;j++){
+    const x=50+random()*120,y=62+random()*60
+    box(j%3?blue:sky,x,y,3+random()*12)
+  }
+  function ring(x,y,r,col){
+    for(let j=0;j<r*5;j++){
+      const a=2*PI*j/(r*5)
+      box(col,x+cos(a)*r,y+.45*sin(a)*r)
+    }
+  }
+  for(const r of [9,15,24,39,62])ring(81,92,r,light)
+  for(const r of [14,26,42,55])ring(157,125,r,blue)
+  cut(ink,9,64,31,70,84,68,116,58,110,74,96,84,30,85,17,78)
+  cut(red,13,68,37,74,84,72,111,62,105,74,95,81,31,82,18,77)
+  stroke(light,20,74,55,79,90,76,107,70)
+  box(ink,63,7,3,61)
+  stroke(brown,63,10,20,67)
+  stroke(ink,65,9,107,61)
+  cut(ink,61,8,59,62,15,63,40,42)
+  cut(light,58,17,56,59,21,60,44,41)
+  cut(sienna,69,21,98,56,73,61)
+  stroke(sand,66,13,79,11,91,16,87,21,68,19)
+  cut(red,64,6,79,5,91,11,74,12,65,14)
+  for(let i=0;i<3;i++)box(sand,36+i*8,65,5,5)
+  stroke(ink,58,64,83,92)
+  stroke(brown,65,69,83,93)
+  glint(82,94,5,light)
+  box(ink,138,86,38,44)
+  box('#7c463a',140,88,34,41)
+  for(let j=0;j<9;j++)box(j%2?sienna:brown,143+j*3,89,2,30+random()*10)
+  disc(ink,157,84,19,10);disc(sand,157,84,17,8)
+  for(const x of [146,153,167]){
+    box(ink,x-2,76,4,9)
+    disc(brown,x,75,4,3)
+    box(gold,x-2,73,4,2)
+    box(light,x-1,73)
+  }
+  for(let i=0;i<3;i++)stroke(i%2?sand:ink,137,94+i*3,149,97+i*3,162,97+i*3,175,94+i*3)
+  ring(158,130,25,light)
+  text('Thimble',156,29,sea,'italic 14px Georgia')
+  text('i.  ii.       iii.',174,41,ink,'italic 11px Georgia')
+  text('iv.',70,157,red,'italic 16px Georgia')
+  stroke(red,80,152,93,137,103,134)
+  glint(107,131,4,light)
+}
+
+function stitch(g) {
+  const {box,stroke,random,glint}=prints(g)
+  const cream='#f9e7ba',linen='#edd298',flax='#d3ae73'
+  // Two strips of cloth, matching embroidered rays and indigo flowers.
+  for(const [x,y,w,h] of [[15,13,183,88],[41,108,139,50]]){
+    box('#ac734c66',x+2,y+4,w,h)
+    box(flax,x-1,y-1,w+2,h+2)
+    box(linen,x,y,w,h)
+    for(let i=0;i<h;i+=3)box(cream,x,y+i,w)
+    for(let i=0;i<w;i+=3)box('#fff8d888',x+i,y,1,h)
+    for(let i=0;i<w;i+=4)for(const sign of [0,1]){
+      const a=x+i,b=y+h*sign
+      box(i%3?cream:flax,a,b-(1-sign)*random()*4,2,1+random()*5)
+      box(red,a+1,b+(sign?-5:4),2)
+    }
+    for(let i=0;i<h;i+=4){
+      box(brown,x+4,y+i,1,2)
+      box(brown,x+w-5,y+i,1,2)
+    }
+  }
+  function seam(color,x,y,n){
+    if(n<4){
+      box(color,x,y,n,n)
+      box(cream,x,y)
+      return
+    }
+    stroke(color,x,y,x+n-2,y+n-2)
+    stroke(color,x,y+n-2,x+n-2,y)
+    box(color,x+1,y,1,3)
+    box('#fffacd66',x+1,y)
+  }
+  const skyBlue='#386585',night='#183e58',mint='#3f9f98'
+  const motif=[
+    '.................bbb........',
+    '..............bbbgb.........',
+    '............bbgggb..........',
+    '..........bbgggbb...........',
+    '..b.....bbgrrgbb............',
+    '...bb.bbgrrrrbb.............',
+    '...bgggbboobgb..............',
+    '....bgggbbbggb.............b',
+    '....borggggggbb..........bb.',
+    '....bgggggggbbbbbbbbbbbbb...',
+    '....borggggggbb.............',
+    '....bgggbbbggb..............',
+    '...bgggbboobgb..............',
+    '...bb.bbgrrrrbb.............',
+    '..b.....bbgrrgbb............',
+    '..........bbgggbb...........',
+    '............bbgggb..........',
+    '..............bbbgb.........',
+    '.................bbb........'
+  ]
+  for(const [n,x,y] of [[4,41,19],[2,81,114]])motif.forEach((row,i)=>{
+    for(let j=0;j<row.length;j++)if(row[j]!=='.')seam(({b:night,r:red,o:sienna,g:mint})[row[j]],x+j*n,y+i*n,n)
+  })
+  for(const [x,y] of [[33,35],[173,36],[177,81],[36,78],[59,132],[161,130]]){
+    for(let j=0;j<8;j++){
+      const a=PI*j/4
+      seam(j%2?skyBlue:sea,x+round(5*cos(a)),y+round(5*sin(a)),4)
+    }
+    seam(gold,x,y,4)
+  }
+  stroke(red,160,151,175,160,196,164,199,156,195,153,175,160,162,171,132,170)
+  stroke(ink,132,170,88,162)
+  glint(89,162,3,light)
+}
+
+const paint={map,antler,chalk,ticket,palm,watch,wing,floats,wake,'cross-stitch':stitch}
 export function createPlates({THREE,modules},canvas) {
   const c=canvas.getContext('2d')
   const {createRaster}=modules['haven/spriteRaster.js']
   const {hartColors,drawBellhart}=modules['haven/spriteBellhart.js']
+  const {windrayColors,drawWindray}=modules['haven/spriteWindray.js']
   const dipPalette=Object.fromEntries(Object.keys(hartColors).map(k=>[k,'201b23']))
   const {drawFerry,ferryColors}=modules['haven/spriteFerry.js']
   const raster=new Map()
@@ -430,19 +890,36 @@ export function createPlates({THREE,modules},canvas) {
     if (paint[mode]) return paint[mode](tools(c))
     g.clearRect(0,0,216,180)
     h.clearRect(0,0,216,180)
-    landscape(tools(g),mode)
-    foreground(tools(h),mode)
-    const boat=mode==='boat',charge=mode==='charge',shadow=mode==='shadow'
-    const kind=boat?'boat':shadow?'shadow':'stag'
+    const wind=mode==='windray'||mode==='wind-shadow'||mode==='swoop'||mode==='school'
+    if(wind){
+      headland(prints(tools(g)),mode)
+      moorings(prints(tools(h)),mode)
+      if(mode==='school'){
+        c.drawImage(back,0,0)
+        c.drawImage(front,0,0)
+        return
+      }
+    }else{
+      landscape(tools(g),mode)
+      foreground(tools(h),mode)
+    }
+    const boat=mode==='boat',charge=mode==='charge',shadow=mode==='shadow'||mode==='wind-shadow'
+    const kind=wind?(shadow?'wind-shadow':'windray'):boat?'boat':shadow?'shadow':'stag'
     if (!raster.has(kind)) {
-      const colors=boat?ferryColors:shadow?dipPalette:hartColors
-      const sheet=createRaster(THREE,216,180,boat?108:117,boat?137:146,colors)
+      const colors=wind?(shadow?Object.fromEntries(Object.keys(windrayColors).map(k=>[k,'161724'])):windrayColors):
+        boat?ferryColors:shadow?dipPalette:hartColors
+      const sheet=createRaster(THREE,216,180,wind?98:boat?108:117,wind?127:boat?137:146,colors)
       const image=new ImageData(new Uint8ClampedArray(sheet.texture.image.data.buffer),216,180)
       raster.set(kind,{sheet,image,figure:layer().getContext('2d')})
     }
     const {sheet,image,figure}=raster.get(kind)
     function draw(t) {
       if (boat) sheet.draw(drawFerry,t)
+      else if (wind) {
+        const dive=mode==='swoop'
+        sheet.draw(drawWindray,{t,wing:(dive?-.63:.35)+.29*sin(2.1*t),bank:dive?.5:.13,
+          tilt:dive?.78:.06,attack:dive?1:0,blink:animate&&t%4.12<.1})
+      }
       else sheet.draw(drawBellhart,{t,dip:charge?.68+.07*sin(t*2.9):.034+.035*sin(t*1.85),
         step:charge?.8:.2,rear:charge?.3:0,fall:0,run:charge?.36:0,gait:1.3,
         blink:animate && t%4.12<.1})

@@ -5,7 +5,8 @@ const landmarks=[
   ['exit','Dunlin',-30,9],['skiff','Public skiff',-15,-11],
   ['gantry','Net gantry',-11,7],['arch','Disused bridge',0,-6],
   ['loft','Signal loft',23,-9],['ledge','Hidden ledge',8,-10.5],
-  ['finch','Finch',-13,-6],['dyer','Sail dyer',9,10]
+  ['finch','Finch',-13,-6],['dyer','Sail dyer',9,10],
+  ['windray','The Windray',23,-16]
 ].map(([id,name,x,z])=>({id,name,x,z}))
 const trail=[[2,-3.5],[11,-3.5],[11,-10.5],[8,-10.5]]
 const routes=[
@@ -14,7 +15,7 @@ const routes=[
   [[-15,-3.5],[-21,-4.5],[-27,-5]],
   [[-15,-3.5],[0,-3.5],[0,-6]],[[0,9],[0,-3.5]],
   [[19,9],[19,-3],[20,-8],[23,-9],[26.5,-8],[28,-3],[28,7]],
-  [[20,-8],[19.5,-11],[19.5,-15],[22,-18],[26.5,-15],[26.5,-8]],
+  [[20,-8],[19.5,-11],[19.5,-15],[22,-18],[23,-16],[26.5,-15],[26.5,-8]],
   [[-12,8],[-12,21.5],[0,21.5],[13,21.5],[13,9]],
   [[0,9],[0,21.5]]
 ]
@@ -34,7 +35,9 @@ const plan=[
   [10,12,-11.5,-4.5,'trail'],[7,10,-11.5,-9.5,'trail'],
   [17,21,-1,5,'stair',1.2,3.6],[26,30,-1,5,'stair',1.2,3.6],
   [13.5,32,-6.5,-1,'stone',3.6],[17.5,28,-13,-6.5,'stone',3.6],
-  [19,28,-19,-13,'plank',3.6],
+  // Two runs of oak stop short of the broken aqueduct. Keep a clear
+  // floor for the flying net and the second keeper behind the first.
+  [17.5,29.5,-20,-13,'plank',3.6],
   [-14,-10.5,13,23],[-2,2,13,20.5],[11.5,15,13,23],[-10.5,11.5,20.5,23]
 ]
 const decks=plan.map(([x0,x1,z0,z1,kind='plank',base=1.2,end=base])=>({
@@ -43,7 +46,7 @@ const decks=plan.map(([x0,x1,z0,z1,kind='plank',base=1.2,end=base])=>({
 
 // Sight-line through the broken span must remain open for the reflected
 // letters. These foundations also place foam rings in the water pass.
-const bridge=[-18,-12,-6,6,12,18]
+const bridge=[-18,-12,-6,6,12,16]
 const ways=[
   [-22,6.25,['<Dunlin','>Skiff','>Loft']],[-12.8,-1.1,['<Skiff','>Bridge','<Lookout']],
   [-1.7,5.8,['<Skiff','>Loft','<Arch']],[15.6,6.1,['<Arch','>Loft','<Dunlin']],
@@ -62,8 +65,8 @@ const loads=[
   ['lantern',22.55,10.04,.97,3.14],
   ['cargo',16.24,-5.75,.92,.03],['barrel',17.47,-5.75,.91,-.18],
   ['lantern',27.91,-5.73,.79,0],['crate',28.56,-5.74,.87,-.15],
-  ['cargo',27.1,-17.96,.86,-.24],['crate',26.94,-16.93,1,.23],
-  ['mooring',19.57,-17.1,1,.13],['mooring',-23.03,-6.42,1,.04],
+  ['cargo',28.46,-18.03,.86,-.24],['crate',28.68,-17.07,1,.23],
+  ['mooring',18.04,-19.31,1,.13],['mooring',-23.03,-6.42,1,.04],
   ['barrel',-28.31,-3.68,.95,.02],['crate',-27.53,-3.74,.86,.27],
   ['lantern',-28.51,-6.43,.84,0],
   ['lantern',-13.45,18.1,.8,0],['cargo',14.04,21.81,.88,.05],
@@ -136,6 +139,7 @@ export function createLatchTerrain() {
   }
   for(const x of [-13.65,-8.35])block(x,5.78,.23,.23,true)
   block(23,-11.65,2.95,1.32)
+  block(28.48,-19.14,.22,.85)
   block(8.69,-11.36,.31,.31,true)
   for(const z of [7.3,10.7])block(-32.16,z,.48,.49)
   for(const x of [-18,-12])block(x,-15,.84,1.21)

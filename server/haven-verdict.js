@@ -1,21 +1,26 @@
-import { chart as song } from '../game/haven/bellhart.js'
+import { chart as opening } from '../game/haven/bellhart.js'
+import { chart as windray } from '../game/haven/windray.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
 
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
 const key = slot => 'haven-inputs-' + slot
 const cache = new Map()
+const songs = [opening, windray]
 
 export { selection } from '../game/haven/catalog.js'
 
-export function scoreFor({ weapon, seed }) {
+export function scoreFor({ id, version, weapon, seed }) {
+  const song = id === undefined && version === undefined ? opening :
+    songs.find(chart => chart.id === id && chart.version === version)
+  if (!song) return
   if (seed === null) return song
-  const id = weapon + '/' + seed
-  if (!cache.has(id)) {
+  const key = [song.id, song.version, weapon, seed].join('/')
+  if (!cache.has(key)) {
     if (cache.size >= 16) cache.delete(cache.keys().next().value)
-    cache.set(id, arrange(song, { weapon, seed }))
+    cache.set(key, arrange(song, { weapon, seed }))
   }
-  return cache.get(id)
+  return cache.get(key)
 }
 
 // No input history is retained after the verdict. At most two short,
@@ -39,15 +44,15 @@ function matches(record, chart) {
 
 // One packed integer per edge. The low three bits describe lane and edge
 // direction. The rest is an offset in microseconds, including the count-in.
-// 2048 inputs allow over six times the longest 4K Bellhart perfect replay.
-function append(journal, msg, elapsed) {
+// The total is bounded at 2048 edges including accidental taps.
+function append(journal, msg, elapsed, duration) {
   if (msg.offset !== journal.edges.length || !Array.isArray(msg.edges) ||
       msg.edges.length !== Math.min(32, journal.total - msg.offset)) return false
   for (const edge of msg.edges) {
     if (!integer(edge, 0, 0x7fffffff)) return false
     const us = (edge >>> 3) - 6000000
     const lane = (edge >>> 1) & 3, down = edge & 1
-    if (us < journal.last || us > Math.min(song.duration, elapsed + 500) * 1000 ||
+    if (us < journal.last || us > Math.min(duration, elapsed + 500) * 1000 ||
         ((journal.held >> lane) & 1) === down) return false
     journal.held ^= 1 << lane
     journal.last = us
@@ -112,10 +117,12 @@ export function submitInputs(socket, p, peer, other, msg, now, send, storage) {
     }
   }
   const fail = () => settle({ verified:false, reason:'Could not verify duet inputs.' })
+  const song = scoreFor(mine.selection)
+  if (!song) return fail()
   if (!storage || elapsed < song.finalImpact - 500 || mine.complete) return
   let journal
   if (msg.op === 'submit') {
-    if (mine.upload || !integer(msg.total, 0, 2048) || !matches(msg.meta, scoreFor(mine.selection))) {
+    if (mine.upload || !integer(msg.total, 0, 2048) || !matches(msg.meta, song)) {
       return fail()
     }
     journal = {
@@ -127,7 +134,7 @@ export function submitInputs(socket, p, peer, other, msg, now, send, storage) {
   } else {
     if (!mine.upload) return
     journal = storage.kv.get(key(p.slot))
-    if (!journal || journal.start !== mine.start || !append(journal, msg, elapsed)) return fail()
+    if (!journal || journal.start !== mine.start || !append(journal, msg, elapsed, song.duration)) return fail()
   }
   mine.complete = journal.edges.length === journal.total
   if (mine.complete && theirs.complete) {

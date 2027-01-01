@@ -16,7 +16,10 @@
 .rh-codex button:hover{background:#fff6d814;transform:none}
 .rh-codex button:focus-visible{outline-offset:-2px}
 .rh-codex button:disabled{opacity:.44}
-.rh-codex .rc-close{margin-left:auto}
+.rh-codex .rc-close{white-space:nowrap}
+.rc-creatures{display:flex;gap:.5em;margin-left:auto}
+.rh-codex .rc-creatures button{letter-spacing:.035em;min-width:7.3em;box-shadow:0 1px #edbd744d}
+.rh-codex .rc-creatures button[aria-pressed=true]{color:#ffdb94;background:#133538;box-shadow:inset 0 0 0 1px #af8752,inset 0 -3px #e5be80}
 .rh-codex nav{justify-content:center}
 .rh-codex nav button{min-width:7.3em}
 .rh-codex nav .rc-count{min-width:8.4em;text-align:center;display:flex;justify-content:center}
@@ -100,6 +103,15 @@
   .rh-codex nav button{min-width:0}
   .rh-codex nav .rc-count{min-width:0}
   .rh-codex .rc-label>span:first-child{padding-left:.5em}
+}
+@media(max-width:780px){
+  .rc-owner{display:none}
+  .rh-codex .rc-creatures button{min-width:0}
+}
+@media(max-width:515px){
+  .rh-codex .rc-label>span:first-child{display:none}
+  .rc-creatures{margin-left:0;gap:.15em}
+  .rh-codex .rc-close{margin-left:auto}
 }
 @media(max-height:520px) and (min-width:560px){
   .rh-codex[open]{gap:.35em}

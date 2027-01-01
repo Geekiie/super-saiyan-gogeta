@@ -2,6 +2,10 @@ const crest = `<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke
  <path d="M29 36C15 35 6 27 4 18M27 31Q12 25 14 6M20 26Q14 24 11 13M29 24Q22 20 23 10M53 36C67 35 76 27 78 18M55 31Q70 25 68 6M62 26Q68 24 71 13M53 24Q60 20 59 10"/>
  <path d="M41 9l4 7-4 6-4-6zM28 42c8-8 1-20 13-20s5 12 13 20Z M28 46h26M36 46q5 12 10 0M18 42l23 17 23-17"/>
  <path fill="currentColor" d="M41 0l1 5-1 1-1-1zM36 39q3-10 1-12l3-1-1 13Z"/></svg>`
+const wing=`<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M41 19C30 18 20 8 3 9c13 9 7 24 26 26q8 2 12 15 4-13 12-15C72 33 66 18 79 9 62 8 52 18 41 19Z"/>
+ <path d="M41 53v7M41 10l5 7-5 8-5-8zM14 15q4 12 13 14M68 15q-4 12-13 14M26 20l7 4M56 20l-7 4M34 30l7 7 7-7"/>
+ <g fill="currentColor"><path d="m41 1 2 4-2 2-2-2z"/><circle cx="23" cy="21" r="1"/><circle cx="59" cy="21" r="1"/></g></svg>`
 const glyph = paths=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${paths}</svg>`
 const tune = glyph('<path d="M3 5h7m4 0h7M3 12h11m4 0h3M3 19h3m4 0h11"/><circle cx="12" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/>')
 const note = glyph('<path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.45"/><ellipse cx="17" cy="15" rx="3" ry="2.45"/>')
@@ -93,17 +97,32 @@ export function createHud(ctx,parent,actions) {
   const bars = ui.querySelectorAll('.rh-vitals i,.rh-foot i')
   const foot = $('.rh-foot span'), stamp = $('.rh-foot small'), count = $('.rh-count')
   const set = (el,value)=>{if (el.textContent!==value) el.textContent=value}
-  let chart, phrases, disabled=false
+  let opponentName='The Bellhart',chart, phrases, disabled=false
   function status(text) { $('.rh-status').textContent=text }
   function select(tracks,idx,settings,padKeys,arrangement) {
     chart=arrangement??tracks[idx].chart
+    const base=tracks[0].chart,entry=ctx.modules['haven/catalog.js'].encounter(base.id,base.version)
+    const ray=base.id==='windray'
+    opponentName=entry?.name??'The Bellhart'
+    if($('.rh-intro').dataset.id!==base.id){
+      $('.rh-intro').dataset.id=base.id
+      $('.rh-brand').innerHTML=(ray?wing:crest)+'Rhythm Haven'
+      $('.rh-intro .rh-chapter').lastChild.nodeValue=ray?' East watch · Latch':' Reedwake Causeway'
+      $('.rh-intro h1').textContent=opponentName
+      $('.rh-intro p').textContent=ray?
+        'A net meant for herring has caught the wind. Cut the scarlet cord before she dives again.':
+        'The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.'
+    }
     const width=35*settings.laneWidth
     $('.rh-stats').style.width=width+'%'
     $('.rh-stats').style.left=(44-width)*settings.highwayPosition+'%'
     $('.rh-song span').textContent = chart.title
-    $('#rh-learn').hidden=!!chart.local || !ctx.modules['haven/tutor.js']
+    $('#rh-learn').hidden=ray || !!chart.local || !ctx.modules['haven/tutor.js']
     $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
     for (const button of ui.querySelectorAll('[data-weapon]')) {
+      const weapon=button.dataset.weapon
+      const label=weapon==='longsword'?'Melody and holds':weapon==='hammer'?'Heavy chords':'Rapid alternation'
+      button.title=label+' · '+entry.heads[weapon]+' notes'
       button.setAttribute('aria-pressed', String(chart.weapon===button.dataset.weapon))
       button.onclick=()=>actions.weapon(button.dataset.weapon)
     }
@@ -178,9 +197,9 @@ export function createHud(ctx,parent,actions) {
     play.hidden=name!=='playing' && name!=='intro'
     $('.rh-route').hidden=name!=='approach'
   }
-  function travel(distance,pad,pans) {
+  function travel(distance,pad,pans,id) {
     const route=$('.rh-route')
-    if (!route.hidden) set(route,(pans?'Hob’s galley':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
+    if (!route.hidden) set(route,(pans?'Hob’s galley':id==='windray'?'East watch':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   const opponent=$('.rh-vitals div+div span')
   function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias}) {
@@ -190,7 +209,7 @@ export function createHud(ctx,parent,actions) {
     set(fields[0],String(stats.score).padStart(7,'0'))
     set(fields[1],(100*stats.accuracy).toFixed(2)+'%')
     set(fields[2],Math.ceil(stats.hp)+' HP')
-    set(opponent,pans?'Hob’s lesson':'The Bellhart')
+    set(opponent,pans?'Hob’s lesson':opponentName)
     set(fields[3],pans?'70% goal':Math.ceil(stats.stamina)+' STA')
     bars[0].style.transform='scaleX('+stats.hp/100+')'
     bars[1].style.transform='scaleX('+(pans?stats.score/1e6:stats.stamina/100)+')'

@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { selection, scoreFor } from './haven-verdict.js'
+import { encounter } from '../game/haven/catalog.js'
 import { chartInfo, defaultRules, replayJudge } from '../game/haven/timing.js'
 import { advance } from '../game/haven/mastery.js'
 import { validLook } from '../game/haven/appearance.js'
@@ -25,6 +26,16 @@ const only = (value, names) => value && typeof value === 'object' && !Array.isAr
   Object.keys(value).every(k => names.includes(k))
 const maxAge = 2 * 60 * 60 * 1000
 const retryWindow = 24 * 60 * 60 * 1000
+const clockAllowance = 500
+
+// Resolve the exact edition twice. A keeper may install a different build
+// between the start and finish of a duel. Never default to the opening score.
+function resolveAttempt(chart) {
+  if (!only(chart,descriptor)) return
+  const entry = encounter(chart.id,chart.version)
+  const chosen = entry && selection(chart,entry)
+  if (chosen) return {entry,part:{id:entry.id,version:entry.version,...chosen}}
+}
 
 async function boundedJson(request, limit) {
   if (Number(request.headers.get('Content-Length')) > limit) return
@@ -65,8 +76,7 @@ export async function handleCharacter(request, env, identity) {
   }
   if ((action === 'look' || Object.hasOwn(body,'look')) && !validLook(body.look))
     return error('invalid_look')
-  if (action === 'start' && (!only(body.chart,descriptor) || !selection(body.chart)))
-    return error('invalid_chart')
+  if (action === 'start' && !resolveAttempt(body.chart)) return error('invalid_chart')
   if (action === 'finish') {
     if (typeof body.attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(body.attempt))
       return error('invalid_attempt',409)
@@ -95,13 +105,14 @@ function validShape(record) {
 // lane bounds. This verifies a journal, not the identity of the performer.
 function verify(chart, replay, elapsed) {
   const expected = {...chartInfo(chart),...defaultRules}
+  const horizon = elapsed + clockAllowance
   if (!windowFields.every(k => replay.windows[k] === defaultRules.windows[k]) ||
       !Object.keys(expected).every(k => k === 'windows' || replay[k] === expected[k]) ||
       replay.finished !== true || !Number.isFinite(replay.time) ||
-      replay.time < chart.duration || replay.time > Math.max(chart.duration,elapsed + 500)) return
+      replay.time < chart.duration || replay.time > Math.max(chart.duration,horizon)) return
   const held = new Uint8Array(chart.keys)
   for (const [ms,lane,pressed] of replay.inputs) {
-    if (ms < -6000 || ms > Math.min(chart.duration,elapsed + 500) ||
+    if (ms < -6000 || ms > Math.min(chart.duration,horizon) ||
         ms !== Math.round(ms*1000)/1000 || !Number.isInteger(lane) || lane < 0 ||
         lane >= chart.keys || pressed !== 1 - held[lane]) return
     held[lane] = pressed
@@ -194,15 +205,19 @@ export class HavenCharacter extends DurableObject {
           if (digest !== prior.receipt) return error('invalid_attempt',409)
         } else {
           const elapsed = now - prior.issued
-          if (elapsed < 55000) return error('too_early',409)
-          const chosen = selection(JSON.parse(prior.descriptor))
-          if (!chosen) return error('invalid_chart',409)
-          const chart = scoreFor(chosen)
+          const resolved = resolveAttempt(JSON.parse(prior.descriptor))
+          if (!resolved) return error('invalid_chart',409)
+          const {entry,part} = resolved
+          // The score can end before the recording's reverb tail. A replay
+          // without any inputs still has to wait for this song's last note.
+          if (elapsed + clockAllowance < entry.finalImpact) return error('too_early',409)
+          const chart = scoreFor(part)
+          if (chart?.id !== entry.id || chart.version !== entry.version) return error('invalid_chart',409)
           const stats = verify(chart,body.replay,elapsed)
           if (!stats) return error('invalid_replay')
           const row = this.sql.exec('SELECT record FROM codex WHERE enemy=?',chart.id).toArray()[0]
           const old = row ? JSON.parse(row.record) : undefined
-          const next = advance(old,{chart,stats})
+          const next = advance(old,{chart,stats},entry)
           if (next === old) return error('invalid_replay')
           this.sql.exec('INSERT OR REPLACE INTO codex(enemy,record) VALUES(?,?)',chart.id,JSON.stringify(next))
           if (next.clears > (old?.clears ?? 0)) {

@@ -4,6 +4,9 @@ const {PI,cos,sin,floor,round,max,min,sqrt,abs}=Math
 const tau=2*PI
 const white='#ffffff',ink='#27203e',slate='#263856',peacock='#25667a',jade='#488884'
 const bronze='#975736',gold='#ed9e50',linen='#ffe8b5',brick='#b44234',oak='#5a3840'
+// Keep the east light clear of the Windray's fins on the sea watch.
+// Each beacon fixes its rock, tower and glow to the same coordinates.
+const beacons=[[-25,-33,2.13,4,13],[1,-41,2.4,3,8],[34.8,-35,2.09,4,8]]
 
 // Sample along a viewing ray. This keeps the horizon level as the camera
 // descends, even on portrait displays. The two cloud banks drift at
@@ -264,9 +267,7 @@ function reefs(k,footprints) {
   stack(35,-64,10,4.9,22)
   stack(50,-43,6,5.8,18)
   stack(-44,-34,7,3.2,17)
-  stack(-25,-33,4,2.13,13)
-  stack(1,-41,3,2.4,8)
-  stack(28,-35,4,2.09,8)
+  for(const [x,z,y,r,n] of beacons)stack(x,z,r,y,n)
   // Eroded arch at the western approach. Broken teeth of the old
   // causeway remain on top, silhouetted against the tower beyond.
   const pt=(a,r,z)=>[-28+r*cos(a),1.3+r*.84*sin(a),z]
@@ -296,7 +297,7 @@ function reefs(k,footprints) {
     if(j%3===1)k.tri(p,q,[q[0]+.43,q[1]-.68,q[2]],j%2?brick:linen,null,null,[0,0,.21])
   }
   // The short shore beacons share a red banding with the harbour flags.
-  for(const [x,z,y] of [[-25,-33,2.13],[1,-41,2.4],[28,-35,2.09]]) {
+  for(const [x,z,y] of beacons) {
     post(x,y+1.19,z,.31,2.49,linen,.19)
     for(let i=0;i<3;i++)post(x,y+.45+i*.77,z,.31-i*.035,.385,brick,.306-i*.035)
     post(x,y+2.63,z,.31,.47,'#ffc044',.26)
@@ -595,7 +596,7 @@ function atmosphere(stacks,{THREE:T,keep,uniforms,world}) {
     o.material=materials.get(source)
   })
   const geo=keep(new T.BufferGeometry())
-  geo.setAttribute('position',new T.Float32BufferAttribute([-25,4.76,-32.74,1,5.03,-40.74,28,4.72,-34.74],3))
+  geo.setAttribute('position',new T.Float32BufferAttribute(beacons.flatMap(([x,z,y])=>[x,y+2.63,z+.26]),3))
   const mat=keep(new T.ShaderMaterial({
     uniforms:{daylight,scale:uniforms.scale},
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,

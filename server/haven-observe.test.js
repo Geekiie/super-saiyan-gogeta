@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { createObserver } from '../game/haven/observe.js'
 import { performanceEvent } from './haven-presence.js'
 import { chart } from '../game/haven/bellhart.js'
+import { chart as ray } from '../game/haven/windray.js'
+import * as catalog from '../game/haven/catalog.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -40,7 +42,7 @@ function room() {
     }
     from.state.channel.send = from.transmit
     from.mount = ()=>createObserver(from.state,{
-      now:()=>now,
+      catalog,now:()=>now,
       begin:()=>from.animations.push('begin'),
       end:()=>from.animations.push('end'),
       strike:e=>from.animations.push(e),
@@ -57,6 +59,47 @@ function room() {
 
 const hit = {lane:1,phase:'head',grade:'perfect',defense:true}
 const pose = {type:'haven',op:'performance',run:1,seq:1,kind:'pose',weapon:'hammer',age:0,pose:'playing'}
+
+test('Windray observers cannot mix opponents during one run or replay a stale remote finisher',()=>{
+  const {a,b,advance}=room()
+  const id={id:ray.id,version:ray.version}
+  for(const invalid of [{...id,version:2},{id:id.id},{id:'not-windray',version:1}]){
+    assert.equal(a.view.start({...invalid,weapon:'longsword'}),false)
+  }
+  assert.equal(a.sent.length,0)
+  assert.ok(a.view.start({...id,weapon:'longsword'}))
+  assert.equal(b.view.watching.id,ray.id)
+  assert.equal(b.view.watching.version,ray.version)
+  const packet=b.received[0]
+  assert.equal(packet.kind,'scene','legacy clients must ignore unknown choreography')
+  assert.equal(packet.action,'pose')
+  const wrong=[{...pose,weapon:'longsword',seq:3},{...pose,kind:'strike',event:hit,seq:4},
+    {...pose,kind:'stop',seq:5},{...pose,...id,version:2,seq:6}]
+  for(const m of wrong){
+    a.transmit(m)
+    b.view.receive(m)
+  }
+  assert.equal(b.received.length,1)
+  assert.deepEqual(b.animations,['begin'])
+  assert.equal(b.view.watching.id,ray.id)
+  a.view.strike(hit)
+  assert.deepEqual(b.animations,['begin',hit])
+  a.view=a.mount()
+  b.view=b.mount()
+  advance(800,true)
+  assert.equal(b.view.watching.paused,true)
+  assert.equal(b.view.watching.id,ray.id)
+  a.view.finish(true,true,true)
+  assert.equal(b.view.watching.fullCombo,true)
+  const ending=b.received.at(-1)
+  a.view.stop()
+  a.view.start({chart})
+  assert.equal(b.view.watching.id,chart.id)
+  b.view.receive(ending)
+  assert.equal(b.view.watching.finished,false)
+  assert.ok(a.view.start({chart:ray}))
+  assert.equal(b.view.watching.id,ray.id)
+})
 
 test('a full world solo broadcasts all primary attacks and one finisher for each weapon',()=>{
   for (const score of [chart,arrange(chart,{weapon:'daggers',seed:853}),arrange(chart,{weapon:'hammer',seed:217})]) {
