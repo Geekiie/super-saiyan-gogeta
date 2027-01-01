@@ -365,6 +365,10 @@ const forms=[
   [       0,   -1,     2,     1,    -4,    -3,   -11,   -4,   12,    -1], // leap
   [       1,    2,    -4,     2,    -7,     2,    -3,    4,    0,   1.3], // riposte
 ]
+// The Outfitter and live combat use the same guard angle for each grip.
+export function restingAngle(weapon,time,remote=false){
+  return (weapon==='hammer'?(remote?-1.38:-.63):weapon==='daggers'?.24:remote?-.79:-.43)+.04*sin(time*2.8)
+}
 export function drawKeeper(brush,pose) {
   const {t,lean,drop,step,wake,arm:armOffset,reach,blink,fall,weapon,attack=0,swing=10}=pose
   const knives=weapon==='daggers',heavy=weapon==='hammer'

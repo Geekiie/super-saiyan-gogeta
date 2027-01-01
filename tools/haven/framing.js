@@ -97,6 +97,10 @@ async function start(page,keys) {
         Math.max(0,at-window.elapsed())))
     }
   },{notes:keys===4?chart.notes:stream,bindings:defaults().bindings[keys]})
+  if(keys===4){
+    await page.waitForSelector('.rh-count:not(:empty)',{state:'visible'})
+    await page.screenshot({path:output+'/pickup.png'})
+  }
   await page.waitForFunction(ms=>window.elapsed()>ms,keys===4?780:1700)
 }
 
@@ -111,7 +115,15 @@ async function capture(page,keys,settings,tag) {
       return {x,y,width,height}
     }
     const box=selector=>bounds(document.querySelector('.rh-root '+selector))
+    // Check the pickup layout even when the song has advanced. Restore
+    // the empty count before painting the actual playing frame.
+    const count=document.querySelector('.rh-count')
+    if(count.textContent || count.getBoundingClientRect().width)throw Error('Count visible after pickup')
+    count.textContent='3'
+    const pickup=bounds(count),bars=Array.from(document.querySelectorAll('.rh-vitals div'),bounds)
+    count.textContent=''
     return {canvas:box('canvas[aria-label^="Rhythm lanes"]'),stats:box('.rh-stats'),
+      pickup,bars,
       labels:Array.from(document.querySelectorAll('.rh-stats span'),bounds),
       vitals:box('.rh-vitals'),foot:box('.rh-foot'),notes:window.notes,
       update:bounds(document.querySelector('#update'))}
@@ -120,6 +132,9 @@ async function capture(page,keys,settings,tag) {
   const {canvas,stats,labels:[score,accuracy],vitals,foot,notes,update}=sample
   const close=(a,b,msg)=>assert.ok(Math.abs(a-b)<=1,name+' '+msg+' '+a+' vs '+b)
   const right=r=>r.x+r.width, bottom=r=>r.y+r.height
+  const {pickup,bars}=sample
+  assert.ok(pickup.width>=28&&pickup.y>=0&&bottom(pickup)<.16*height,name+' count clipped')
+  for(const bar of bars)assert.ok(right(pickup)<bar.x||right(bar)<pickup.x,name+' count overlaps vitals')
   close(canvas.x,(.44-.35*settings.laneWidth)*settings.highwayPosition*width,'inset')
   close(canvas.width,.35*settings.laneWidth*width,'width')
   close(stats.x,canvas.x,'score left')

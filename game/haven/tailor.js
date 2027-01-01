@@ -61,6 +61,7 @@ export function createTailor(ctx,root,s) {
     <div class="rt-scene">
       <canvas width="112" height="110" aria-label="Keeper preview"></canvas>
       <button type="button" id="rh-portrait" aria-pressed="false" aria-label="Close-up"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="6" r="4.5"/><path d="M9.5 9.5 15 15M3.5 6h5"/><path class="rt-plus" d="M6 3.5v5"/></svg><span>Close-up</span></button>
+      <button type="button" id="rh-stance" title="Preview battle stance (F)">Battle stance</button>
       <div class="rt-spin">
         <button id="rh-turn-left" aria-label="Turn left">‹</button>
         <button id="rh-pace">Walk</button>
@@ -90,16 +91,30 @@ export function createTailor(ctx,root,s) {
   image.width=112;image.height=110
   const art=image.getContext('2d')
   g.imageSmoothingEnabled=false
-  let detail=false
+  const rig=mod('spriteKeeper'),stance=$('#rh-stance'),paceButton=$('#rh-pace')
+  const weapons=['longsword','hammer','daggers']
+  let detail=false,fighting=false,weapon=0,mirror=false,battle
   function zoom(value){
     detail=value
-    canvas.width=detail?41:112
-    canvas.height=detail?40:110
+    canvas.width=detail?41:fighting?128:112
+    canvas.height=detail?40:fighting?126:110
+    g.imageSmoothingEnabled=false
     lens.setAttribute('aria-pressed',String(value))
     lens.querySelector('span').textContent=value?'Full body':'Close-up'
     if(sheet)paint()
   }
   lens.onclick=()=>zoom(!detail)
+  function labelPose(){
+    stance.textContent=fighting?'Town view':'Battle stance'
+    paceButton.textContent=fighting?['Longsword','Hammer','Daggers'][weapon]:running?'Stand':'Walk'
+    paceButton.title=fighting?'Preview next weapon':'Toggle walking'
+  }
+  function toggleStance(){
+    fighting=!fighting
+    labelPose()
+    zoom(detail)
+  }
+  stance.onclick=toggleStance
   const fields=['Hair style','Hair','Skin','Eyes','Coat','Scarf']
   const groups=fields.map((field,i)=>{
     const row=document.createElement('div')
@@ -124,6 +139,21 @@ export function createTailor(ctx,root,s) {
   })
   function paint() {
     const time=ctx.state.settings.haven.reduceMotion?(running?.16:0):(performance.now()-start)*.001
+    if(fighting){
+      const grip=weapons[weapon]
+      battle.draw(rig.drawKeeper,{heads:face,t:time,weapon:grip,lean:2,drop:1.25*Math.sin(3.5*time),
+        step:0,wake:0,arm:0,reach:49,fall:0,footTravel:0,stride:grip==='daggers'?36:30,
+        blink:time%4>3.88,angle:rig.restingAngle(grip,time)})
+      pixels.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(battle.texture.image.data.buffer),128,126),0,0)
+      art.putImageData(bg,0,0)
+      g.save()
+      if(mirror){g.translate(canvas.width,0);g.scale(-1,1)}
+      if(detail)g.translate(-38,-32)
+      g.drawImage(image,0,0,112,110,0,0,128,126)
+      g.drawImage(pixels,0,0)
+      g.restore()
+      return
+    }
     const yaw=dir*Math.PI/4
     sheet.draw(actor.drawFigure,{heads:face,role:'keeper',artist,portrait,act:'idle',time,phase:time*10,
       effort:running?1:0,run:0,weapon:s.weapon,side:Math.abs(Math.sin(yaw)),front:Math.cos(yaw),
@@ -132,7 +162,7 @@ export function createTailor(ctx,root,s) {
     pixels.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(sheet.texture.image.data.buffer),112,96),0,0)
     art.save()
     if(dir>4){art.translate(112,0);art.scale(-1,1)}
-    art.drawImage(pixels,0,13)
+    art.drawImage(pixels,0,0,112,96,0,13,112,96)
     art.restore()
     if(detail)g.drawImage(image,-36,-21)
     else g.drawImage(image,0,0)
@@ -141,8 +171,9 @@ export function createTailor(ctx,root,s) {
     const suit=resolveLook(ctx,draft)
     if(!sheet){
       sheet=mod('spriteRaster').createRaster(ctx.THREE,112,96,56,86,suit.palette)
-      pixels=document.createElement('canvas');pixels.width=112;pixels.height=96
-    }else sheet.recolor(suit.palette)
+      battle=mod('spriteRaster').createRaster(ctx.THREE,128,126,54,113,suit.palette)
+      pixels=document.createElement('canvas');pixels.width=128;pixels.height=126
+    }else {sheet.recolor(suit.palette);battle.recolor(suit.palette)}
     face=suit.heads
     d.dataset.look=draft
     groups.forEach(({row,buttons,set},i)=>{
@@ -163,12 +194,17 @@ export function createTailor(ctx,root,s) {
     redraw()
     groups[i].buttons[draft[i]].focus({preventScroll:true})
   }
-  function turn(n){dir=(dir+n+8)%8;paint()}
+  function turn(n){
+    if(fighting)mirror=!mirror
+    else dir=(dir+n+8)%8
+    paint()
+  }
   $('#rh-turn-left').onclick=()=>turn(-1)
   $('#rh-turn-right').onclick=()=>turn(1)
   function pace(){
-    running=!running
-    $('#rh-pace').textContent=running?'Stand':'Walk'
+    if(fighting)weapon=(weapon+1)%weapons.length
+    else running=!running
+    labelPose()
     paint()
   }
   $('#rh-pace').onclick=pace
@@ -195,6 +231,11 @@ export function createTailor(ctx,root,s) {
       if(e.code==='Enter'){e.preventDefault();$('#rh-sew').click()}
       return
     }
+    if(e.code==='KeyF'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      e.preventDefault()
+      if(!e.repeat)toggleStance()
+      return
+    }
     if(e.code==='KeyZ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       e.preventDefault()
       if(!e.repeat)zoom(!detail)
@@ -216,7 +257,9 @@ export function createTailor(ctx,root,s) {
     $('.rt-name').hidden=options.name===undefined
     name.value=options.name??''
     $('h2').textContent=options.create?'Create your keeper':'Customize keeper'
-    $('#rh-pace').textContent='Walk'
+    fighting=mirror=false
+    weapon=Math.max(0,weapons.indexOf(s.selected?.weapon??s.weapon))
+    labelPose()
     help=options.help??'Apply this look to your keeper.'
     $('p').textContent=help
     selected=0
@@ -232,6 +275,7 @@ export function createTailor(ctx,root,s) {
     if(hit(0))return $('#rh-sew').click()
     if(hit(4)||hit(5))return turn(hit(5)?1:-1)
     if(hit(2))return pace()
+    if(hit(11))return toggleStance()
     if(hit(10))return zoom(!detail)
     if(hit(3))return $('#rh-random').click()
     const dy=+hit(13)-+hit(12),dx=+hit(15)-+hit(14)
@@ -241,6 +285,6 @@ export function createTailor(ctx,root,s) {
       groups[i].buttons[draft[i]].scrollIntoView({block:'nearest'})
     }
   }
-  function dispose(){clearInterval(timer);sheet?.texture.dispose();d.remove();style.remove()}
+  function dispose(){clearInterval(timer);sheet?.texture.dispose();battle?.texture.dispose();d.remove();style.remove()}
   return {open,pad,dispose,get isOpen(){return d.open}}
 }

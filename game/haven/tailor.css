@@ -13,6 +13,9 @@
 .rh-tailor #rh-portrait{display:flex;align-items:center;gap:.42em;background:#101a2ce0;font-size:.95em;
   border-color:#c99e655c;padding:.43em .85em;position:absolute;left:.75em;top:.75em;z-index:1}
 .rh-tailor #rh-portrait:hover{background:#233350}
+.rh-tailor #rh-stance{position:absolute;right:.75em;top:.75em;z-index:1;background:#101a2ce0;
+  border-color:#c99e655c;padding:.43em .85em;font-size:.95em}
+.rh-tailor #rh-stance:hover{background:#233350}
 #rh-portrait[aria-pressed=true] .rt-plus{display:none}
 .rt-spin,.rt-end,.rt-picks header,.rt-picks div>div,.rt-name{display:flex;align-items:center;justify-content:space-between;gap:.5em}
 .rt-spin{width:70%;margin:.6em 0}

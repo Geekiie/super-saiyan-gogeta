@@ -10,7 +10,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   const {THREE:T,modules}=ctx
   const heads=modules['haven/headAtlas.js'].createHeads(ctx)
   const {createRaster}=modules['haven/spriteRaster.js']
-  const {drawKeeper,keeperColors,partnerColors}=modules['haven/spriteKeeper.js']
+  const {drawKeeper,keeperColors,partnerColors,restingAngle}=modules['haven/spriteKeeper.js']
   const windray=encounter==='windray'
   const dredger=encounter==='dredger'
   const opponent=modules[dredger?'haven/spriteDredger.js':windray?'haven/spriteWindray.js':'haven/spriteBellhart.js']
@@ -456,7 +456,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const recoil=heavy&&e<.32?ease((e-.06)/.12)*(1-ease((e-.19)/.14)):0
     const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.88-.31*recoil:
       heavy?.2-.35*recoil:knives?(o.strike%2?-.58:.25):action.follow
-    const ready=fall?.38:(heavy?(remote?-1.38:-.63):knives?.24:remote?-.79:-.43)+.04*sin(time*2.8)
+    const ready=fall?.38:restingAngle(weapon,time,remote)
     const prep=incoming?-1.03:heavy?-1.35:knives?(o.strike%2?-.83:.45):attacks[choose(o,view.upcoming?.lane??0)].load
     const drive=evade||guard||o.miss?ease((e+.033)/.115):ease((e+.047)/(heavy?.122:.107))
     const follow=mix(o.from??ready,angle,drive)
