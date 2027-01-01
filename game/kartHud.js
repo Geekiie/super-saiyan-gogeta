@@ -23,6 +23,36 @@ const fmt=t=>{
   return pair(n/6000)+':'+pair(n/100%60)+'.'+pair(n%100)
 }
 
+const drivers=[
+  ['Pip','#b1fa36'],['Vex','#ad71ff'],['Sunny','#ffdc33'],['Dash','#ff63aa']
+]
+const pickups={
+  empty:['#a7bcd5',`
+    <path d="M32 4 57 18V46L32 60 7 46V18Z" fill="#1a3352" stroke="#94b4d5" stroke-dasharray="6 4"/>
+    <path d="M23 24C23 13 42 13 42 24Q42 30 36 33Q32 35 32 39M32 47v1" stroke="#cedeef" stroke-width="6" fill="none"/>`],
+  turbo:['#ffb128',`
+    <path d="M3 18H35V24H3ZM9 30H29V36H9ZM2 42H28V48H2Z" fill="#ff7127" stroke="none"/>
+    <path d="M8 7H25L42 31 25 56H8L23 31Z" fill="#ff7420"/>
+    <path d="M28 7H45L61 31 45 56H28L43 31Z" fill="#ffe04b"/>
+    <path d="M33 10H43L55 28Z M14 10H23L35 28Z" fill="#fff8c0" stroke="none"/>`],
+  shield:['#60faff',`
+    <path d="M32 3Q44 11 57 11V30Q56 48 32 61Q8 48 7 30V11Q20 11 32 3Z" fill="#4ce9ff"/>
+    <path d="M32 11L50 17V29Q49 44 32 52Q15 44 14 29V17Z" fill="#1671ed" stroke="#e2ffff"/>
+    <path d="M32 13V50Q17 42 16 29V19Z" fill="#22bcff" stroke="none"/>
+    <path d="M20 29 28 37 43 22" fill="none" stroke="white" stroke-width="5"/>`],
+  pulse:['#e894ff',`
+    <circle cx="32" cy="32" r="22" fill="#9a39fa"/>
+    <ellipse cx="32" cy="32" rx="31" ry="12" transform="rotate(-32 32 32)" stroke="#ff94e5" fill="none"/>
+    <path d="M33 3 38 24 55 30 39 36 31 57 26 38 9 33 25 27Z" fill="#fff" stroke="#fdb8ff"/>
+    <circle cx="52" cy="10" r="4" fill="#fff" stroke="none"/>`],
+  mine:['#ff6572',`
+    <path d="M26 23 29 4H35L39 23 53 10 59 17 47 29 60 34V41L45 42 51 54H13L19 42 4 41V34L17 29 5 17 11 10Z" fill="#b7d1eb"/>
+    <circle cx="32" cy="33" r="20" fill="#473860"/>
+    <circle cx="32" cy="33" r="13" fill="#ff385a" stroke="#ffaba8"/>
+    <path d="M32 26V34M32 40V41" stroke="white" stroke-width="4"/>
+    <path d="M10 49H54L60 58H4Z" fill="#ffad40"/>`]
+}
+
 const css=`
 :host{position:fixed;inset:0;z-index:2;pointer-events:none;
   --ink:#0b1933;--orange:#ff7020;--gold:#ffdf44;--aqua:#63f6ff;
@@ -53,6 +83,21 @@ const css=`
 .clock span{font-size:.98em;letter-spacing:.065em;color:#bcd3ee}
 .clock .best{margin-right:.5em;padding:.32em .85em}
 .clock .best strong{font-size:1.25em;color:var(--gold)}
+#pickup{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);text-align:center}
+#slot{padding:.35em .9em .35em .4em;gap:.75em;border-bottom:3px solid var(--accent)}
+#slot svg{width:3.55em;height:3.55em;transform:skew(10deg);filter:drop-shadow(0 2px 1px #050921)}
+#slot:not(.empty) svg{animation:collect .24s ease-out}
+@keyframes collect{from{transform:skew(10deg) rotate(-20deg) scale(1.55)}to{transform:skew(10deg)}}
+#slot .item-info{display:grid;gap:.24em;text-align:left;min-width:4.3em}
+#slot b{font-size:1.54em;letter-spacing:.04em;color:var(--accent)}
+#slot .use{font-size:.98em;letter-spacing:.03em}
+#slot kbd{font-size:.84em;margin-right:.4em}
+#slot.empty{opacity:.9;font-size:.85em}
+#slot.empty .use{color:#dfedf7}
+#shieldTime{margin:.52em auto 0;background:#073652ef;border:1.5px solid var(--aqua);
+  border-radius:.32em;color:var(--aqua);font-size:1.08em;letter-spacing:.04em;padding:.36em .55em}
+#notice{top:78%;padding:.45em 1em;color:white;background:#06152de8;border-radius:.38em;
+  font-size:1.26em;letter-spacing:.025em;box-shadow:inset 0 -.16em var(--gold);max-width:44vw}
 #map{left:calc(var(--pad) - 1em);bottom:calc(var(--pad) - .68em);
   width:min(32vmin,27vw);filter:drop-shadow(0 2px 4px #02081682)}
 .dial{right:calc(var(--pad) - .5em);bottom:var(--pad);width:min(31vmin,28vw);
@@ -100,8 +145,9 @@ kbd{font:800 .83em/1 Barlow,sans-serif;min-width:1.7em;display:inline-block;text
   background:linear-gradient(90deg,transparent 0 20%,#fffbc395 50%,transparent 85%);
   transform:rotate(var(--angle));animation:streak .46s linear infinite;animation-delay:var(--delay)}
 @keyframes streak{from{transform:rotate(var(--angle)) scaleX(.37)}to{transform:rotate(var(--angle)) scaleX(1.45)}}
-@media(prefers-reduced-motion:reduce){#rush i,#count.pop{animation:none}}
+@media(prefers-reduced-motion:reduce){#rush i,#count.pop,#slot:not(.empty) svg{animation:none}}
 @media(max-width:620px){#hints{max-width:55vw;font-size:.8em}#map,.dial{width:24vw}.dial .tank{font-size:.78em}}
+@media(max-width:460px){.pos,.clock,#pickup{font-size:2.45vw}}
 `
 
 export function createKartHud(state,curve) {
@@ -119,6 +165,16 @@ export function createKartHud(state,curve) {
       <div class="tile row"><span>Time</span><strong id="time"></strong></div>
       <div class="tile row best"><span>Best lap</span><strong id="best"></strong></div>
     </div>
+    <div id="pickup" hidden>
+      <div id="slot" class="tile row">
+        <svg viewBox="0 0 64 64" stroke="#09172d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          ${Object.entries(pickups).map(([name,[,art]])=>`<g id="art-${name}">${art}</g>`).join('')}
+        </svg>
+        <div class="item-info"><b id="itemName"></b><span class="use"><kbd data-key="item"></kbd><span id="useText"></span></span></div>
+      </div>
+      <div id="shieldTime" hidden></div>
+    </div>
+    <div class="center" id="notice" role="status" hidden></div>
     <svg id="map" viewBox="0 0 260 202" aria-label="Course map">
       <g fill="none" stroke-linejoin="round">
         <path d="${track.path}" stroke="#06182c" stroke-width="17"/>
@@ -126,6 +182,7 @@ export function createKartHud(state,curve) {
         <path d="${track.path}" stroke="#adcfdf" stroke-dasharray="6 4" stroke-width="2"/>
       </g>
       <g transform="${track.position(0)}"><path d="M-9 -4H9V4H-9Z" fill="#091222"/><path d="M-8 -2H8M-4 2H8" stroke="white" stroke-width="3.5" stroke-dasharray="4 4"/></g>
+      ${drivers.map(([name,paint],i)=>`<circle id="cpu${i+2}" r="7" stroke="#06182c" stroke-width="2.6" fill="${paint}"><title>${name}</title></circle>`).join('')}
       <circle id="peer" r="9" fill="#63f6ff" stroke="#07182c" stroke-width="3"/>
       <path id="player" stroke-linejoin="round" d="M0 -14L12 11 0 7 -12 11Z" fill="#ff8114" stroke="#08172d" stroke-width="3"/>
     </svg>
@@ -161,15 +218,15 @@ export function createKartHud(state,curve) {
   const keys=root.querySelectorAll('[data-key]')
   const set=(el,value)=>{if (el.textContent!==String(value)) el.textContent=value}
   const show=(el,on)=>{if(el.hidden===!!on) el.hidden=!on}
-  let pad
+  let pad,lastItem
   function update(d) {
     const visible=!state.paused && !state.settingsOpen && (state.locked || state.gamepad)
     show(host,visible)
     if(!visible) return
     if(pad!==!!state.gamepad) {
       pad=!!state.gamepad
-      const labels=pad ? {go:'RT',Steer:'LS',Brake:'LT',Drift:'A',Boost:'X',Reset:'Y',again:'A'}
-        : {go:'W',Steer:'A/D',Brake:'S',Drift:'Space',Boost:'Shift',Reset:'R',again:'Enter'}
+      const labels=pad ? {go:'RT',Steer:'LS',Brake:'LT',Drift:'A',Boost:'X',Reset:'Y',again:'A',item:'RB'}
+        : {go:'W',Steer:'A/D',Brake:'S',Drift:'Space',Boost:'Shift',Reset:'R',again:'Enter',item:'E'}
       for(const key of keys) set(key,labels[key.dataset.key])
     }
     const best=d.best==null?'--:--.--':fmt(d.best)
@@ -179,8 +236,23 @@ export function createKartHud(state,curve) {
     show(ui.rush,d.boost && !d.finished)
     show(ui.dial,!d.finished)
     show(ui.map,!d.finished)
+    show(ui.pickup,!d.finished && !d.waiting)
+    show(ui.notice,!d.finished && !d.waiting && d.notice)
+    set(ui.notice,d.notice||'')
+    const item=Object.hasOwn(pickups,d.item) ? d.item : 'empty'
+    if (item!==lastItem) {
+      lastItem=item
+      for(const name in pickups) ui['art-'+name].style.display=name===item?'':'none'
+      ui.slot.style.setProperty('--accent',pickups[item][0])
+      ui.slot.classList.toggle('empty',item==='empty')
+      set(ui.itemName,item)
+      set(ui.useText,item==='empty'?'Use item':'Use')
+    }
+    show(ui.shieldTime,d.shield>0)
+    if(d.shield>0) set(ui.shieldTime,'Shield · '+(Math.ceil(d.shield*10)/10).toFixed(1)+'s')
     if(d.finished) {
-      set(ui.title,d.winner===state.self.slot ? 'Victory!' : 'Race complete')
+      const driver=drivers[d.winner-2]
+      set(ui.title,d.winner===state.self.slot ? 'Victory!' : driver ? driver[0]+' wins!' : 'Race complete')
       set(ui.final,fmt(d.time))
       set(ui.record,best)
     }
@@ -209,6 +281,12 @@ export function createKartHud(state,curve) {
     ui.dial.classList.toggle('hot',!!d.boost)
     set(ui.mode,d.boost?'Boost!':d.drift?'Drift':'')
     ui.player.setAttribute('transform',track.position(d.progress))
+    for(let slot=2;slot<=5;slot++){
+      const bot=d.bots?.find(b=>b.slot===slot)
+      const marker=ui['cpu'+slot]
+      marker.style.display=bot?'':'none'
+      if(bot) marker.setAttribute('transform',track.position(bot.progress))
+    }
     ui.peer.style.display=d.peerProgress==null?'none':''
     if(d.peerProgress!=null) ui.peer.setAttribute('transform',track.position(d.peerProgress))
   }

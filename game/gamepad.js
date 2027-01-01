@@ -129,6 +129,7 @@ export function createGamepad(state) {
       pad.brake=device.buttons[6]?.value || Number(!!buttons[6])
       pad.drift=!!buttons[0]
       pad.nitro=!!buttons[2]
+      if (pressed(5)) state.kartInput?.('use')
       if (pressed(3)) state.kartInput?.('reset')
       if (pressed(0)) state.kartInput?.('rematch')
       return

@@ -24,8 +24,10 @@ function circuit(curve) {
   return {length,at}
 }
 
-function drive(car,keys,track,pads,rival,dt,time) {
+function drive(car,keys,track,pads,racers,dt,time) {
   const {length,at}=track
+  if(car.stun>0)keys={throttle:0,steer:0,brake:0}
+  const nearby=racers.filter(other=>other!==car&&Math.abs(other.dist-car.dist)<18)
   const steps=Math.ceil(dt*120)
   const h=dt/steps
   for(let i=0;i<steps;i++){
@@ -44,7 +46,7 @@ function drive(car,keys,track,pads,rival,dt,time) {
     k.turbo=Math.max(0,k.turbo-h)
     const burning=keys.nitro && k.nitro>0 && keys.throttle>0
     k.boost=burning || k.turbo>0
-    const drafting=rival && rival.dist>old+2 && rival.dist<old+13 && Math.abs(k.side-rival.side)<2
+    const drafting=nearby.some(rival=>rival.dist>old+2 && rival.dist<old+13 && Math.abs(k.side-rival.side)<2)
     k.nitro=clamp(k.nitro+h*(burning?-.34:sliding?.32:drafting?.23:keys.nitro?0:.065),0,1)
     const top=k.boost?72:drafting?55:49
     const motor=(k.boost?36:25-11*Math.min(1,k.speed/top))*keys.throttle
@@ -57,7 +59,7 @@ function drive(car,keys,track,pads,rival,dt,time) {
     k.angle+= (clamp(desired,-.78,.78)-k.angle)*(1-Math.exp(-h*(sliding?8:16)))
     k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?7:31)))
     k.side+=Math.sin(k.slip)*speed*h
-    if(rival && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
+    for(const rival of nearby) if(Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
       const dir=k.side<rival.side?-1:1
       k.side+=dir*h*4.5
       if(old<rival.dist) k.speed=Math.min(k.speed,rival.speed+1)
@@ -85,7 +87,7 @@ function drive(car,keys,track,pads,rival,dt,time) {
     // Compare metres directly. Dividing the finish distance by the lap
     // length can round the third crossing down to 2.9999999999999996.
     const line=(Math.floor(old/length)+1)*length
-    if(old<line && k.dist>=line) {
+    if(line>0 && old<line && k.dist>=line) {
       const crossing=time-h*(steps-i-1)-h*(k.dist-line)/(k.dist-old)
       const split=crossing-k.lapTime
       k.best=Math.min(k.best??Infinity,split)
@@ -101,10 +103,11 @@ export function createRace(ctx) {
   const map=modules['kartTrack.js'].createKartTrack(T,scene)
   const landmarks=modules['kartLandmarks.js'].createLandmarks(T,scene,map.curve)
   const track=circuit(map.curve)
-  const cars=[0,1].map(i=>modules['kartModel.js'].createKart(T,scene,i))
+  const cars=[0,1,2,3,4,5].map(i=>modules['kartModel.js'].createKart(T,scene,i))
   const hud=modules['kartHud.js'].createKartHud(state,map.curve)
   const audio=modules['kartAudio.js'].createKartAudio(state)
   const r=state.race??={start:0,me:grid(slot),peer:grid(1-slot),time:0}
+  const pack=modules['kartPack.js'].createPack(ctx,scene,track,map.pads,r,grid,drive)
   const events=new AbortController(), opts={signal:events.signal}
   const keys=new Set()
   const playing=()=>state.inRoom && !state.paused && !state.settingsOpen && (state.locked || state.gamepad)
@@ -116,6 +119,7 @@ export function createRace(ctx) {
   state.kartInput=action=>{
     if (!playing()) return
     audio.enable()
+    if (action==='use') pack.use()
     if (action==='rematch' && r.winner!=null) ready()
     if (action==='reset' && r.start && r.winner==null && r.time>0) {
       Object.assign(r.me,{side:0,angle:0,slip:0,speed:0,charge:0,turbo:0,boost:false,drift:false})
@@ -126,6 +130,7 @@ export function createRace(ctx) {
     if(!playing() || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
     audio.enable()
     keys.add(e.code)
+    if(e.code==='KeyE') state.kartInput('use')
     if(e.code==='KeyR') state.kartInput('reset')
     if(e.code==='Enter') state.kartInput('rematch')
     if(e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
@@ -147,7 +152,7 @@ export function createRace(ctx) {
     const pos=track.at(k.dist,k.side)
     const car=cars[i]
     car.root.position.set(pos.x,0,pos.z)
-    car.root.rotation.y=pos.yaw-k.angle-(k.drift?k.steer*.18:0)
+    car.root.rotation.y=pos.yaw-k.angle-(k.drift?k.steer*.18:0)+(k.stun?Math.PI*2*k.stun/.61:0)
     car.update(dt,t,k.speed,k.steer,k.drift,k.boost)
     return pos
   }
@@ -177,9 +182,10 @@ export function createRace(ctx) {
       peer.drift=data.drift
       peer.boost=data.boost
     }
+    if(running && !r.finishSent) r.time=-countdown
+    const {bots,all,notice}=pack.update(dt,t,running && !r.finishSent,peer)
     if(running && !r.finishSent) {
-      r.time=-countdown
-      drive(k,control,track,map.pads,peer,dt,r.time)
+      drive(k,control,track,map.pads,all,dt,r.time)
       if(peer && now-lastSent>=50) {
         const {dist,side,speed,angle,steer,drift,boost}=k
         channel.send({type:'kart',data:{start:r.start,dist,side,speed,angle,steer,drift,boost}})
@@ -191,6 +197,7 @@ export function createRace(ctx) {
     const pos=place(slot,k,dt,t)
     cars[1-slot].root.visible=!!peer
     if(peer)place(1-slot,peer,dt,t)
+    for(const bot of bots) place(bot.slot,bot,dt,t)
     const heading=pos.yaw-k.angle*.48
     viewYaw=viewYaw==null?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*20))
     const rear=5.5+k.speed*.012
@@ -203,7 +210,8 @@ export function createRace(ctx) {
     landmarks.update(dt,t)
     const progress=dist=>dist>=track.length*laps?1:fraction(dist/track.length)
     hud.update({lap:Math.min(laps,Math.floor(k.dist/track.length)+1),laps,time:r.time,
-      rank:finished?(r.winner===slot?1:2):peer && peer.dist>k.dist?2:1,racers:peer?2:1,
+      rank:finished && r.winner===slot?1:1+all.filter(o=>o!==k && (o.dist>k.dist || o.slot===r.winner)).length,racers:all.length,
+      bots:bots.map(b=>({slot:b.slot,progress:progress(b.dist)})),item:k.item,shield:k.shield,notice,
       speed:k.speed*3.6,boost:k.boost,drift:k.drift,nitro:k.nitro,progress:progress(k.dist),
       peerProgress:peer?progress(peer.dist):null,countdown,finished,winner:r.winner,best:k.best,
       waiting:!r.start,ready:!!r.ready})

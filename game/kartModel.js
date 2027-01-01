@@ -1,7 +1,16 @@
 // The cockpit, fairings and suspension are batched separately from moving parts.
 export function createKart(T,scene,slot) {
   const {PI,sin,cos}=Math,H=PI/2
-  const red=!slot, paint=red?0xf03823:0x155ae9,flash=red?0xffa314:0x18e3fd
+  const teams=[
+    [0xf03823,0xffa314,0x12213d,'TIDAL   RACING'],
+    [0x155ae9,0x18e3fd,0x12213d,'TIDAL   RACING'],
+    [0x66da10,0xddff24,0x123225,'LIME   RUSH'],
+    [0x8633fc,0xe691ff,0x29144b,'NOVA   DRIVE'],
+    [0xffce05,0xff7610,0x482817,'SOLAR   GP'],
+    [0xff208a,0xffa9df,0x431932,'PULSE   SPORT']
+  ]
+  const [paint,flash,visor,sponsor]=teams[slot]||teams[0]
+  const cpu=slot>=2, segments=cpu?12:16
   const white=0xfff8e0,black=0x151b2b,steel=0x959fb5,gray=0x475166,ink=0x0c1018
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.54,metalness:.14})
   function group(parent,x=0,y=0,z=0){
@@ -28,9 +37,9 @@ export function createKart(T,scene,slot) {
     }
     fn({
       box:(c,x,y,z,w,h,d,...r)=>add(new T.BoxGeometry(w,h,d),c,x,y,z,...r),
-      tube:(c,x,y,z,top,bottom,len,...r)=>add(new T.CylinderGeometry(top,bottom,len,16),c,x,y,z,...r),
-      oval:(c,x,y,z,w,h,d,...r)=>add(new T.SphereGeometry(1,20,12).scale(w,h,d),c,x,y,z,...r),
-      ring:(c,x,y,z,r,w,...a)=>add(new T.TorusGeometry(r,w,6,20),c,x,y,z,...a)
+      tube:(c,x,y,z,top,bottom,len,...r)=>add(new T.CylinderGeometry(top,bottom,len,segments),c,x,y,z,...r),
+      oval:(c,x,y,z,w,h,d,...r)=>add(new T.SphereGeometry(1,cpu?12:20,cpu?8:12).scale(w,h,d),c,x,y,z,...r),
+      ring:(c,x,y,z,r,w,...a)=>add(new T.TorusGeometry(r,w,cpu?4:6,cpu?12:20),c,x,y,z,...a)
     })
     const geo=new T.BufferGeometry()
     for(const [k,data] of Object.entries({position:pos,normal,color:rgb}))
@@ -55,8 +64,15 @@ export function createKart(T,scene,slot) {
     box(paint,0,.272,-1.156,1.49,.162,.259,.18)
     box(flash,0,.3,-1.272,1.47,.048,.042)
     box(paint,0,.422,-.781,.63,.208,.816,-.353)
-    box(white,0,.53,-.815,.225,.024,.823,-.353)
-    box(flash,0,.547,-.812,.076,.017,.816,-.353)
+    if(cpu){
+      for(const s of sides){
+        box(slot%2?white:ink,s*.152,.53,-.815,.088,.024,.813,-.353)
+        box(flash,s*.152,.547,-.812,.036,.017,.811,-.353)
+      }
+    }else{
+      box(white,0,.53,-.815,.225,.024,.823,-.353)
+      box(flash,0,.547,-.812,.076,.017,.816,-.353)
+    }
     tube(steel,0,.61,-.461,.036,.042,.374,.47)
     ring(ink,0,.788,-.385,.197,.033,-.38)
     box(gray,0,.788,-.385,.355,.048,.051)
@@ -70,6 +86,8 @@ export function createKart(T,scene,slot) {
       box(paint,s*.598,.399,.006,.317,.274,.974)
       box(flash,s*.606,.542,.01,.297,.036,.879)
       box(white,s*.757,.413,.036,.016,.1,.712)
+      if(cpu)for(let i=0;i<slot-1;i++)
+        box(ink,s*.768,.413,.274-i*.113,.01,.185,.053,-.4)
       box(black,s*.76,.38,-.337,.028,.209,.166)
       for(let i=0;i<3;i++)box(ink,s*.6,.56,.183+.09*i,.217,.019,.04)
       box(black,s*.542,.368,-1.178,.305,.032,.172)
@@ -98,10 +116,14 @@ export function createKart(T,scene,slot) {
     }
   })
   part(helmet,({oval,tube,box})=>{
-    oval(white,0,0,0,.273,.294,.288)
+    oval(cpu&&slot%2===0?ink:white,0,0,0,.273,.294,.288)
     oval(paint,0,.053,0,.271,.247,.288)
     oval(flash,0,.092,0,.108,.212,.287)
-    oval(white,0,.097,0,.041,.209,.286)
+    oval(cpu?visor:white,0,.097,0,.041,.209,.286)
+    if(slot===2)box(ink,0,.295,.022,.034,.084,.245,-.19)
+    if(slot===3)for(const s of sides)box(flash,s*.153,.247,.084,.046,.119,.228,-.26,0,-s*.34)
+    if(slot===4)box(ink,0,.165,-.202,.422,.032,.22,.11)
+    if(slot===5)for(const s of sides)oval(flash,s*.178,.217,.048,.083,.115,.085)
     tube(paint,0,-.166,0,.241,.18,.109)
     for(const s of sides){
       tube(black,s*.26,.001,-.026,.068,.068,.032,0,0,H)
@@ -112,26 +134,28 @@ export function createKart(T,scene,slot) {
     box(flash,0,-.07,.295,.138,.023,.012)
   })
   part(helmet,({oval})=>{
-    oval(0x12213d,0,.01,-.146,.27,.146,.184)
+    oval(visor,0,.01,-.146,.27,.146,.184)
     oval(0x7bcddc,-.051,.075,-.304,.118,.014,.018,0,.14)
   },new T.MeshPhongMaterial({vertexColors:true,specular:0xadd5ff,shininess:68}))
-  const wheels=[],flames=[]
+  const wheels=[],flames=[],treads=[]
   for(const s of sides){
     for(const front of [true,false]){
       const r=front ? .263 : .298
       const pivot=group(root,s*.724,r,front?-.823:.821)
-      const tire=part(pivot,({tube,ring,box})=>{
+      const tire=treads[+front]?.clone()??part(pivot,({tube,ring,box})=>{
         tube(ink,0,0,0,r,r,.28,0,0,H)
         for(const side of sides){
           ring(black,side*.132,0,0,r-.034,.034,0,H)
           tube(black,side*.144,0,0,r-.037,r-.037,.029,0,0,H)
         }
-        for(const a of [-.077,0,.077])ring(black,a,0,0,r-.006,.01,0,H)
+        if(!cpu)for(const a of [-.077,0,.077])ring(black,a,0,0,r-.006,.01,0,H)
         ring(flash,s*.163,0,0,r-.072,.009,0,H)
         ring(steel,s*.169,0,0,.133,.014,0,H)
         for(let i=0;i<3;i++)box(steel,s*.168,0,0,.024,.249,.034,i*PI/3)
         tube(paint,s*.181,0,0,.057,.057,.034,0,0,H)
       })
+      if(s<0)treads[+front]=tire
+      else { tire.rotation.y=PI; pivot.add(tire) }
       wheels.push({pivot,tire,r,front})
     }
     const flame=group(body,s*.247,.477,1.277)
@@ -145,9 +169,9 @@ export function createKart(T,scene,slot) {
   canvas.width=512;canvas.height=96
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#111a2a';ctx.fillRect(0,0,512,96)
-  ctx.fillStyle=red?'#ffae26':'#46ecff'
-  ctx.font='italic 900 88px Arial';ctx.fillText(red?'01':'02',8,80)
-  ctx.fillStyle='white';ctx.font='italic 900 58px Arial';ctx.fillText('TIDAL   RACING',121,69,378)
+  ctx.fillStyle='#'+flash.toString(16).padStart(6,'0')
+  ctx.font='italic 900 88px Arial';ctx.fillText(String(slot+1).padStart(2,'0'),8,80)
+  ctx.fillStyle='white';ctx.font='italic 900 58px Arial';ctx.fillText(sponsor,121,69,378)
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   const decal=new T.Mesh(new T.PlaneGeometry(1.12,.165),new T.MeshBasicMaterial({map}))

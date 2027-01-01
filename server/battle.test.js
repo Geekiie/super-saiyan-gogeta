@@ -265,12 +265,27 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       b.send(ready)
       const { start, now } = await race([true, true])
       assert.ok(start - now >= 2900 && start - now <= 3000)
+      const extras = { type: 'kartExtras', start, data: { rivals: [2,3,4,5], items: 's'.repeat(1024) } }
+      const use = { type: 'kartUse', start }
+      a.send(extras)
+      b.send(use)
       a.send({ type: 'kartFinish', start })
       b.send({ type: 'syncHealth' })
       assert.deepEqual(await b.read('world'), kart)
       assert.equal((await b.read('race')).start, start)
       for (const client of [a,b]) assert.deepEqual(await client.read('health'), full)
       await wait(3050)
+      // Reject guest simulation, host item requests, stale updates and malformed data.
+      b.send(extras)
+      a.send(use)
+      b.send({ ...use, start: start - 1 })
+      a.send({ ...extras, start: start - 1 })
+      a.send({ ...extras, data: [] })
+      a.send({ ...extras, data: { large: '界'.repeat(1600) } })
+      a.send(extras)
+      b.send(use)
+      assert.deepEqual(await b.read('kartExtras'), extras)
+      assert.deepEqual(await a.read('kartUse'), use)
       const data = { start, dist: 17.5, speed: 22.25, angle: -.2, side: 1, steer: .5, drift: true, boost: false }
       for (const bad of [{ start: 0 }, { side: -10 }, { drift: 1 }, { speed: 81 }]) {
         a.send({ type: 'kart', data: { ...data, ...bad } })
@@ -278,6 +293,7 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       a.send({ type: 'kart', data })
       assert.deepEqual(await b.read('kart'), { type: 'kart', data })
       b.send({ type: 'kartFinish', start: start - 1 })
+      b.send({ type: 'kartFinish', start, winner: 2 })
       b.send({ type: 'kartFinish', start })
       assert.equal((await race([true, true], 1)).start, start)
       a.send({ type: 'kartFinish', start })
@@ -295,6 +311,15 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       assert.equal((await a.read('peer')).online, true)
       assert.equal((await race([false, false])).start, 0)
       for (const client of [a,b]) await client.read('health')
+      b.send(ready)
+      await race([false, true])
+      a.send(ready)
+      const rematch = await race([true, true])
+      await wait(3050)
+      for (const winner of [1, 6, 3.5, 5]) {
+        a.send({ type: 'kartFinish', start: rematch.start, winner })
+      }
+      assert.equal((await race([true, true], 5)).start, rematch.start)
       b.send({ type: 'world', world: 'arena' })
       for (const client of [a,b]) {
         assert.equal((await client.read('world')).world, 'arena')
