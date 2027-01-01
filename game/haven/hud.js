@@ -46,6 +46,7 @@ export function createHud(ctx,parent,actions) {
         <button id="rh-import" title="Choose local osu!mania beatmaps and audio">${plus} Import song</button>
         <button id="rh-library" hidden>Songbook</button>
         <button id="rh-codex">Codex</button>
+        <button id="rh-dress" aria-haspopup="dialog">Character</button>
         <button id="rh-passport" hidden>Keeper</button>
         <button id="rh-solo" hidden>Fight solo</button>
         <button id="rh-best" hidden>Best replay</button>
@@ -182,7 +183,8 @@ export function createHud(ctx,parent,actions) {
     if (!route.hidden) set(route,(pans?'Hob’s galley':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   const opponent=$('.rh-vitals div+div span')
-  function battle({stats,song,title,clock,total,mode,loop,hint,pans}) {
+  function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias}) {
+    set($('.rh-vitals span'),alias||'Bell keeper')
     $('.rh-hint').hidden=!hint
     set($('.rh-hint'),hint)
     set(fields[0],String(stats.score).padStart(7,'0'))

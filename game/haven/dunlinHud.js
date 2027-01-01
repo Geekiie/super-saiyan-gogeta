@@ -18,7 +18,7 @@ export function createDunlinHud(ctx,root,story,actions) {
   ui.className='rh-town'
   ui.hidden=true
   ui.innerHTML=`<header>${compass}<div><div class="rh-district"></div><h2>Dunlin</h2></div></header>
-    <nav><button id="rh-journal">${paper} Journal <kbd>J</kbd></button><button id="rh-return">Causeway ↗</button></nav>
+    <nav><button id="rh-style" aria-haspopup="dialog">Character <kbd>V</kbd></button><button id="rh-journal">${paper} Journal <kbd>J</kbd></button><button id="rh-return">Causeway ↗</button></nav>
     <footer><span class="rh-guide"></span><button id="rh-interact" hidden><kbd>E</kbd><span></span></button>
       <span class="rh-walk"></span></footer>
     <div class="rh-speech" role="dialog" aria-label="Conversation" hidden>
@@ -92,9 +92,9 @@ export function createDunlinHud(ctx,root,story,actions) {
     choices.children[selected].focus()
   }
   function choose(i=selected) { choices.children[i]?.click() }
-  function frame({player,partner,zone,near,invited,watch,pad,watching,canWatch}) {
+  function frame({player,partner,look,partnerLook,zone,near,invited,watch,pad,watching,canWatch}) {
     const data=ui.dataset
-    for (const [k,v] of Object.entries({x:player.x.toFixed(3),z:player.z.toFixed(3),zone,
+    for (const [k,v] of Object.entries({look:look??'',partnerLook:partnerLook??'',x:player.x.toFixed(3),z:player.z.toFixed(3),zone,
       partner:partner?'yes':'no',near:near?.id??''})) if(data[k]!==v) data[k]=v
     if (data.watching!==String(watching)) data.watching=String(watching)
     text(place,zone==='dunlin'&&player.x>32?'Reedwake Causeway':names[zone])
@@ -106,11 +106,13 @@ export function createDunlinHud(ctx,root,story,actions) {
     text(hint,pad?'A':'E')
     text(journalKey,pad?'Y':'J')
     text(mapKey,pad?'X':'M')
+    text($('#rh-style kbd'),pad?'LB':'V')
     text(walk,pad?'Left stick   Move     RB   Run     A   Talk':'WASD   Move      Shift   Run      E   Talk')
     target.hidden=!near
     if (near) text(interact,near.verb+near.name)
   }
   $('#rh-journal').onclick=actions.journal
+  $('#rh-style').onclick=actions.style
   if (actions.map) {
     $('#rh-map').hidden=false
     $('#rh-map').onclick=actions.map

@@ -200,6 +200,8 @@ test('Chrome passkey enrollment, restart, login, single-use assertions, revocati
     const created=await request('character/create',{...owner,name:'Rowan'})
     assert.equal(created.character?.name,'Rowan',created.error)
     assert.equal(created.character.skillPoints,0)
+    const appearance=await request('character/look',{...owner,look:'301257'})
+    assert.deepEqual(appearance,{status:200,character:{...created.character,revision:2,look:'301257'}})
     assert.equal((await request('character/view',{accountId:crypto.randomUUID()})).status,401)
     const other=await newGuest()
     const twin=await register(other)
@@ -210,6 +212,8 @@ test('Chrome passkey enrollment, restart, login, single-use assertions, revocati
     assert.deepEqual(own,{status:200,character:null})
     const denied=await other.evaluate(owner=>window.call('character/view',owner),owner)
     assert.equal(denied.status,401)
+    const change=await other.evaluate(owner=>window.call('character/look',{...owner,look:'111111'}),owner)
+    assert.equal(change.status,401)
     await other.evaluate(()=>window.call('account/signout',{all:true}))
     await other.context().close()
     assert.deepEqual(await session(),result)
@@ -222,6 +226,7 @@ test('Chrome passkey enrollment, restart, login, single-use assertions, revocati
     assert.equal((await session()).account,null)
     assert.equal(await stale(first),null)
     assert.equal((await request('character/view',owner)).status,401)
+    assert.equal((await request('character/look',{...owner,look:'222222'})).status,401)
     const wrongOwner=await page.evaluate(async()=>{
       const credential=await window.options('login')
       credential.response.userHandle='incorrect'
@@ -238,6 +243,7 @@ test('Chrome passkey enrollment, restart, login, single-use assertions, revocati
     const signed=await login()
     assert.equal(signed.status,200,signed.error)
     assert.deepEqual(signed.account,account)
+    assert.deepEqual(await request('character/view',owner),appearance)
     const second=await cookie()
     assert.ok(first.value!==second.value)
     await context.clearCookies()

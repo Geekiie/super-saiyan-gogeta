@@ -3,11 +3,13 @@ import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdic
 import { createDunlinTerrain } from '../game/haven/dunlin.js'
 import { createInteriorTerrain } from '../game/haven/interiors.js'
 import { createAlderTerrain } from '../game/haven/alder.js'
+import { validLook } from '../game/haven/appearance.js'
+import { createLatchTerrain } from '../game/haven/latchSurvey.js'
 import { createResonatorTerrain } from '../game/haven/resonator.js'
 import { performanceEvent } from './haven-presence.js'
 
 const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),
-  alder:createAlderTerrain(),resonator:createResonatorTerrain()}
+  latch:createLatchTerrain(),alder:createAlderTerrain(),resonator:createResonatorTerrain()}
 const travelWeapons=new Set(['longsword','hammer','daggers'])
 // Presence only. Never use poses for rewards, story decisions or scoring.
 function travel(socket,p,peer,msg,now,send) {
@@ -20,6 +22,7 @@ function travel(socket,p,peer,msg,now,send) {
         speed<0 || speed>5.61 || !travelWeapons.has(weapon)) return
     if (!districts[zone].walkable(x,z)) return
     Object.assign(data,{x,z,yaw,speed,weapon})
+    if(validLook(msg.look))data.look=msg.look
   }
   p.travelAt=Math.max(p.travelAt||0,now)+50
   socket.serializeAttachment(p)

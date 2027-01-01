@@ -67,7 +67,18 @@ export function createDuellists(ctx,scene,camera) {
     return {sprite,ground,ghost,cast,z,r,elapsed:10,defense:false,miss:false,hurt:0,
       ribbon:[],channel:r,texture:map,
       x:0,move:0,strike:0,frame:-1,angle:-.48,held:new Map(),weapon:'longsword',
-      paint(pose) {return sheet.draw(artist,pose)}}
+      changeLook(look){
+        if(look===this.look)return
+        const style=look&&modules['haven/appearance.js']?.resolveLook(ctx,look)
+        sheet.recolor(style?.palette??palette)
+        this.head=style?.heads
+        this.look=look
+        this.frame=-1
+      },
+      paint(pose) {
+        if(this.head)pose.heads=this.head
+        return sheet.draw(artist,pose)
+      }}
   }
   const keeper=makeActor('Keeper',keeperColors,drawKeeper,168,130,76,116,1,.06,1.96)
   const ally=makeActor('Partner',partnerColors,drawKeeper,168,130,76,116,.98,-1.65,1.87)
@@ -669,6 +680,8 @@ export function createDuellists(ctx,scene,camera) {
     }
   }
   function update(dt,t,view={}) {
+    keeper.changeLook(view.look)
+    ally.changeLook(view.partnerLook)
     if((view.phase!==lastPhase && (view.phase==='ready'||view.phase==='intro')) ||
       (ending!==null && view.phase==='playing' && (view.phase!==lastPhase || t<time-.25)))reset()
     lastPhase=view.phase

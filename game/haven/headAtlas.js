@@ -32,7 +32,16 @@ export function createHeads({sources}) {
     const name=blink?lids[frame]:braced?'braced':frame
     brush.stamp(poses[name]??poses[frame],x,y+Math.round(nod*4))
   }
-  const atlas={draw,data}
+  function costume(role,colors) {
+    const base=art[role]??art.keeper
+    const poses=compile({frames:base.frames,palette:{...base.palette,...colors}})
+    return {draw(brush,id,x,y,front,blink,nod=0,braced=false){
+      const frame=front>.92?'front':front>.38?'quarter':front>-.38?'side':front>-.92?'turn':'back'
+      const name=blink?lids[frame]:braced?'braced':frame
+      brush.stamp(poses[name]??poses[frame],x,y+Math.round(nod*4))
+    }}
+  }
+  const atlas={draw,data,costume}
   cache.set(sources,atlas)
   return atlas
 }

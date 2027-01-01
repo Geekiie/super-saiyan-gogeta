@@ -11,10 +11,13 @@ export function createRaster(T, width, height, pivotX, pivotY, palette) {
 
   // Store as RGB bytes, packed into one register for fast pixel writes.
   const colors = {}
-  for (const [key,rgb] of Object.entries(palette)) {
-    const n=parseInt(rgb,16)
-    colors[key]=(0xff000000 | ((n & 255)<<16) | (n&65280) | (n>>16)) >>> 0
+  function recolor(palette) {
+    for (const [key,rgb] of Object.entries(palette)) {
+      const n=parseInt(rgb,16)
+      colors[key]=(0xff000000 | ((n & 255)<<16) | (n&65280) | (n>>16)) >>> 0
+    }
   }
+  recolor(palette)
   let a=1,b=0,x=pivotX,y=pivotY
   function at(cx=0,cy=0,angle=0){
     a=Math.cos(angle);b=Math.sin(angle)
@@ -110,5 +113,5 @@ export function createRaster(T, width, height, pivotX, pivotY, palette) {
     return anchors
   }
   const brush={at,dot,line,poly,stamp}
-  return {texture,width,height,pivotX,pivotY,draw}
+  return {texture,width,height,pivotX,pivotY,draw,recolor}
 }

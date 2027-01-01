@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { selection, scoreFor } from './haven-verdict.js'
 import { chartInfo, defaultRules, replayJudge } from '../game/haven/timing.js'
 import { advance } from '../game/haven/mastery.js'
+import { validLook } from '../game/haven/appearance.js'
 
 // This endpoint follows havenIdentity in haven-service. Route by the
 // authenticated account only. The accountId in the JSON body is a guard
@@ -11,7 +12,7 @@ const reply = (body, status = 200) => Response.json(body, {
 })
 const error = (code, status = 400) => reply({error:code}, status)
 const fields = {
-  view:['accountId'], create:['accountId','name'],
+  view:['accountId'], create:['accountId','name','look'], look:['accountId','look'],
   start:['accountId','chart'], finish:['accountId','attempt','replay']
 }
 const descriptor = ['id','version','keys','duration','weapon','seed','algorithmVersion']
@@ -52,8 +53,8 @@ function keeperName(value) {
 export async function handleCharacter(request, env, identity) {
   if (!identity?.id) return error('sign_in',401)
   const path = new URL(request.url).pathname
-  const action = /^\/haven\/character\/(view|create|start|finish)$/.exec(path)?.[1]
-  if (!action) return error('not_found',404)
+  const action = /^\/haven\/character\/([a-z]+)$/.exec(path)?.[1]
+  if (!Object.hasOwn(fields,action)) return error('not_found',404)
   if (request.method !== 'POST') return error('method',405)
   const body = await boundedJson(request,action === 'finish' ? 65536 : 2048)
   if (!only(body,fields[action])) return error('invalid_request')
@@ -62,6 +63,8 @@ export async function handleCharacter(request, env, identity) {
     body.name = keeperName(body.name)
     if (!body.name) return error('invalid_name')
   }
+  if ((action === 'look' || Object.hasOwn(body,'look')) && !validLook(body.look))
+    return error('invalid_look')
   if (action === 'start' && (!only(body.chart,descriptor) || !selection(body.chart)))
     return error('invalid_chart')
   if (action === 'finish') {
@@ -124,7 +127,7 @@ export class HavenCharacter extends DurableObject {
     ctx.blockConcurrencyWhile(async () => ctx.storage.transactionSync(() => {
       this.sql.exec('CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY)')
       const {version} = this.sql.exec('SELECT COALESCE(MAX(version),0) AS version FROM schema_versions').one()
-      if (version > 2) throw Error('Unsupported keeper schema')
+      if (version > 3) throw Error('Unsupported keeper schema')
       if (!version) this.sql.exec(`
         CREATE TABLE keeper (
           slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL, name TEXT NOT NULL,
@@ -146,6 +149,11 @@ export class HavenCharacter extends DurableObject {
           SELECT enemy FROM codex WHERE json_extract(record,'$.clears') > 0;
         INSERT INTO schema_versions VALUES(2)
       `)
+      // Null preserves the original uncustomized portrait for old keepers.
+      if (version < 3) this.sql.exec(`
+        ALTER TABLE keeper ADD COLUMN look TEXT;
+        INSERT INTO schema_versions VALUES(3)
+      `)
     }))
   }
 
@@ -158,14 +166,18 @@ export class HavenCharacter extends DurableObject {
     // start or finish sees either the whole previous commit or none of it.
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now()
-      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints FROM keeper').toArray()[0]
+      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints,look FROM keeper').toArray()[0]
       if (action === 'create') {
         if (keeper) return error('already_created',409)
         const id = crypto.randomUUID()
-        this.sql.exec('INSERT INTO keeper(slot,id,name) VALUES(1,?,?)',id,body.name)
-        return reply({character:{id,name:body.name,version:1,revision:1,skillPoints:0,enemies:{}}})
+        this.sql.exec('INSERT INTO keeper(slot,id,name,look) VALUES(1,?,?,?)',id,body.name,body.look??null)
+        return reply({character:{id,name:body.name,look:body.look,version:1,revision:1,skillPoints:0,enemies:{}}})
       }
       if (!keeper) return action === 'view' ? reply({character:null}) : error('character_required',409)
+      if (action === 'look' && keeper.look !== body.look) {
+        keeper.look = body.look
+        this.sql.exec('UPDATE keeper SET revision=?, look=?',++keeper.revision,keeper.look)
+      }
       if (action === 'start') {
         // Starting a new duel retires the keeper's last unfinished attempt.
         this.sql.exec('DELETE FROM attempts WHERE finished IS NULL OR finished <= ?',now - retryWindow)
@@ -203,6 +215,7 @@ export class HavenCharacter extends DurableObject {
       }
       const rows = this.sql.exec('SELECT enemy,record FROM codex').toArray()
       const enemies = Object.fromEntries(rows.map(({enemy,record})=>[enemy,JSON.parse(record)]))
+      if (keeper.look === null) delete keeper.look
       return reply({character:{...keeper,version:1,enemies}})
     })
   }

@@ -16,6 +16,7 @@ export function keeperName(value,account=false) {
 
 const errors={
   invalid_request:'Check the details and try again.',
+  invalid_look:'Choose the colors and hairstyle again.',
   ceremony_expired:'Your passkey request expired. Start again.',
   verification_failed:'That passkey couldn’t be verified. Try signing in again.',
   already_registered:'That passkey already belongs to an account. Sign in with it instead.',
@@ -37,21 +38,26 @@ const unavailable='This browser needs passkey support to sign in. You can still 
 
 // The menu shares the same palette, figure and gear as the town. Rasterize
 // only when opened. No extra WebGL context or animation loop.
-function drawKeeper(ctx,canvas) {
+function drawKeeper(ctx,canvas,look) {
   const mod=name=>ctx.modules?.['haven/'+name+'.js']
   const raster=mod('spriteRaster'),actor=mod('citizenFigure'),portrait=mod('citizenPortrait')
   const palette=mod('spriteKeeper')?.keeperColors, artist=mod('citizenProps')
   if (!ctx.THREE || !raster || !actor || !palette || !portrait || !artist) return
+  const figure=mod('appearance')?.resolveLook?.(ctx,look)
   const {width,height}=canvas
-  const sheet=raster.createRaster(ctx.THREE,width,height,52,80,portrait.colors(palette,'keeper'))
+  const sheet=raster.createRaster(ctx.THREE,width,height,37,80,figure?.palette??portrait.colors(palette,'keeper'))
   try {
-    sheet.draw(actor.drawFigure,{role:'keeper',artist,portrait,heads:mod('headAtlas').createHeads(ctx),act:'idle',phase:.1,time:.68,
+    sheet.draw(actor.drawFigure,{role:'keeper',partner:false,artist,portrait,heads:figure?.heads??mod('headAtlas').createHeads(ctx),act:'idle',phase:.1,time:.68,
       effort:0,run:0,front:Math.SQRT1_2,side:Math.SQRT1_2,weapon:ctx.state?.havenSession?.weapon??'longsword'})
     canvas.getContext('2d')?.putImageData(new ImageData(
       new Uint8ClampedArray(sheet.texture.image.data.buffer),width,height),0,0)
     canvas.hidden=false
   } finally { sheet.texture.dispose() }
 }
+
+const tailor=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+  <path d="M3 21l4-1 12-12-3-3L4 17zM4 17l3 3M13 8l3 3M16 5l2-2a2.12 2.12 0 013 3l-2 2M4 3v6M1 6h6M17 15v6m-3-3h6"/>
+</svg>`
 
 const markup=`
   <button type="button" class="rp-close" aria-label="Close account">×</button>
@@ -84,17 +90,19 @@ const markup=`
     <div data-rp="signed" hidden>
       <div class="rp-owner">Signed in as <bdi></bdi></div>
       <div class="rp-keeper">
-        <canvas width="88" height="84" aria-hidden="true" hidden></canvas>
+        <canvas width="64" height="84" aria-hidden="true" hidden></canvas>
         <form data-rp="create" hidden>
           <label for="rh-keeper-name">Keeper name</label>
           <input id="rh-keeper-name" autocomplete="off" autocapitalize="words" spellcheck="false" dir="auto" maxlength="48" required>
-          <p class="rp-help">One keeper per account. Choose a name you’d like to keep.</p>
+          <button class="rp-tailor" id="rh-create-look" type="button" aria-haspopup="dialog" hidden>${tailor}Customize appearance</button>
+          <p class="rp-help">One keeper per account. Your name is permanent.</p>
           <button class="rh-gold" id="rh-create-keeper">Create keeper</button>
         </form>
         <div data-rp="keeper" hidden>
           <small>Bell keeper</small>
           <h3><bdi></bdi></h3>
           <div class="rp-details"></div>
+          <button class="rp-tailor" id="rh-edit-look" type="button" aria-haspopup="dialog" hidden>${tailor}Edit appearance</button>
         </div>
       </div>
       <p class="rp-help">Guest progress stays separate. Your guest journal and private songs stay on this device.</p>
@@ -108,10 +116,10 @@ const markup=`
   </div>
   <button type="button" class="rp-leave">Continue as guest</button>`
 
-export function createPassport(ctx,root,{changed}={}) {
+export function createPassport(ctx,root,{changed,customize}={}) {
   if (!passportAvailable() || ctx?.localRooms!==true || window.top!==window.self) return {
     get isOpen(){return false},get account(){return null},get character(){return null},
-    open(){},dispose(){},pad(){},refresh(){}
+    open(){},dispose(){},pad(){},refresh(){},async saveLook(){throw new Error(errors.sign_in)}
   }
   const styles=document.createElement('style')
   styles.textContent=ctx.sources['haven/passport.css']
@@ -126,6 +134,7 @@ export function createPassport(ctx,root,{changed}={}) {
   const create=byName('create'),keeper=byName('keeper'),retry=$('#rh-passport-retry')
   const signIn=$('#rh-signin'),all=$('#rh-signout-all')
   const displayName=$('#rh-account-name'),name=$('#rh-keeper-name')
+  const createLook=$('#rh-create-look'),editLook=$('#rh-edit-look')
   const status=$('.rp-status'),leave=$('.rp-leave'),close=$('.rp-close')
   const pk=globalThis.PublicKeyCredential
   const supported=!!(window.isSecureContext && pk?.parseCreationOptionsFromJSON &&
@@ -136,7 +145,7 @@ export function createPassport(ctx,root,{changed}={}) {
   let account=null,character=null,expiry,expiryTimer,sessionKey
   let disposed=false,busy=false,showRegistration=false,needsRefresh=true,challenge
   let queuedRefresh
-  let lastCheck=0,portraitDrawn=false
+  let lastCheck=0,portraitDrawn=false,draft
 
   async function post(path,body={},signal) {
     const timeout=new AbortController()
@@ -157,7 +166,9 @@ export function createPassport(ctx,root,{changed}={}) {
   }
   function publish(next,person,expiresAt) {
     if (disposed) return
-    const key=JSON.stringify([next?.id,next?.displayName,person?.id,person?.revision,person?.name])
+    const key=JSON.stringify([next?.id,next?.displayName,person?.id,person?.revision,person?.name,person?.look])
+    if (person || next?.id!==account?.id) draft=undefined
+    if (next?.id!==account?.id || person?.id!==character?.id || person?.look!==character?.look) portraitDrawn=false
     if (next?.id!==account?.id) {
       displayName.value=''
       name.value=keeperName(next?.displayName)
@@ -181,6 +192,7 @@ export function createPassport(ctx,root,{changed}={}) {
     signed.hidden=!ready
     create.hidden=!ready||!!character||needsRefresh
     keeper.hidden=!character
+    createLook.hidden=editLook.hidden=!customize||needsRefresh
     $('.rp-keeper').hidden=create.hidden&&keeper.hidden
     $('.rp-owner bdi').textContent=account?.displayName??''
     $('.rp-keeper h3 bdi').textContent=character?.name??''
@@ -194,7 +206,7 @@ export function createPassport(ctx,root,{changed}={}) {
       if (el!==close && el!==leave) el.disabled=busy||(!supported && guest.contains(el))
     }
     if (ready&&dialog.open&&!portraitDrawn) {
-      drawKeeper(ctx,$('canvas'))
+      drawKeeper(ctx,$('canvas'),character?.look??draft)
       portraitDrawn=true
     }
   }
@@ -228,14 +240,17 @@ export function createPassport(ctx,root,{changed}={}) {
       throw e
     }
   }
-  async function task(fn,progress) {
+  async function task(fn,progress,propagate=false) {
     if (disposed||busy) return
     busy=true
     show(progress)
     let message=''
     try { message=await fn() }
     catch (e) {
-      if (disposed) return
+      if (disposed) {
+        if (propagate) throw new Error(errors.sign_in)
+        return
+      }
       const code=typeof e.code==='string'?e.code:e.name
       if (code==='sign_in') {
         needsRefresh=true
@@ -244,6 +259,7 @@ export function createPassport(ctx,root,{changed}={}) {
       if (code==='already_created'||code==='already_signed_in') needsRefresh=true
       message=code==='invalid_name'?invalid(!account):
         Object.hasOwn(errors,code)?errors[code]:errors.unavailable
+      if (propagate) throw new Error(message)
     } finally {
       busy=false
       challenge=null
@@ -301,12 +317,44 @@ export function createPassport(ctx,root,{changed}={}) {
     if (!label) {show(invalid(false));name.focus();return}
     if (!account || character || busy || needsRefresh) return
     task(async()=>{
-      const {character:c}=await post('character/create',{name:label,accountId:account.id},events.signal)
+      const {character:c}=await post('character/create',{name:label,accountId:account.id,look:draft},events.signal)
       if (!c?.id || typeof c.id!=='string' || !keeperName(c.name)) throw error('unavailable')
       if (disposed) return
       publish(account,Object.freeze(c),expiry)
       sync?.postMessage('changed')
     },'Entering your keeper in the register…')
+  }
+  function checkLook(look) {
+    if (!ctx.modules?.['haven/appearance.js']?.validLook(look)) throw new Error(errors.invalid_look)
+    if (disposed || !account || needsRefresh) throw new Error(errors.sign_in)
+    if (busy) throw new Error('The register is updating. Please try again in a moment.')
+  }
+  async function saveLook(look,expectedKeeperId=character?.id) {
+    checkLook(look)
+    if (!character || character.id!==expectedKeeperId) throw new Error(errors.sign_in)
+    if (character.look===look) return
+    await task(async()=>{
+      const {character:c}=await post('character/look',{accountId:account.id,look},events.signal)
+      if (c?.id!==expectedKeeperId || c.look!==look || !keeperName(c.name) ||
+          !Number.isSafeInteger(c.revision) || c.revision<=character.revision) throw error('unavailable')
+      if (disposed) throw error('sign_in')
+      publish(account,Object.freeze(c),expiry)
+      sync?.postMessage('changed')
+      return 'Appearance saved.'
+    },'Saving your appearance…',true)
+  }
+  function editAppearance() {
+    if (!customize || busy || !account || needsRefresh) return
+    const owner=account.id,keeperId=character?.id
+    customize(character?.look??draft,async look=>{
+      // A sign-out or a creation in another tab invalidates this draft.
+      if (account?.id!==owner || character?.id!==keeperId) throw new Error(errors.sign_in)
+      if (keeperId) return saveLook(look,keeperId)
+      checkLook(look)
+      draft=look
+      portraitDrawn=false
+      show()
+    })
   }
   function signout() {
     if (!account || busy) return
@@ -340,6 +388,7 @@ export function createPassport(ctx,root,{changed}={}) {
   }
   register.onsubmit=e=>{e.preventDefault();authenticate('register')}
   create.onsubmit=e=>{e.preventDefault();submitKeeper()}
+  createLook.onclick=editLook.onclick=editAppearance
   $('#rh-register').onclick=()=>{
     if (!displayName.value) displayName.value=keeperName(ctx.state?.self?.name,true)
     showRegistration=true
@@ -386,6 +435,6 @@ export function createPassport(ctx,root,{changed}={}) {
     if (!busy && !dialog.open && Date.now()-lastCheck>60000) refresh()
   },{signal:events.signal})
   refresh()
-  return {open,pad,dispose,refresh,get restoring(){return !sessionKey},get isOpen(){return dialog.open},get account(){return account},
+  return {open,pad,dispose,refresh,saveLook,get restoring(){return !sessionKey},get isOpen(){return dialog.open},get account(){return account},
     get character(){return character}}
 }

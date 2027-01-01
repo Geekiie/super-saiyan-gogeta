@@ -1,6 +1,10 @@
 // Reedwake works in dyed wool, pitch and warm chalk. The keeper's ink,
 // edge lighting and travelling colors come straight from the fight rig.
 const cloth = {
+  oilskin:['31223b','7c3d2a','c88431','f7b83c','ffea87'],
+  tidepool:['14142c','232049','2d456a','4783a0','9ae0d8'],
+  madder:['34152e','62132a','a12428','e64626','ff9e4c'],
+  salt:['2f214d','6c4179','cb707a','ffd399','fffada'],
   saffron:['42243b','80412c','c27132','eb9c3f','ffdf81'],
   dye:['171633','282453','424784','6874a3','97b5d1'],
   moss:['1b2030','2f423a','5e723c','8f9c50','d0d281'],
@@ -20,6 +24,7 @@ const complexion = {
   rose:['a75858','d27e6a','efaa82','ffd1a0','f39788','a14a4d']
 }
 const locks = {
+  inkblue:['27194b','4a44a2','83acee'],
   strawberry:['783548','b74c3b','f48148'],
   silver:['584c63','958190','e5c7ac'],
   walnut:['482339','753935','b36241'],
@@ -30,6 +35,8 @@ const locks = {
 // The two sets of cloth ramps correspond to the garment and its facing.
 // Accessories and work clothes give each silhouette a different contour.
 const cast = {
+  finch:['oilskin','madder','umber','blueblack'],
+  dyer:['tidepool','salt','amber','inkblue'],
   tavi:['saffron','dye','amber','strawberry'],
   dessa:['plum','copper','ochre','mahogany'],
   cook:['moss','saffron','umber','blueblack'],
@@ -49,6 +56,10 @@ export function colors(keeperColors,role) {
     trim2:keeperColors.red,trim3:keeperColors.silk,trim4:keeperColors.fire,
     lash:'221527',iris:'153549',glint:'16857f',eyeWhite:'ffe4c7'}
   const style = cast[role]
+  if(role==='dyer')Object.assign(palette,{
+    stain:'52346b',trace:'6649a5',warp:'892e29',weft:'de5824',saffron:'ff9a27',sail:'ffdb64'})
+  if(role==='finch')Object.assign(palette,{
+    cord:'537277',twine:'9cbdaf',float:'fa532e',keel:'7d231e',flax:'ffe29a'})
   const tones=complexion[style?.[2]]??complexion.amber
   ;[palette.shade,palette.cheek,palette.skin,palette.light,palette.flush,palette.lip]=tones
   if (!Array.isArray(style)) return palette

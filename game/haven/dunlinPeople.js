@@ -3,8 +3,8 @@
 const {PI,sin,cos,round,min,max,abs,exp}=Math
 const scale=36
 const local='@keeper', guest='@partner'
-const roles=new Set(['pilot','dessa','cook','dog','tavi','trader','fishmonger','potter','passenger','orro','villager','eda'])
-const scales={keeper:1.72*scale/69,dog:.94,tavi:.82,cook:.95,trader:.93,passenger:.86,fishmonger:.9,pilot:.86}
+const roles=new Set(['pilot','dessa','cook','dog','tavi','trader','fishmonger','potter','passenger','orro','villager','eda','finch','dyer'])
+const scales={keeper:1.72*scale/69,dog:.94,tavi:.82,cook:.95,trader:.93,passenger:.86,fishmonger:.9,pilot:.86,finch:.95,dyer:.9}
 const byName={inga:'pilot',hob:'cook',kettle:'dog',bram:'trader',sella:'fishmonger',perrin:'potter',linn:'passenger',mile:'villager'}
 function style(actor) {
   const id=String(actor.id).toLowerCase()
@@ -70,8 +70,9 @@ export function createPeople(ctx,scene,camera) {
       }`)
   }
 
-  function add(id,role) {
-    const cloth=portrait.colors(id===guest?partnerColors:keeperColors,role)
+  function add(id,role,look) {
+    const style=look&&modules['haven/appearance.js']?.resolveLook(ctx,look)
+    const cloth=style?.palette??portrait.colors(id===guest?partnerColors:keeperColors,role)
     const sheet=createRaster(T,width,height,ox,oy,cloth)
     const image=sheet.texture
     const shade=new T.MeshLambertMaterial({map:image,emissiveMap:image,alphaTest:.5,
@@ -90,8 +91,8 @@ export function createPeople(ctx,scene,camera) {
     foot.renderOrder=2
     group.add(sprite,foot)
     const seed=stagger(String(id))
-    const pose={role,artist,portrait,heads,partner:id===guest,front:1,side:0,act:'idle',time:seed,phase:0,effort:0,run:0}
-    const actor={id,role,sprite,foot,sheet,pose,draw:role==='dog'?drawSpaniel:drawFigure,
+    const pose={role,artist,portrait,heads:style?.heads??heads,partner:id===guest,front:1,side:0,act:'idle',time:seed,phase:0,effort:0,run:0}
+    const actor={id,look,role,sprite,foot,sheet,pose,draw:role==='dog'?drawSpaniel:drawFigure,
       seed,frame:-1,cycle,ax:Infinity,az:Infinity,dir:0}
     actors.set(id,actor)
     return actor
@@ -106,7 +107,8 @@ export function createPeople(ctx,scene,camera) {
   function place(actor,id,role,dt,t,view) {
     if (!actor || !Number.isFinite(actor.x) || !Number.isFinite(actor.z)) return
     let o=actors.get(id)
-    if(o && o.role!==role) {remove(o);o=null}
+    const look=id===local?view.look:id===guest?view.partnerLook:undefined
+    if(o && (o.role!==role||o.look!==look)) {remove(o);o=null}
     const x=actor.x,z=actor.z,y=actor.y??view.ground?.(x,z)??0
     if(!Number.isFinite(y))return
     bound.center.set(x,y+.87,z)
@@ -114,7 +116,7 @@ export function createPeople(ctx,scene,camera) {
       if(o){o.sprite.visible=o.foot.visible=false;o.cycle=cycle}
       return
     }
-    o??=add(id,role)
+    o??=add(id,role,look)
     const {pose,sprite,foot}=o
     o.cycle=cycle
     sprite.visible=foot.visible=true

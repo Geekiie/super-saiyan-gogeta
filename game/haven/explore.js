@@ -48,7 +48,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
-    interact,journal,return:shortcut,map:folio&&openMap,saving:()=>books.saved,registered:()=>books.registered})
+    interact,journal,style:customize,return:shortcut,map:folio&&openMap,saving:()=>books.saved,registered:()=>books.registered})
   function bindKeeper(character) {
     const change=books.bind(character)
     if(!change)return
@@ -71,6 +71,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     hud.close()
     folio.open(journey.zone)
   }
+  function customize(){release();onAction('outfit')}
   function shortcut(){onAction(canWatch?'watch':'return')}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
@@ -132,6 +133,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (!flag) near=null
   }
   function receive(msg) {
+    if(msg.online===false)s.partnerLook=undefined
+    if(msg.op==='travel'&&mod('appearance').validLook(msg.look))s.partnerLook=msg.look
     if (msg.op==='travel' && msg.zone===journey.zone) {
       if (travel.receive(msg)) otherWeapon=msg.weapon
     } else if (msg.op==='travel'||msg.online===false) travel.receive(null)
@@ -143,7 +146,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     lastPacket=now
     stopped=idle
     const {x,z,yaw,speed}=player
-    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon})
+    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon,look:s.look})
   }
   function nearby(npcs) {
     if (journey.zone==='dunlin' && Math.hypot(travel.player.x-43,travel.player.z-6)<3.72)
@@ -197,6 +200,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     e.preventDefault()
     if (e.repeat) return true
     if (code==='Escape') hud.close()
+    else if (code==='KeyV'&&!hud.modal) customize()
     else if (code==='KeyM' && (!hud.modal || hud.reading)) openMap()
     else if (code==='KeyJ') journal()
     else if (hud.modal) {
@@ -212,6 +216,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (echo.isOpen) return echo.pad(b,prev)
     if (folio?.isOpen) return folio.pad(b,prev,dir)
     const fresh=i=>b[i]&&!prev[i]
+    if(fresh(4)&&!hud.modal)return customize()
     if (fresh(2)&&(!hud.modal||hud.reading)) return openMap()
     if (fresh(1)) return hud.modal?hud.close():shortcut()
     if (fresh(3)) return journal()
@@ -281,18 +286,19 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
       resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
-    people.update(dt,t,{...cast,
+    people.update(dt,t,{...cast,look:s.look,partnerLook:s.partnerLook,
       partner:spectator||view.peer?null:partner,reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && partner.z>=5.9 && Math.abs(partner.x-43)<3.85?.7:0,
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})
     duellists.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:camera.mark,
+      look:s.look,partnerLook:s.partnerLook,
       phase:spectator?'watching':view.phase,visible:journey.zone==='dunlin'&&(acting||player.x>=23),
       weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
       stance:spectator?clamp((spectator.age-.11)/.72):aim?.stance??0,
       fullCombo:spectator?.fullCombo??view.fullCombo})
     renderer.render(stage.scene,stage.camera)
     sound(player,sky,dt,playing)
-    hud.frame({player,partner,zone:journey.zone,near,invited:ensemble.invited,
+    hud.frame({player,partner,look:s.look,partnerLook:s.partnerLook,zone:journey.zone,near,invited:ensemble.invited,
       watch:sky.watch,pad:state.gamepad,watching:!!spectator,canWatch})
   }
   function dispose() {

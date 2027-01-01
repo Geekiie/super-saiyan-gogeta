@@ -3,7 +3,8 @@
 // arms follow the strides unless they are carrying something.
 const {sin,cos,abs,max,min,round,PI}=Math
 const wearApron = new Set(['dessa','cook','fishmonger','potter','eda'])
-const longCoat = new Set(['keeper','pilot','passenger','villager','trader'])
+const longCoat = new Set(['keeper','pilot','passenger','villager','trader','finch'])
+const longSkirt = new Set(['villager','passenger','dyer'])
 
 function foot({at,poly:p,line:l,dot:d},pose,sign) {
   const {front:f,side:s,drive,walk,run,stance,hipX,hipY,sit,role}=pose
@@ -13,7 +14,7 @@ function foot({at,poly:p,line:l,dot:d},pose,sign) {
   const stride=drive*sign*(11+4.5*run), lift=max(0,-sign*walk)*(6+6*run)
   const keeper=role==='keeper',wide=keeper||role==='trader'||role==='dessa'
   const step=pose.effort
-  const stanceWidth=wide?6:role==='passenger'||role==='villager'?4:5
+  const stanceWidth=wide?6:longSkirt.has(role)?4:5
   const resting=keeper?1-step:0
   const spread=stanceWidth*(1-s)+s*((wide?4:3)*(1-step)+resting)
   const heelX=round(sign*spread+stride*s+sit*(8*s)+s*resting)
@@ -22,7 +23,7 @@ function foot({at,poly:p,line:l,dot:d},pose,sign) {
   const kneeX=round((heelX+hip)*.5+s*(1.4+lift*.91+sit*8+resting*(sign>0?1.8:-1)))
   const kneeY=round((hipY+heelY)*.5-lift*.34-sit*5)
   at(0,0)
-  const stocking=role==='passenger'||role==='villager'||role==='potter'||role==='pilot'
+  const stocking=longSkirt.has(role)||role==='potter'||role==='pilot'
   // Taper the breeches to the knee, then leave a break before the boot
   // cuff. Interpolate along the shin so a lifted heel carries its cuff.
   const midX=hip*.33+kneeX*.67,midY=hipY*.33+kneeY*.67
@@ -55,7 +56,7 @@ function foot({at,poly:p,line:l,dot:d},pose,sign) {
 function skirt({at,poly:p,line:l,dot:d},pose) {
   const {role,hipX,hipY,front:f,side:s,swing,run,sit}=pose
   at(hipX,hipY)
-  const length=role==='villager'||role==='passenger'?20:role==='tavi'?8:longCoat.has(role)?13:wearApron.has(role)?9:7
+  const length=longSkirt.has(role)?20:role==='tavi'?8:longCoat.has(role)?13:wearApron.has(role)?9:7
   const drift=round(2*swing+run*4)
   const end=length-(sit?5:0)
   const train=round(9+6*s*run+1.6*swing)
@@ -88,7 +89,7 @@ function skirt({at,poly:p,line:l,dot:d},pose) {
   l('teal3',5,1,8,end-5)
   p('teal2',-5,-2,-1,0,-5,end-2,-train,end-3)
   l('teal3',-6,0,-train,end-4)
-  if(role==='passenger'||role==='villager'||role==='trader'){
+  if(longSkirt.has(role)||role==='trader'){
     l('trim3',-train,end-3,-6,end-1)
     l('trim3',-6,end-1,-1,end-4)
     l('trim3',-1,end-4,5,end-1)
@@ -99,6 +100,15 @@ function skirt({at,poly:p,line:l,dot:d},pose) {
       l('trim3',-5,4,-8,end-7)
       d('trim4',-8,end-8,2);d('trim4',-7,end-10,2)
     }
+  }
+  if(role==='finch') {
+    // A second, patched layer on the raincoat catches the sea wind.
+    p('teal3',-5,-2,1,-1,-1,9,-train+1,end-2)
+    l('teal4',-5,2,-train+2,end-3)
+    l('teal1',-train+2,end-2,-2,end)
+    l('teal4',1,3,3,end-4)
+    d('teal1',4,5,3,4); d('teal2',5,6,2,2)
+    d('teal4',5,5); d('teal4',4,8)
   }
   if(role==='eda'){
     // Scorched leather split into loops so she can kneel close to the kiln.
@@ -123,7 +133,7 @@ function skirt({at,poly:p,line:l,dot:d},pose) {
 
 function coat({at,poly:p,line:l,dot:d},pose) {
   const {role,sx,sy,swing,hipX,hipY,front:f,side:s,drive}=pose
-  const w=round((role==='cook'||role==='trader'?9:role==='passenger'||role==='villager'?7:8)-s*2)
+  const w=round((role==='cook'||role==='trader'?9:longSkirt.has(role)?7:8)-s*2)
   const k=role==='keeper',apron=wearApron.has(role),light=k||role==='cook'
   const belt=round((role==='cook'||role==='trader'?7:6)-s)
   const pale=light?'shell':'teal3',dark=light?'bone':'teal2',high=light?'ivory':'teal4'
@@ -290,6 +300,18 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
       y=sy+15+(act==='fold'?sin(time*3)*2:0)
     }
     if((role==='trader'||role==='fishmonger')&&tool){x=sx-11+3*s;y=sy+17}
+    if(role==='finch'){
+      const pull=act==='work'?5*work:0
+      x=sx+(tool?-8+10*s:8+5*s+pull)
+      y=sy+(tool?13:11-pull)
+      ex=x0+u*3+s*1.5; ey=sy+12
+    }
+    if(role==='dyer'){
+      const lift=act==='fold'||act==='work'?2*sin(time*3):0
+      x=sx+(tool?-6+10*s:7+7*s)
+      y=sy+(tool?15:11)-lift
+      ex=x0+u*2+s*2; ey=sy+12
+    }
     if(act==='work'){
       const inspect=max(0,sin(time*2))
       if(role==='potter'||role==='villager') y-=7*inspect
@@ -396,6 +418,10 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
     d('light',-2,-1,2,2)
     d('cheek',1,1)
     d('skin',-2,-2,4)
+    if(role==='dyer'){
+      d('stain',-2,1,4);d('trace',-2,0,2)
+      d('trace',1,-2)
+    }
   }
 }
 

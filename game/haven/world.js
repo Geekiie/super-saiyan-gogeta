@@ -62,11 +62,46 @@ export function createHaven(ctx) {
   const highway=mod('highway').createHighway(ctx,root)
   const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
   const explore=mod('explore').createExplore(ctx,root,s,ensemble,journeyAction)
+  const tailor=mod('tailor').createTailor(ctx,root,s)
+  const appearance=mod('appearance')
+  const defaultLook=state.self.slot===1?'110111':appearance.defaultLook
+  const guestKey='haven.appearance.1.'+(state.self.name||state.name||'Guest')
+  if(!s.guestStyle||s.guestStyle.key!==guestKey){
+    let saved
+    try{saved=JSON.parse(localStorage.getItem(guestKey))}catch{}
+    s.guestStyle={key:guestKey,look:appearance.validLook(saved?.look)?saved.look:null,
+      name:mod('passport').keeperName(saved?.name)}
+  }
+  function wear(person) {
+    s.look=person?(appearance.validLook(person.look)?person.look:defaultLook):s.guestStyle.look??defaultLook
+    s.alias=person?.name||s.guestStyle.name
+  }
+  wear(s.activeKeeper)
+  function dress(){
+    if(state.paused||s.selecting||ensemble.waiting||!['ready','town'].includes(s.phase))return
+    explore.release()
+    const person=passport?.character
+    if(passport?.restoring)return ctx.toast('Checking keeper register…')
+    if(passport?.account&&!person)return passport.open()
+    if(person)return tailor.open(s.look,look=>passport.saveLook(look,person.id),{help:'Saved to '+person.name+' in the keeper register.'})
+    const style=s.guestStyle
+    tailor.open(s.look,(look,name)=>{
+      if(passport?.account||s.guestStyle!==style)throw Error('Keeper changed. Reopen Character to continue.')
+      Object.assign(style,{name,look})
+      try{localStorage.setItem(guestKey,JSON.stringify({name,look}))}
+      catch{ctx.toast('Outfit kept for this visit. Storage unavailable.')}
+      wear()
+    },{name:style.name||mod('passport').keeperName(state.self.name)||'Keeper',
+      create:!style.look,help:'Saved on this browser for your lobby nickname.'})
+  }
+  root.querySelector('#rh-dress').onclick=dress
   const signIn=root.querySelector('#rh-passport')
   const passport=ctx.localRooms && mod('passport').passportAvailable()?
-    mod('passport').createPassport(ctx,root,{changed(account,character){
+    mod('passport').createPassport(ctx,root,{customize:tailor.open,changed(account,character){
       signIn.textContent=character?'My keeper':account?'Create keeper':'Sign in'
-      explore.bindKeeper(claims.remember(account,character))
+      const person=claims.remember(account,character)
+      explore.bindKeeper(person)
+      wear(person)
     }}):null
   if (passport) {
     signIn.hidden=false
@@ -115,6 +150,7 @@ export function createHaven(ctx) {
   }
   function journeyAction(action,{phrase=0}={}) {
     if (!current() || s.phase!=='town') return
+    if (action==='outfit')return dress()
     if (action==='alder') return explore.enterAlder()
     if (action==='resonator') return explore.enterVault()
     if (action==='watch') {
@@ -439,6 +475,7 @@ export function createHaven(ctx) {
   }
   function pad(buttons,prev,dir,x,y) {
     if (!current()) return
+    if (tailor.isOpen) return tailor.pad(buttons,prev)
     if (setlist?.isOpen) return setlist.pad(buttons,prev,dir)
     if (passport?.isOpen) return passport.pad(buttons,prev,dir)
     if (codex.isOpen) return codex.pad(buttons,prev,dir)
@@ -490,7 +527,7 @@ export function createHaven(ctx) {
   },{signal})
   state.havenPad=pad
   state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
-  state.havenModal=()=>tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen
+  state.havenModal=()=>tailor.isOpen||tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen
   state.havenPacket=m=>{
     if (m.op==='performance'||m.online===false) observer.receive(m)
     if (m.op==='travel' || m.online===false) explore.receive(m)
@@ -550,7 +587,7 @@ export function createHaven(ctx) {
       const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
-      hud.battle({stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
+      hud.battle({alias:s.alias,stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
         hint,total,mode:replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
       if (!s.frozen && pos>=s.until) {
         if (loop) launch(s.plan)
@@ -559,7 +596,7 @@ export function createHaven(ctx) {
     }
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
-    const view={phase:s.phase,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+    const view={phase:s.phase,blocked:tailor.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
       reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom,
@@ -587,6 +624,7 @@ export function createHaven(ctx) {
     records.dispose()
     observer.dispose()
     explore.dispose()
+    tailor.dispose()
     passport?.dispose()
     claims.dispose()
     codex.dispose()

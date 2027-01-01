@@ -2,6 +2,32 @@
 // All loops draw on the same palette raster as the hands holding them.
 export function drawKit({at,poly:p,line:l,dot:d},pose) {
   const {role,weapon,side,front,sx,sy,swing}=pose
+  if(role==='dyer'){
+    // The herringbone sweeps out from the clasp. Keep adjacent locks
+    // attached when the head turns to follow a passing keeper.
+    const {hx,hy,nod,time}=pose
+    const anchor=front<-.9?2:front<-.3?6:9
+    let x=hx-anchor,y=hy+Math.round(nod*4)+(front<-.9?4:-1)
+    for(let j=0;j<7;j++){
+      at(x,y)
+      const curl=j%2?1:-1
+      const w=j<4?4:3
+      p('ink',-w+1,-2,w-2,-2,w,1,1,5,-2,5,-w,2)
+      p('hair',2-w,-1,w-2,-1,w-1,1,0,4,-2,3,1-w,1)
+      p('lock',2-w,-1,curl,0,w-2,2,-1,2,1-w,1)
+      if(j%2===0)d('lustre',1-w,0,w-2)
+      // The tip lags behind the clasp as a gust passes down the braid.
+      const wind=Math.sin(time*2.3-j*.55)
+      x-=.68+side*.7+.48*j+.65*wind+.81*curl
+      y+=4.1-side*.55-.35*j+.26*j*wind
+    }
+    at(x+1,y-1)
+    l('ink',-1,0,3,2,4);l('gold',-1,-1,3,1,2);d('ivory',0,-1,2)
+    p('ink',-1,0,-6,3,-10,3,-5,6,-2,6,-3,8,2,4,2,2)
+    p('lock',-1,1,-5,4,-2,5,-1,6,1,3)
+    d('lustre',-3,3,2)
+    return
+  }
   if(role==='keeper'){
     // Sling the sword hilt near one shoulder. The hammer sits across the
     // shoulders. The two knives have short sheaths at the hip instead.
@@ -163,11 +189,77 @@ function ember({at,poly:p,line:l,dot:d},x,y,time){
   }
 }
 
+function net({at,poly:p,line:l,dot:d},x,y,side,time) {
+  // Three cork floats pull the top rope taut. Leave holes in the net so
+  // the cloth and boots can still be read behind the diamonds.
+  at(x,y)
+  const width=17-6*side
+  const pos=(i,j)=>{
+    const sag=Math.sin(i*Math.PI/4)
+    return [Math.round(i*width*.25-j*(.22+.17*side)+Math.sin(time*3-j*.7)*j*.23),
+      Math.round(sag*(2+.56*j)+j*4-i*.45)]
+  }
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    const a=pos(i,j),b=pos(i+1,j),c=pos(i,j+1),e=pos(i+1,j+1)
+    const knot=[(a[0]+e[0])/2,(a[1]+e[1])/2]
+    if(j===3&&i===3)continue
+    l('cord',...a,...knot);l('cord',...knot,...e)
+    l(j<2?'twine':'cord',...b,...knot);l('cord',...knot,...c)
+    if(j===0)l('flax',...a,...b)
+  }
+  for(let i=0;i<=4;i+=2){
+    const [u,v]=pos(i,0)
+    p('ink',u-2,v-2,u,v-4,u+3,v-2,u+3,v+2,u,v+3,u-2,v+1)
+    d('keel',u-1,v-2,3,4);d('float',u-1,v-2,3,2)
+    l('flax',u-1,v,u+1,v);d('ivory',u-1,v-2)
+  }
+}
+
+function sailcloth({at,poly:p,line:l,dot:d},x,y,side,swing) {
+  at(x+5-side*2,y-2,.1*swing-.085)
+  p('ink',-10,-3,-8,-8,0,-7,6,-9,12,-6,11,3,9,5,-6,6,-10,3)
+  p('warp',-9,-3,-7,-7,0,-6,6,-8,11,-5,10,3,8,4,-6,5,-9,3)
+  p('weft',-9,-3,-7,-6,0,-5,6,-7,10,-5,10,1,6,3,-5,4,-9,2)
+  p('saffron',-9,-4,-7,-7,1,-6,6,-8,10,-5,6,-5,1,-2,-7,-2)
+  l('sail',-7,-6,1,-5);l('sail',2,-5,6,-7)
+  l('ivory',-4,-6,-1,-6);l('warp',-4,0,8,-3)
+  l('saffron',-5,1,5,-1,2);l('sail',-4,2,2,1)
+  // Sailmaker's double stripe and a dog-eared fold slipping from the roll.
+  p('ink',2,-5,9,-6,9,4,9,11,5,10,3,12,1,6)
+  p('weft',3,-4,8,-5,8,4,8,10,5,9,4,10,2,6)
+  p('saffron',3,-4,7,-5,6,2,7,8,4,9,3,4)
+  l('sail',3,-4,7,-5);l('ivory',3,4,7,3);l('ivory',4,6,7,5)
+  d('stain',5,0,2,2);d('trace',5,0)
+  l('bark',-4,-6,-4,4,2);l('ropeLight',-4,-6,-4,3)
+}
+
 export function drawProp(brush,pose,hand) {
   const {at,poly:p,line:l,dot:d}=brush
   const {role,act,swing,side,front,time,work}=pose
   const {x,y,sign}=hand
   const tool=sign<0
+  if(role==='finch'){
+    if(tool){
+      net(brush,x,y,side,time)
+      if(act==='work'){
+        // Follow the thread to the shuttle as the other hand pulls it free.
+        at(x,y)
+        l('twine',17-6*side,-2,16-5*side+5*work,-2-5*work)
+      }
+    }
+    else if(act==='work'||act==='idle'){
+      // Pass the twine through a split wooden shuttle.
+      at(x,y,-.3-work*.52)
+      p('ink',-2,-7,0,-10,2,-7,2,5,0,7,-2,5)
+      l('rope',0,-7,0,5,2);l('flax',0,-7,0,-3)
+      d('cord',-1,-5,3,2)
+    }
+    return
+  }
+  if(role==='dyer'){
+    if(tool)sailcloth(brush,x,y,side,swing)
+    return
+  }
   if(role==='eda'){
     if(tool)sieve(brush,x,y,time,act)
     else if(act==='offer')ember(brush,x,y,time)

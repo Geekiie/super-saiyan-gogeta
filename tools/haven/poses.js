@@ -21,7 +21,8 @@ const tasks={
   tavi:['sit','work','offer'],dessa:['chisel','listen'],pilot:['wave','bow','work'],
   cook:['tap','talk'],passenger:['fold','listen','offer','wave'],trader:['work','offer'],
   fishmonger:['offer','work','wave'],potter:['listen','work'],orro:['work','wave'],
-  villager:['work','talk'],eda:['offer','work'],dog:['sniff','listen','wave']
+  villager:['work','talk'],eda:['offer','work'],dog:['sniff','listen','wave'],
+  finch:['work','offer'],dyer:['fold','work','offer']
 }
 
 // The principal silhouette must span from the head to the planted boot.
@@ -87,6 +88,9 @@ export async function auditPoses({atlas=new URL('../../game/haven/heads.json',im
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,50)
   camera.position.set(0,1,5)
   const sources={'haven/heads.json':await readFile(atlas,'utf8')}
+  const available=JSON.parse(sources['haven/heads.json'])
+  // Old atlases from before Latch still support comparison sheets.
+  const cast=Object.entries(tasks).filter(([id])=>!['finch','dyer'].includes(id)||available[id])
   const sheets=new WeakMap(),scratch={}
   const modules={
     'haven/headAtlas.js':headAtlas,'haven/spriteKeeper.js':spriteKeeper,
@@ -145,7 +149,6 @@ export async function auditPoses({atlas=new URL('../../game/haven/heads.json',im
         // of the run cycle into the 1.66 m walk, making a 1.7175 m stride.
         ['idle',0,.1],['walk',3.2,1.7175/(8*3.2)],['run',5.6,2.35/(8*5.6)]
       ])batch(['@keeper','@partner'].map(id=>({id,dir,weapon,action})),speed,dt)
-      const cast=Object.entries(tasks)
       const actions=cast.map(([id,list])=>[id,[...new Set([...list,'talk','idle'])]])
       for(let j=0;j<Math.max(...actions.map(([,list])=>list.length));j++){
         batch(actions.filter(([,list])=>list[j]).map(([id,list])=>({id,dir,action:list[j]})),0,.1)
