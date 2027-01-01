@@ -1,208 +1,167 @@
-// Mile • Millstone-pink primrose on a saffron ribbon. Twin walnut braids.
-const palette = {
-  i: '#201229', n: '#3d1931', a: '#572235', b: '#873932', c: '#b5533a',
-  d: '#f4945d', s: '#b9614b', f: '#dd8d60', p: '#94414a', u: '#d76b57',
-  h: '#ffc782', m: '#79293c', o: '#48172c', q: '#9b3542', w: '#ffe1bc',
-  r: '#b41e47', t: '#f23d52', l: '#ff8b83', g: '#ffbd43', e: '#fff29b'
+// Mile • Walnut plaits tied in saffron. Primrose picked at the mill.
+const palette={
+  i:'#190e24',n:'#38182f',a:'#602137',b:'#973335',c:'#ce5038',
+  d:'#fe9365',s:'#be5b43',f:'#e89465',p:'#913c46',
+  m:'#77243e',r:'#b41e47',t:'#fa4052',l:'#ff9990',
+  g:'#ffb434',e:'#fff298'
+}
+const skin='f'
+// Chin and temples share the pivot of the full-body sprites. Close the
+// eyes with a single two-pixel stroke at the bottom of each iris.
+const row=s=>s.padEnd(32,'.')
+const cel=(y,lines)=>[...Array(y).fill(''),...lines,...Array(32-y-lines.length).fill('')].map(row)
+const blink=(base,near,far)=>{
+  const copy=[...base]
+  for(let y=19;y<=21;y++) {
+    let s=base[y]
+    for(const x of far?[near,far]:[near]){
+      s=s.slice(0,x)+(y===21?'ii':skin+skin)+s.slice(x+2)
+    }
+    copy[y]=s
+  }
+  return copy
 }
 
-const front = [
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '.............nnnnnn.............',
-  '..........nnnbccbbannn..........',
-  '........nncddccbbbbbbban........',
-  '.......ncbbbggeeeeggcbban.......',
-  '......ncbggbbbbbbbbbeggban......',
-  '.....nnrgabccbbbbbbaabagnn......',
-  '....nltlnbcddccbcbbbabaaain.....',
-  '...nrletltbcbcbccdbbbbabaan.....',
-  '...nltgerrbbbabbcbbbaabbbai.....',
-  '....nrrrnbbaaaabbbaannabban.....',
-  '.....nnaabbanabaaaannsaabbi.....',
-  '.....iaabbaannspppppssnaabi.....',
-  '.....inabansssffffffsssnani.....',
-  '.....iaaanpiiinsfffsniiipai.....',
-  '.....napnanwiofffffwoifnani.....',
-  '.....iafpanwqqfffffwqqfnani.....',
-  '....inspanffhffffffffhfspni.....',
-  '...ncbainnsuufffffffuusniaani...',
-  '...ibanainnsffffffffffniabcbi...',
-  '..nabbaniinnsffpmmffsnianabni...',
-  '..iaccbaniinnsfffffsniinabbi....',
-  '...nababni..nnpssspn..inaacbi...',
-  '..ibbaaai.....nnnn....inbbaai...',
-  '..iabcbni..............ianbbi...',
-  '...iaaai...............incbai...',
-  '...ibgani..............iagbi....'
-]
-
-const quarter = [
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '..............nnnnnn............',
-  '...........nnnbccbbannn.........',
-  '.........nncddccbbbbbbban.......',
-  '........ncbbbbbggeeeeecban......',
-  '.......ncbcbgggbbbbbbgggbn......',
-  '......ncbnrggbbbccbbbaaagnn.....',
-  '.....nbbnltlnbcddccbcbbabain....',
-  '.....nanrletltbcbcbccdbbbban....',
-  '.....nanltgerrbbbabbcbbbaabi....',
-  '.....nabnrrrnbbaaaabbbaannbi....',
-  '.....nabinnaabbanabaaaannpai....',
-  '.....nabaaabbaannspppppssnai....',
-  '.....inabaababansssffffffsni....',
-  '.....ianaanapnpiiiisffsiiini....',
-  '.....nabbfspnnfswoiffffiofn.....',
-  '.....iabapsfanfswqqffffqqfn.....',
-  '....inaaaapsansfhffffffhffsn....',
-  '...ncbabaainnsfuuffffffusni.....',
-  '...ibanaainnnsffffffffffnani....',
-  '..nabbanii..nnsffffmpffsnibai...',
-  '..iaccbani...nnsfffffsniianbi...',
-  '...nababni.....nnpsspniiabcai...',
-  '..ibbaaai........nnnn..inabbi...',
-  '..iabcbni...............naabi...',
-  '...iaaai................icbai...',
-  '...ibgani...............iagai...'
-]
-
-const side = [
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '..............nnnnnn............',
-  '...........nnnbccbbannn.........',
-  '.........nncddccbbbbbbban.......',
-  '........ncbcbcbbbbgggeegbn......',
-  '.......nbcbcccbbbgcbbaabbgn.....',
-  '......nbbbccbbbggrabbccbaann....',
-  '.....nabbbbbbggrlnbcddcbbaain...',
-  '.....nababbbgnltltbbccbcdcbbi...',
-  '.....nabbabgnrletrtbbabbcbaai...',
-  '.....naaabannltgrrbbbaaaabbai...',
-  '.....naaabaanrrrnbbaaaaannai....',
-  '.....naabbbaannnabbbbbanppni....',
-  '.....inabbbabbbaaabbbanssssn....',
-  '.....iaaanabbanpnaabapiiiisn....',
-  '.....nabbbabbfsfpnaafswiofn.....',
-  '.....iababaabpsffnaafswqqfn.....',
-  '....inacbbabanpssansfffhffpn....',
-  '....ibbbabaaaannnnpsuuffffn.....',
-  '...ianaaaanini..nssfffffsn......',
-  '...iaccbani......nssfffmpn......',
-  '...nabbabni........nssfffn......',
-  '..ibaaaani...........npsn.......',
-  '..iabccbai............nn........',
-  '...naabani......................',
-  '...icbaai.......................',
-  '....iagai.......................'
-]
-
-const turn = [
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '.............nnnnnn.............',
-  '..........nnnbccbbannn..........',
-  '........nncddccbbbbbbban........',
-  '.......ncbcbcbbcccbbbbban.......',
-  '......nbbbccbbbcccbbaaaabn......',
-  '.....nabbbccbbbbbababbbgggn.....',
-  '.....nabbaaabbbabbbbgggbain.....',
-  '.....nababbbabbabbbgnltrbbi.....',
-  '.....naabcbbaabbbagnrletlti.....',
-  '.....inabccbaaabbanltgerrbi.....',
-  '.....iinaabcbaabbaanrrrnani.....',
-  '.....iaaaaabcaabbbaannnabai.....',
-  '.....inbbaabbaaaabbbbaaabai.....',
-  '.....iabababbaaanabbbannbai.....',
-  '.....inaabbcbaaaanaaafspni......',
-  '.....ianabbaaanaannapsffi.......',
-  '.....inaabaaaniaaabnpsfni.......',
-  '.....ibbbanaaiaabcbaanni........',
-  '.....iaaaaaininacbbabani........',
-  '....iabbcbai.iinaabaabani.......',
-  '....inacbbai......inbcbbni......',
-  '....nabbaani.......iaabaani.....',
-  '...ibbaaaani........inbccai.....',
-  '...iaccbbai.........iaabani.....',
-  '....naabani..........iaabni.....',
-  '....iaagbi............iagi......'
-]
-
-const back = [
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '................................',
-  '.............nnnnnn.............',
-  '..........nnnbccbbannn..........',
-  '........nncddccbbbbbbban........',
-  '.......ncbbcccbbbcccbbban.......',
-  '......ncbccbbbbbbccbbbaaan......',
-  '.....ncbccbbbbabbaabbcbbbnn.....',
-  '....nltlnabbaabaabaabbcbbai.....',
-  '...nrletltbbabbnaabbbbcbcai.....',
-  '...nltgerrbbabcnaabccbabbai.....',
-  '....nrrrnabbccbnaabbcbabbai.....',
-  '.....inaabbbbaanbaabbbbaani.....',
-  '.....ianaaabbbanaaabbbbaani.....',
-  '.....inabaabbaanababbaabani.....',
-  '.....iaaaabbbaanabbcbbaaani.....',
-  '.....iabbaabbaninabbbaaabni.....',
-  '....inacbbaaiabaabbaiaaaaani....',
-  '....iabaccaniiaaaaainabbcbbi....',
-  '....ianaaaaniinaaaaiinaabbaai...',
-  '....iaaabaai..iiiii.inaabbaai...',
-  '...nabbabani........iabbaaani...',
-  '...iacccbani........inabcbbai...',
-  '....naabbai..........inabbbai...',
-  '...iaababni..........iabaaani...',
-  '...iaccbai............ibcbbai...',
-  '....naaani............iaaaai....',
-  '....iagai..............iagai....'
-]
-
-const blinkFront = [
-  ...front.slice(0, 19),
-  '.....iaaanpssssfffffsssspai.....',
-  '.....napnanfsfffffffssfnani.....',
-  '.....iafpanpiiiffffiiipnani.....',
-  ...front.slice(22)
-]
-
-const blinkQuarter = [
-  ...quarter.slice(0, 19),
-  '.....ianaanapnpssssfffssspni....',
-  '.....nabbfspnnfsffffffffsfn.....',
-  '.....iabapsfanfsiiifffsiifn.....',
-  ...quarter.slice(22)
-]
-
-const blinkSide = [
-  ...side.slice(0, 19),
-  '.....iaaanabbanpnaabapsssssn....',
-  '.....nabbbabbfsfpnaafsfffsn.....',
-  '.....iababaabpsffnaafsiiifn.....',
-  ...side.slice(22)
-]
-
-export default { palette, frames: { front, quarter, side, turn, back, blinkFront, blinkQuarter, blinkSide } }
+const front=cel(6,[
+  '.............nnnnn',
+  '..........nnnbcccannn',
+  '.........nbcddccbbbbbn',
+  '........ncbcbgggeeggbbn',
+  '.......ncgggbbbbbbbaagn',
+  '......inrgabccdbbbbaabgn',
+  '.....inltlnbddcbbcbabani',
+  '.....nletltbbbcbcdbbabai',
+  '.....nltgrrbbcbccbabbabi',
+  '......nrrrnabcbcbnaaaabi',
+  '.......nnnabcbbanpaanabi',
+  '.......nabbannsfffpnaabi',
+  '.......nabpnpsffffffpsai',
+  '.......inansifffffiffani',
+  '......insnffifffffifffni',
+  '......innpsfnfffffnffsni',
+  '.....inabnpsfffffffffnai',
+  '.....icbaanisfffmffsnabbi',
+  '.....iaaaani.npsffsninabni',
+  '....ibcbban...nsfsn.inaabi',
+  '....inaabni...innni..ncbbi',
+  '.....icbbni...ipspi..iaani',
+  '.....inaai............nabi',
+  '......nabi............igi',
+  '......igi..............i',
+  '.......i'
+])
+const quarter=cel(6,[
+  '..............nnnnn',
+  '...........nnnbcccannn',
+  '..........nbcddccbbbbbn',
+  '.........ncbcbcbgggeeegn',
+  '........ncbbbgggbbbbaagni',
+  '.......ncbbnrgbbccbbbaabi',
+  '......ncbbnltlnbddcbbbabi',
+  '......nbanletltbbbcbccbbi',
+  '......nbanltgrrbbcbcaabbi',
+  '......naaannrnabcbcbbaaai',
+  '......nabaannabcbbanpaabi',
+  '......naabbabbbannsfffpsi',
+  '......inabababansssfffpni',
+  '......inanssnaffiffffiffi',
+  '......inabfsnaffiffffiffi',
+  '......iabpssnaffnffffnffi',
+  '.....inabcbannpsfffffffn',
+  '.....inacbni..npsfffmffn',
+  '.....inaaabi..ipnpsffsn',
+  '....inabban...ipsnsfsnni',
+  '....inacbbi...ipspnnnibi',
+  '.....inaani...ipspi..inbi',
+  '......icbni...........igi',
+  '......inani............i',
+  '.......igi',
+  '........i'
+])
+const side=cel(6,[
+  '.............nnnnn',
+  '..........nnnbccbbann',
+  '.........nbcdddccbbbbn',
+  '........ncbbcccbbgggegn',
+  '.......ncbbbbbgggbbaaagn',
+  '......inabbbnrgabccbbban',
+  '......ncbbagnltlnbddcbbni',
+  '......nbanrletltbbbcbcbbi',
+  '......nbanltgrrbbcbcaabi',
+  '......naaannrnabcbcbbaai',
+  '......nabaannabcbbanpnn',
+  '......naabbabbbabbanfsn',
+  '......inababbabaanaffsn',
+  '......inabbanssanbffifn',
+  '......inabaanfsnanffifn',
+  '......iabaaansfnasffnfsn',
+  '.....inacbbaannnpsffffn',
+  '.....ibbbabni.ipnpsffmn',
+  '.....inaabni..ipppnpsfn',
+  '.....inbcbi...ipspnsfn',
+  '.....inaani...ipspinn',
+  '.....incbbi...ipspi',
+  '......iaani',
+  '......inabi',
+  '.......igi',
+  '........i'
+])
+const turn=cel(6,[
+  '.............nnnnn',
+  '..........nnnbccbbann',
+  '.........nbcdddccbbbbn',
+  '........ncbbcccbbbcbbbn',
+  '.......ncbbbbbabbgggeeai',
+  '......inabbbbabgggbbaagi',
+  '......ncbbabbggnrgaababi',
+  '......nbabbbbbnltlncbbni',
+  '......nbaabbbrletltbbbai',
+  '......nabbbbalgrrrbabaai',
+  '......nabaabbanrrnbaaai',
+  '......naabbabbbabbanpai',
+  '......inababbabaanaffni',
+  '......inabbaanaaanpssni',
+  '......inabaanaabannpni',
+  '......iabaaanaabbanii',
+  '.....inacbbaainacbbni',
+  '.....ibbbabniiabbbani',
+  '.....inaabni..inaabbi',
+  '.....inbcbi...ipaabani',
+  '.....inaani...ipnabcbi',
+  '.....incbbi...ipinaani',
+  '......iaani......inbi',
+  '......inabi.......igi',
+  '.......igi',
+  '........i'
+])
+const back=cel(6,[
+  '.............nnnnnn',
+  '..........nnnbccbbann',
+  '.........nbcdddccbbbbn',
+  '........ncbbcccbbbcbbbn',
+  '.......ncbbbbbabbcccbbai',
+  '......inabbbbabbbcbbaabi',
+  '.....inltlnabbnababbabni',
+  '.....nletltbbbnabaaabbai',
+  '.....nltgrrbbbnabbbabaai',
+  '......nrrrbbcbnabbccbabi',
+  '.......naaabbanaabbbaani',
+  '.......nababbanabbbaaabi',
+  '.......inabaaanabbaaabni',
+  '......inaabbaanaaaabaani',
+  '......inabaaniaaaninaabni',
+  '.....inbcbbni.iii.inacbbi',
+  '.....iaaaani..ipppiinaabi',
+  '.....icbbani..ipppi.nbcbi',
+  '.....inaabni..ipppi.iaani',
+  '.....inbcbi...ipspi.inabi',
+  '.....inaani...ipspi..nabi',
+  '......icbi....ipspi..igi',
+  '......inbi............i',
+  '......igi',
+  '.......i'
+])
+const blinkFront=blink(front,12,18)
+const blinkQuarter=blink(quarter,16,21)
+const blinkSide=blink(side,19)
+export default {palette,frames:{front,quarter,side,turn,back,blinkFront,blinkQuarter,blinkSide}}

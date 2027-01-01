@@ -5,7 +5,8 @@ export function drawKit({at,poly:p,line:l,dot:d},pose) {
   if(role==='keeper'){
     // Sling the sword hilt near one shoulder. The hammer sits across the
     // shoulders. The two knives have short sheaths at the hip instead.
-    at(sx-2,sy+10,.75-.2*side+.05*swing)
+    // Carry the pommel behind the nape, leaving the profile unobstructed.
+    at(sx-2,sy+10,-.75+.2*side+.05*swing)
     if(weapon==='daggers'){
       for(let i=-1;i<=1;i+=2){
         at(sx+8*i,sy+16,-i*.39)

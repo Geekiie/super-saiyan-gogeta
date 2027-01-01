@@ -43,7 +43,7 @@ function drawKeeper(ctx,canvas) {
   const palette=mod('spriteKeeper')?.keeperColors, artist=mod('citizenProps')
   if (!ctx.THREE || !raster || !actor || !palette || !portrait || !artist) return
   const {width,height}=canvas
-  const sheet=raster.createRaster(ctx.THREE,width,height,52,73,portrait.colors(palette,'keeper'))
+  const sheet=raster.createRaster(ctx.THREE,width,height,52,80,portrait.colors(palette,'keeper'))
   try {
     sheet.draw(actor.drawFigure,{role:'keeper',artist,portrait,heads:mod('headAtlas').createHeads(ctx),act:'idle',phase:.1,time:.68,
       effort:0,run:0,front:Math.SQRT1_2,side:Math.SQRT1_2,weapon:ctx.state?.havenSession?.weapon??'longsword'})
@@ -84,7 +84,7 @@ const markup=`
     <div data-rp="signed" hidden>
       <div class="rp-owner">Signed in as <bdi></bdi></div>
       <div class="rp-keeper">
-        <canvas width="88" height="78" aria-hidden="true" hidden></canvas>
+        <canvas width="88" height="84" aria-hidden="true" hidden></canvas>
         <form data-rp="create" hidden>
           <label for="rh-keeper-name">Keeper name</label>
           <input id="rh-keeper-name" autocomplete="off" autocapitalize="words" spellcheck="false" dir="auto" maxlength="48" required>
