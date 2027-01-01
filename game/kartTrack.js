@@ -32,7 +32,10 @@ export function createKartTrack(T,scene) {
   const curve=new T.CatmullRomCurve3(points,true)
   curve.arcLengthDivisions=2400
   curve.updateArcLengths()
-  const length=curve.getLength(),pads=[.15,.38,.625,.82]
+  const length=curve.getLength(),pads=[
+    {at:.15,side:-4.8},{at:.38,side:4.4},{at:.625,side:-3.8},{at:.82,side:5.1}
+  ]
+  for(const p of pads) {p.half=1.9;p.depth=3.8}
   const wrap=t=>t-Math.floor(t)
   function frame(t) {
     const p=curve.getPointAt(wrap(t)),d=curve.getTangentAt(wrap(t))
@@ -160,7 +163,7 @@ export function createKartTrack(T,scene) {
   sea.position.y=-3.4
   sea.rotation.x=-PI/2
   scene.add(sea)
-  const arrows=texture(512,256,(c,w,h)=>{
+  const arrows=texture(128,256,(c,w,h)=>{
     c.fillStyle='#005fff'; c.fillRect(0,0,w,h)
     for(let i=0;i<4;i++)for(let j=-1;j<3;j++) {
       c.beginPath()
@@ -173,7 +176,7 @@ export function createKartTrack(T,scene) {
   })
   arrows.wrapT=T.RepeatWrapping
   const boost=new T.MeshBasicMaterial({map:arrows})
-  for(const p of pads)ribbon(-8.99,8.99,.032,boost,1,p-5/length,p+5/length,10)
+  for(const p of pads)ribbon(p.side-p.half,p.side+p.half,.032,boost,1,p.at-p.depth/length,p.at+p.depth/length,10)
   const start=frame(0)
   for(let row=0;row<2;row++)for(let i=0;i<24;i++)box(start,(row+i)%2?white:ink,(i-11.5)*.75,.018,2.25+.75*row,.75,.032,.75)
   for(let row=0;row<4;row++)for(const s of [-1,1]){

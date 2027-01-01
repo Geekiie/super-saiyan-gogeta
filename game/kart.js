@@ -73,9 +73,14 @@ function drive(car,keys,track,pads,rival,dt,time) {
       k.angle=k.slip=-sign*.14
     }
     k.dist=Math.min(length*laps,old+speed*Math.cos(k.slip)*h/clamp(1-bend*k.side,.82,1.18))
+    const along=k.dist%length
     for(const pad of pads) {
-      const line=(Math.floor(old/length)+pad)*length
-      if(old<line && k.dist>=line) k.turbo=1.32
+      const line=pad.at*length
+      const id=Math.floor(k.dist/length)+pad.at
+      if(k.pad!==id && Math.abs(along-line)<=pad.depth && Math.abs(k.side-pad.side)<=pad.half) {
+        k.pad=id
+        k.turbo=1.32
+      }
     }
     // Compare metres directly. Dividing the finish distance by the lap
     // length can round the third crossing down to 2.9999999999999996.
