@@ -465,6 +465,23 @@ const sailHouse=[
   '..ba..ba...ba..ba',
   '.MhaL.ha..Lha.Mha',
   '...J...J....J...J']
+const wing=[
+  'h.....................h',
+  'hh...................hh',
+  '.hMh......h.h......hMh',
+  '.hNLh....hLhLh....hLNh',
+  '..hNJLhhhJLNLJhhhLJNh',
+  '..hJNJLLjhNMNhjLLJNHh',
+  '...hMJLNhwhJhwhNLJMh',
+  '....hJLhHjMLMjHhLJh',
+  '.....hhHjsNMNsjHhh',
+  '.......hhHJMJHhh',
+  '.........hhJhh',
+  '...........h',
+  '...........hrw',
+  '............hs',
+  '.............hh.h',
+  '...............h']
 const lanternLoft=[
   '........a',
   '........asttu',
@@ -807,6 +824,7 @@ function flourish(layer,page,terrain) {
     for(const {x,z,d,style} of terrain.houses)place(x,z+d/2,style%2?stilt:sailHouse,tiles[style],x>0)
     if(seen('gantry'))place(-11,6,netRack)
     if(seen('loft'))place(23,-10.25,lanternLoft)
+    if(seen('windray'))place(23,-17.5,wing)
     if(seen('skiff'))place(-19.8,-9,ferryboat)
     if(seen('finch'))place(-13,-6,floats)
     if(seen('dyer'))place(9,10,dyeRack)
@@ -926,7 +944,7 @@ function namePlaces(frame,page,project) {
     busy.push({x,y,dx:19,dy:19})
   }
   const priority=['tavern','mill','tower','ferry','causeway','wick','market','orchard','kiln','seam','sluice','eyrie','spoons',
-    'exit','skiff','loft','arch','gantry','ledge']
+    'windray','exit','skiff','loft','arch','gantry','ledge']
   const order=id=>priority.includes(id)?priority.indexOf(id):priority.length
   // Place the names of larger districts first. At phone sizes the complete
   // field index remains available to assistive technology.
@@ -935,7 +953,7 @@ function namePlaces(frame,page,project) {
     if(pixel<2.5&&landmarks.length>6&&['dessa','tavi','eda'].includes(item.id))continue
     if(pixel<1.8&&landmarks.length>5&&item.id==='finch')continue
     const anchor=project(item)
-    const step=({ferry:24,market:5,wick:2,lock:4,eda:4,skiff:7,arch:-48,dyer:3,gantry:3,loft:3})[item.id]??1
+    const step=({ferry:24,market:5,wick:2,lock:4,eda:4,skiff:7,arch:-48,dyer:3,gantry:3,loft:3,windray:-22})[item.id]??1
     const label=document.createElement('span')
     label.textContent=item.name
     available.append(label)

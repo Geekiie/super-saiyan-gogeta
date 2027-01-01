@@ -108,6 +108,7 @@ try {
   assert.equal(await heading.innerText(),'Latch')
   assert.equal(await page.locator('.rf-sheets button').count(),3)
   assert.match(await page.locator('.rf-image').getAttribute('aria-label'),/Dunlin/)
+  assert.doesNotMatch(await page.locator('.rf-image').getAttribute('aria-label'),/The Windray/)
   await capture('salt-road')
   await page.evaluate(()=>{
     folio.close()
@@ -131,6 +132,7 @@ try {
     folio.open('latch')
   })
   assert.match(await page.locator('.rf-image').getAttribute('aria-label'),/Hidden ledge/)
+  assert.match(await page.locator('.rf-image').getAttribute('aria-label'),/The Windray/)
   await capture('latch')
   await page.keyboard.press('l')
   await capture('latch-art')
