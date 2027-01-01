@@ -309,8 +309,16 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         a.lastHit = !!r.hit
       }
     }
-    if (a.fireAge > 8.5 || (!remote && a.contact != null && a.fireAge-a.contact > duration)) {
-      if (!remote) {send({type:'stop'}); v.cooldown=.24}
+    // Only use the longer ray to decide whether to keep casting. Damage
+    // still requires the moving front to reach the fighter.
+    if (!remote) {
+      const onCourse=r.hit || (target && !r.blocked && trace(path,48,target,radius,obstacles).hit)
+      if (onCourse) a.offTarget=0
+      else a.offTarget=(a.offTarget||0)+dt
+    }
+    const missed=!remote && (r.blocked || reach>=48 || (a.fireAge>=.42 && a.offTarget>=.14))
+    if (missed || a.fireAge > 8.5 || (!remote && a.contact != null && a.fireAge-a.contact > duration)) {
+      if (!remote) {send({type:'stop'}); v.cooldown=missed?.08:.24}
       return null
     }
     return a
