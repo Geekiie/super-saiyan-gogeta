@@ -8,8 +8,8 @@ const jobs=[
 ].map(([x,z,name,objective,use])=>({x,z,name,objective,use}))
 const notices=[
   'Wren & Co.   /   23:40     •     Nobody clocked out today.',
-  'Motion alert. The camera in Sales keeps losing signal.',
-  'Look up. Keep still.',
+  'Find the Security safe room. Review the atrium camera.',
+  'Security is safe. Watch the atrium monitor.',
   'Server key found. Take it to IT.',
   'Access restored. The elevator needs an override card.',
   'Bring everyone to the elevator at the end of the hall.',
@@ -17,7 +17,8 @@ const notices=[
 ]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function initial(round=0) {
-  return {officeVersion:1,round,stage:0,elapsed:0,down:[0,0],returns:[0,0],catches:0,mind:{},spider:null,map:false,light:true}
+  return {officeVersion:3,round,stage:0,elapsed:0,down:[0,0],returns:[0,0],protectedUntil:[0,0],
+    catches:0,mind:{},spider:null,map:false,light:true,review:0,wipe:0}
 }
 function disposeScene(scene) {
   const resources=new Set()
@@ -53,9 +54,9 @@ export function createNight(ctx,movement,firstPerson) {
   const {createNightHud,room}=modules['nightHud.js']
   const hud=createNightHud(state)
   const s=state.shift ??= initial()
-  // During the live map swap, carry progress forward but clear obsolete paths.
-  if(s.officeVersion!==1) {
-    Object.assign(s,{officeVersion:1,mind:{},spider:null,light:true})
+  // Never inherit a live monster from a shift without the CCTV sequence.
+  if(s.officeVersion!==3) {
+    Object.assign(s,initial())
     respawn()
   }
   let scareAge=Infinity,previousDown=s.down[slot]>0
@@ -68,7 +69,7 @@ export function createNight(ctx,movement,firstPerson) {
   let notice='',noticeTime=0,lastStage=-1,lastReturn=s.returns[slot],lastRound=s.round
   let lastPeer=0
   const host=()=>slot===0 || !channel.peer
-  const send=data=>channel.send({type:'night',data:{...data,crouch:!!self.crouch}})
+  const send=data=>channel.send({type:'night',data:{...data,version:3,crouch:!!self.crouch}})
   const say=(text,duration=4)=>{notice=text;noticeTime=duration}
   const near=(p,j)=>j && room(p)===j.name && p.z>j.z && distance(p,j)<2.65
   function respawn() {
@@ -77,12 +78,13 @@ export function createNight(ctx,movement,firstPerson) {
     s.map=false
   }
   function interact(p,q) {
-    if (!p || s.down[p.slot]>0) return
+    if (!p || s.down[p.slot]>0 || s.review>0) return
     if (s.stage===6) {
       Object.assign(s,initial(s.round+1))
     } else if (near(p,jobs[s.stage])) {
       if (s.stage===5 && q && (room(q)!=='Elevator'||s.down[q.slot]>0)) return
       s.stage++
+      if(s.stage===2) s.review=6
     }
     lastSent=-Infinity
   }
@@ -109,7 +111,7 @@ export function createNight(ctx,movement,firstPerson) {
   // One peer owns the encounter. The other sends use requests, never a
   // second simulation. A returning crew member can inherit the active shift.
   state.receiveNight=data=>{
-    if (!data || !Number.isInteger(data.round) || data.round<0) return
+    if (data?.version!==3 || !Number.isInteger(data.round) || data.round<0) return
     lastPeer=performance.now()
     remoteLight=data.light!==false
     remoteCrouch=!!data.crouch
@@ -120,7 +122,7 @@ export function createNight(ctx,movement,firstPerson) {
         ![data.down,data.returns].every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite))) return
     if (data.spider && !['x','y','z','yaw','attack','tilt'].every(k=>Number.isFinite(data.spider[k]))) return
     if (data.round!==s.round) Object.assign(s,initial(data.round))
-    for (const k of ['stage','elapsed','catches','returns','down','spider']) s[k]=data[k]
+    for (const k of ['stage','elapsed','catches','returns','down','spider','review','wipe']) s[k]=data[k]
   }
   function frame(dt,t,peer) {
     if (!channel.peer) lastPeer=0
@@ -129,12 +131,18 @@ export function createNight(ctx,movement,firstPerson) {
     self.noise=self.speed<.1 ? 0 : self.crouch ? .06 : self.speed>3.55 ? 1 : .4
     if (host()) {
       if (s.stage<6) s.elapsed+=dt
-      for (const i of [0,1]) if (s.down[i]>0) {
+      s.review=Math.max(0,s.review-dt)
+      if(s.wipe>0) {
+        s.wipe=Math.max(0,s.wipe-dt)
+        if(!s.wipe) Object.assign(s,initial(s.round+1))
+      }
+      for (const i of [0,1]) if (s.down[i]>0 && !s.wipe) {
         s.down[i]=Math.max(0,s.down[i]-dt)
         if (!s.down[i]) s.returns[i]++
       }
-      const players=[self,partner].filter(p=>p && !s.down[p.slot] && t>=(s.protectedUntil?.[p.slot]||0))
-      const {spider,caught}=s.stage>=2 && s.stage<6 ? ai.update(dt,t,s.stage,players,s.mind) : {spider:null}
+      const players=[self,partner].filter(p=>p && !s.down[p.slot] && t>=s.protectedUntil[p.slot])
+      const hunting=s.stage>=2 && s.stage<6 && !s.review && !s.wipe
+      const {spider,caught}=hunting ? ai.update(dt,t,s.stage,players,s.mind,{x:20,z:-18}) : {spider:null}
       s.spider=spider
       if(spider) {
         // The root follows the surface under the feet. Offset the body into
@@ -144,19 +152,21 @@ export function createNight(ctx,movement,firstPerson) {
         body.y+=spider.y
         body.z+=spider.z
         for(const p of players) {
+          if(room(p)==='Security')continue
           const dy=Math.max(0,p.y-body.y,body.y-p.y-(p.crouch?1.17:1.8))
           const touches=Math.hypot(body.x-p.x,body.z-p.z,dy*1.7)<1.3 && ai.visible(body,p)
           if(p.slot!==caught && !touches) continue
           s.down[p.slot]=5
           s.catches++
-          ;(s.protectedUntil??=[0,0])[p.slot]=t+6.5
+          s.protectedUntil[p.slot]=t+6.5
           lastSent=-Infinity
         }
       }
+      if(!s.wipe && s.down[slot]>0 && (!channel.peer || s.down[other]>0)) s.wipe=5
     }
     if (channel.peer && performance.now()-lastSent>75) {
       const {round,stage,elapsed,down,returns,catches,spider}=s
-      send({round,stage,elapsed,down,returns,catches,spider,light:s.light})
+      send({round,stage,elapsed,down,returns,catches,spider,light:s.light,review:s.review,wipe:s.wipe})
       lastSent=performance.now()
     }
     if (s.round!==lastRound || s.returns[slot]!==lastReturn) {
@@ -177,7 +187,7 @@ export function createNight(ctx,movement,firstPerson) {
     if (down) s.map=false
     const scaring=scareAge<1.65
     state.frozen=self.down || s.stage===6
-    const monster=s.stage>=2 && s.stage<6 ? s.spider : null
+    const monster=s.stage>=2 && s.stage<6 && !s.review ? s.spider : null
     if (!monster) drawSpider=null
     else if (!drawSpider || host() || distance(drawSpider,monster)>3) drawSpider={...monster}
     else {
@@ -209,8 +219,8 @@ export function createNight(ctx,movement,firstPerson) {
     const goal=jobs[s.stage]
     if (state.locked||state.gamepad) noticeTime-=dt
     hud.update({stage:s.stage,elapsed:s.elapsed,room:room(self),map:s.map,peer:partner,scaring,
-      prompt:near(self,goal)?goal.use:'',down,threat,
-      notice:noticeTime>0?notice:'',objective:goal?.objective,goal,catches:s.catches})
+      prompt:near(self,goal)?goal.use:'',down,threat,wipe:s.wipe,
+      notice:noticeTime>0?notice:'',objective:s.review?'Watch the atrium CCTV':goal?.objective,goal,catches:s.catches})
   }
   function dispose() {
     events.abort()

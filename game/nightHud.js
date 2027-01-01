@@ -394,7 +394,7 @@ export function createNightHud(state, floorPlan={rooms:[],walls:[]}) {
     text(ui.action,prompt || '')
     show(ui.notice,notice)
     text(ui.notice,notice)
-    if (down>0) text(ui.recovery,'Respawning in '+Math.ceil(down)+' s')
+    if (down>0) text(ui.recovery,data.wipe?'Shift restarting in '+Math.ceil(data.wipe)+' s':'Respawning in '+Math.ceil(down)+' s')
     ui.lamp.classList.toggle('off',!state.self.light)
     text(ui.light,state.self.light?'Light on':'Light off')
   }

@@ -27,8 +27,11 @@ export function createStalker(boxes,options={}) {
   const bz=z=>min(nz-1,max(0,Math.floor((z+hz)/2)))
   const bins=Array.from({length:nx*nz},()=>[])
   let query=0
-  for (const {x,z,w,d} of boxes) {
-    const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0}
+  // Block every navigation sweep through Security, including direct paths
+  // across an open door, without blocking rescues or sight in the room.
+  const inSecurity=p=>p.x>5 && p.x<12 && p.z>6 && p.z<12
+  for (const {x,z,w,d,safe} of [...boxes,{x:8.5,z:9,w:7,d:6,safe:true}]) {
+    const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0,safe}
     for (let j=bz(b.b);j<=bz(b.f);j++)
       for (let i=bx(b.l);i<=bx(b.r);i++) bins[j*nx+i].push(b)
   }
@@ -40,7 +43,7 @@ export function createStalker(boxes,options={}) {
       const cell=bins[j*nx+i]
       for (let k=0;k<cell.length;k++) {
         const q=cell[k]
-        if (q.stamp===stamp) continue
+        if (q.stamp===stamp || (q.safe && !r)) continue
         q.stamp=stamp
         let lo=0,hi=1
         if (abs(dx)<1e-7) {
@@ -142,18 +145,45 @@ export function createStalker(boxes,options={}) {
     }
   }
   const cover=open.filter(p=>p.edges.length>=3 && p.edges.length<8)
-  const landing=point(nearest({x:9,z:7.65}) || {x:9,z:7.65})
-  function update(dt,t,stage,players,m) {
+  function spawnPoint(spawn,players) {
+    // Only start in the connected part of the office, never in a sealed
+    // furniture pocket. Security may be absent from the active player list.
+    const origin=nearest({x:0,z:0})||open[0]
+    if (!origin) return null
+    queue[0]=origin
+    origin.stamp=++search
+    let best=null,clearance=-1,cost=Infinity
+    for (let i=0,n=1;i<n;i++) {
+      const p=queue[i]
+      for (const q of p.edges) if (q.stamp!==search) {
+        q.stamp=search
+        queue[n++]=q
+      }
+      let gap=min(15,hypot(max(0,5-p.x,p.x-12),max(0,6-p.z,p.z-12)))
+      for (const a of players) gap=min(gap,distance(p,a))
+      const error=(p.x-spawn.x)**2+(p.z-spawn.z)**2
+      if (gap>clearance || (gap===clearance && error<cost)) {
+        clearance=gap
+        cost=error
+        best=p
+      }
+    }
+    return best
+  }
+  function update(dt,t,stage,players,m,spawn=options.spawn) {
     if (stage<2 || stage>=6) {
       if (m.mode) for (const key of Object.keys(m)) delete m[key]
       return {spider:null,caught:null,weave:null}
     }
-    if (!m.office) {
-      const start=nearest({x:2.5,z:1.5})||landing
+    if (!m.cctv) {
+      const start=spawnPoint(spawn||{x:20,z:-18},players)
+      if (!start) return {spider:null,caught:null,weave:null}
       for (const key of Object.keys(m)) delete m[key]
-      Object.assign(m,{office:true,mode:stage===2?'reveal':'freeze',stage:2,
-        ...point(start),y:0,yaw:PI,tilt:0,attack:0,age:0,time:0,
-        path:[],wait:5,safe:stage===2?7.6:1,seenUntil:0,target:null,
+      const sound=alarms?.[stage]||{x:9,z:5.25}
+      const last=inSecurity(sound)?{x:9,z:5.25}:point(sound)
+      Object.assign(m,{office:true,cctv:true,mode:'freeze',stage,
+        ...point(start),y:0,yaw:bearing(start,last),tilt:0,attack:0,age:0,time:0,
+        path:[],wait:2.4,safe:0,seenUntil:38,last,target:null,
         watched:0,dark:0,locked:0,cool:0,turn:0,speed:0,lit:0})
     }
     if (m.roll==null) Object.assign(m,{roll:0,safe:min(m.safe,7.6),webAt:8,wallAt:13,
@@ -211,20 +241,6 @@ export function createStalker(boxes,options={}) {
       if (k===1) m.path.shift()
     }
 
-    if (m.mode==='reveal') {
-      // Fold over the ceiling edge, go absolutely still above the CRT,
-      // then ease down the side of the desk. No attack during this sighting.
-      const creep=smooth(age,.65,2.35), curl=smooth(age,1.47,3.2)
-      const unfold=smooth(age,4.85,6.9)
-      m.z=mix(7.62-1.25*creep,landing.z,unfold)
-      m.x=mix(10.55-.12*creep,landing.x,unfold)
-      m.y=(3.15-1.06*curl)*(1-unfold)
-      m.tilt=-PI*(1-.5*curl)*(1-unfold)
-      m.yaw=PI-.45*unfold
-      if (unfold===1) sit(3.8)
-      return result()
-    }
-
     if (m.mode==='lunge') {
       // Commit exactly once. The animal cannot steer after the tell.
       // Sidestepping it or ducking behind the door saves the player.
@@ -237,7 +253,7 @@ export function createStalker(boxes,options={}) {
       if (age>=.49 && !p.checked) {
         p.checked=true
         const victim=players.find(a=>a.slot===p.slot)
-        if (victim && distance(m,victim)<2.12 && visible(m,victim) &&
+        if (victim && !inSecurity(victim) && distance(m,victim)<2.12 && visible(m,victim) &&
             (distance(m,victim)<1.28 || abs(wrap(bearing(m,victim)-m.yaw))<.83)) {
           caught=p.slot
         }
@@ -255,6 +271,7 @@ export function createStalker(boxes,options={}) {
     }
     let prey,best=-Infinity,watched=false,lit=false,inSight=false,volume=0
     for (const a of players) {
+      if (inSecurity(a)) continue
       const d=distance(m,a)
       const noise=a.noise??(a.speed<.1?0:a.crouch?.06:a.speed>3.5?1:.4)
       const ear=noise*24,eye=a.light?19:a.crouch?4.2:10

@@ -1,9 +1,9 @@
 // Office shift hardware. Labels and paperwork require a flashlight.
-export function createOfficeStations(T,scene) {
+export function createOfficeStations(T,scene,jobs) {
   const sites = [
-    [2.5,6.45,'TIME CLOCK'],[10.6,6.45,'SECURITY'],
-    [10,-11.5,'WORKSTATION 14'],[-10.5,6.45,'FILE SERVER'],
-    [-9.5,-11.5,'ACCOUNTING'],[0,-11.5,'ELEVATOR']
+    [2.5,6.45,'TIME CLOCK'],[10.6,6.45,'SECURITY  /  SAFE ROOM'],
+    [10,-11.5,'SALES  /  DESK 14'],[-10.5,6.45,'SERVER ROOM'],
+    [-9.5,-11.5,"DIRECTOR'S OFFICE"],[0,-11.5,'ELEVATOR']
   ]
   const boxes = [], pilots = [], parts = [], cabinets=[]
   const camera=scene.children.find(child=>child.isPerspectiveCamera)
@@ -79,7 +79,7 @@ export function createOfficeStations(T,scene) {
     const disk=(color,x,y,z,r,l)=>add(r>.08?circle:tube,color,x,y,z,r,l,r,PI/2)
     function panel(c,x,y,z,w,h,brightness=.6) {
       const material=brightness===1
-        ? new T.MeshBasicMaterial({map:map(c),color:0x59605d})
+        ? new T.MeshBasicMaterial({map:map(c),color:0xb4c8ba,toneMapped:false})
         : new T.MeshLambertMaterial({map:map(c)})
       const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
       mesh.position.set(x,y,z); g.add(mesh)
@@ -129,7 +129,8 @@ export function createOfficeStations(T,scene) {
 
   const wood=0x70442d
   let card,key,pass,doors=[],monitor,feed,video
-  sites.forEach(([x,z,title],i)=>{
+  sites.forEach(([defaultX,defaultZ,title],i)=>{
+    const {x=defaultX,z=defaultZ}=jobs?.[i]??{}
     const k=kit(scene,x,0,z), {box,disk,pipe,panel}=k
     cabinets.push({g:k.g,x,z,bound:new T.Sphere(new T.Vector3(x,1.25,z),1.68)})
     const depth=[.54,.85,.85,.78,.85,.46][i]
@@ -267,26 +268,57 @@ export function createOfficeStations(T,scene) {
         line(0,y,w,y,2,'#182223')
         line(192-j*6,y+6,192+j*6,y+6,j*1.6,'#adbbac')
       }
-      for(let n=1;n<7;n++){
-        const y=110+n*n*5
-        const a=n*24
-        for(const s of [-1,1]){
-          const x=192+s*n*37
-          c.fillStyle='#24332d';c.fillRect(x-a*.57,y-a*.43,a*1.14,a*.57)
-          c.fillStyle='#737d71';c.fillRect(x-a*.54,y-a*.42,a*1.08,a*.028)
-          c.fillStyle='#9ba598';c.fillRect(x-a*.32,y-a*.63,a*.35,a*.29)
-          c.fillStyle='#1a2820';c.fillRect(x-a*.3,y-a*.6,a*.31,a*.21)
-          c.fillStyle='#17221f';c.fillRect(x+a*.032,y-a*.239,a*.24,a*.312)
-          line(x+a*.15,y,x+a*.15,y+a*.224,a*.04,'#161e19')
-        }
+      c.fillStyle='#94b49c';c.fillRect(0,110,w,h)
+      for(let j=-5;j<=5;j++)line(192,103,192+j*88,288,2,'#697e73')
+      for(let n=0;n<7;n++)line(0,110+n*n*4.5,w,110+n*n*4.5,2,'#697e73')
+      for(let n=1;n<5;n++)for(const s of [-1,1]){
+        const x=192+s*(28+n*n*10)
+        line(x,98-n*n*8,x,110+n*n*6,10+n*5,'#27392f')
+        line(x-5,98-n*n*8,x-5,110+n*n*6,4,'#67776c')
       }
-      text(c,'CAM 02   /   SALES',87,22,16,'#dadfd7')
+      c.fillStyle='#12211d';c.fillRect(0,4,207,34)
+      text(c,'ATRIUM CAM 02',103,22,22,'#dadfd7')
       text(c,'22  OCT  1998',312,263,15,'#dadfd7')
     })
   }
-  let last=-1,nextScan=0,punched=0,opening=0
+  function surveillance(c,t){
+    // Emerge from behind a pillar, freeze, then rush the lens.
+    const enter=Math.min(1,t*.96),rush=Math.max(0,(t-4.32)/1.68)**2
+    const scale=.42+.48*enter+rush*3.3
+    const step=t<1.12||t>4.32?1:.09
+    c.save()
+    c.translate(45+enter*147+Math.sin(t*6)*step*9,135+enter*18+Math.sin(t*18)*step*3)
+    c.scale(scale,scale)
+    function oval(x,y,a,b,color){
+      c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,2*PI);c.fill()
+    }
+    oval(0,50,99,24,'#13271f66')
+    c.strokeStyle='#020705';c.lineCap='round';c.lineJoin='round'
+    for(const sign of [-1,1])for(let n=0;n<4;n++){
+      const phase=t*18+sign*1.57+n*2.6
+      const twitch=step*Math.sin(phase)
+      const x=sign*[55,89,110,70][n],y=[-79,-62,-28,-13][n]+twitch*8
+      const toe=sign*([122,157,141,97][n]+twitch*15)
+      c.beginPath();c.moveTo(sign*16,n*7-10);c.lineTo(x,y);c.lineWidth=11;c.stroke()
+      c.beginPath();c.moveTo(x,y);c.lineTo(toe*.91,y+53)
+      c.lineTo(toe,11+n*24-Math.max(0,Math.cos(phase))*step*26)
+      c.lineWidth=6;c.stroke()
+    }
+    oval(0,-18,41,38,'#0e1813');oval(0,8,34,29,'#030706')
+    for(const s of [-1,1]){
+      oval(s*12,33,6,15,'#030706')
+      oval(s*8,6,4,4,'#eaffd9');oval(s*19,3,2,2,'#dcffdb')
+    }
+    c.restore()
+    if(t>5.54)for(let i=0;i<20;i++){
+      c.fillStyle=rand()>.5?'#061613ba':'#bedac7a5'
+      c.fillRect(0,rand()*288,384,rand()*9)
+    }
+  }
+  let last=-1,nextScan=0,punched=0,opening=0,review=0
   function update(dt,t,stage){
     const changed=last!==stage
+    if(changed&&stage===2)review=t
     if(camera){
       camera.updateMatrixWorld()
       view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -294,8 +326,11 @@ export function createOfficeStations(T,scene) {
     }
     if(changed||(cabinets[1].g.visible&&t>=nextScan)){
       const c=video.getContext('2d')
-      if(stage<2)c.drawImage(feed,0,0)
-      else {
+      const reveal=stage===2&&t-review<6
+      if(stage<2||reveal){
+        c.drawImage(feed,0,0)
+        if(reveal)surveillance(c,t-review)
+      }else {
         c.fillStyle='#040605';c.fillRect(0,0,384,288)
         if(t%3>1)text(c,'NO SIGNAL',192,144,19,'#667369')
       }
@@ -303,7 +338,7 @@ export function createOfficeStations(T,scene) {
       for(let i=0;i<288;i+=3)c.fillRect(0,i,384,1)
       scuff(c,384,288,245)
       monitor.needsUpdate=true
-      nextScan=t+.155
+      nextScan=t+(reveal?.067:.155)
     }
     if(changed){
       key.g.visible=stage<3
