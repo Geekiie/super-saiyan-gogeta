@@ -89,18 +89,52 @@ Select **Esc → Rhythm Haven**. You start at Dunlin market. Head east to face t
 | Open character creator | V | LB / L1 |
 | Toggle portrait close-up in the creator | Z | Left stick click (L3) |
 | Field journal | J | Y / Triangle |
+| Keeper profile | P | LB / L1 in journal |
+| Keeper Arts and relics | K | RB / R1 in journal |
 | Map | M | X / Square |
 | Encounter menu in town | C | B / Circle |
 | Hit the four lanes from left to right | D F J K | LT LB RB RT / L2 L1 R1 R2 |
-| Ring the center bell in five-key practice | Space | A / Cross |
+| Ring the center bell in five-key play | Space | A / Cross |
+| Cast an equipped art | Hold Space (4K) or Left Shift (5K) and tap an art key | Hold Y / Triangle and tap a D-pad direction |
 
-Press the matching key as each note reaches the line. Blue notes strike, red notes defend. Hold longer notes through the trail and release at its tip. For a duet, both players choose a weapon and ready up. You can also **Fight solo** while your friend watches from the crossing or the lookout.
+For a lesson, press **C → Learn** in Dunlin with four keys selected. Hit blue notes to strike and red notes to defend. Hold long notes through the trail and release at its tip. For a duet, each player picks a weapon and readies up. Choose **Fight solo** to let a friend watch in the same street. The camera shifts as the fighters take their stances.
+
+Open **C → Tuning** to change lane keys, scroll speed and timing. **Combat** has separate sliders for your attacks, party attacks, enemy attacks, screen shake, camera movement and background motion. At 0% camera movement the view cuts straight to the fight. **Sound & access** includes **Reduce motion** and **Reduce flashes**. Changing effects leaves note timing alone.
+
+### Where to go
 
 In Latch, head up the eastern stairs past the signal loft, or press **C** to approach the Windray. Cut the net with a full combo to see what she’s carrying. During a duet, both parts must be unbroken for that ending.
 
-For your first promotion, head inside **The Knotted Oar** in Dunlin. Inspect the **Hunter board** on the right and choose **All Hands**. Listen for four knocks, then join the fiddle. Finish with at least 80% accuracy and HP left to reach Hunter rank F. Return to the board to practice with five keys. You can change the bindings in the encounter menu.
+At Dunlin’s ferry landing, ride the lift to **The Dry Bell**. Follow the water marks, ring the east bells and climb to the sun wheel. Each player must send a cup to the orchard or the ward to reach the **Dredger** in the Chain Drum. You can choose different recipients.
 
-The public game saves guest outfits and stories in this browser under your lobby nickname. Keep the same nickname and browser profile to return. Passkey accounts are [local to the development server](docs/haven/IDENTITY.md). The [playable opening](docs/haven/CONTENT_DATABASE.md) is in development.
+After the rescue, listen through the wheel. Bring the call and Dessa’s first watch seal to Tavi at the fish steps. Talk to Dessa again to choose how the families hear **The spare beat**, then answer at the ferry post.
+
+For your first promotion, enter **The Knotted Oar** in Dunlin. Inspect the **Hunter board** on the right and choose **All Hands**. Listen for four knocks, then join the fiddle. Finish with at least 80% accuracy and HP left to advance from F− to F. Practice five keys at the board or choose **C → 5K** in Dunlin to fight the Bellhart with any of the three weapons. Your duet partner can stay on four keys.
+
+### Arts, relics and profiles
+
+Your first personal rescue of each creature grants one skill point and a relic. In Dunlin, press **K** to open **Keeper Arts**. Turn pages with **←/→** or **LB/RB**. Select with **Enter** or **A**, select again to remove, then save with **S** or **X**. Equip up to three arts for one point each and one free relic.
+
+You can inspect gear and remap shortcuts anywhere. For five-key shortcuts, choose **C → 5K → Arts → Keys** at the Bellhart. Four-key bindings stay separate.
+
+Start a full fight with 100 SP. A cast costs 40 SP and all arts share a ten-second cooldown. Recover 2 SP per second.
+
+| Art | Key | D-pad | Effect |
+| --- | --- | --- | --- |
+| Ghost Note | Z | Left | Keep initiative through one miss. The miss still counts. |
+| Cold Fingers | X | Up | Slow approaching guard notes by 25% without changing the beat. |
+| Overclock | Period | Right | Speed up notes by 25% and strengthen strikes after 0.7 seconds. |
+| Riposte | Slash | Down | Turn Perfect guards into counterattacks. |
+
+| Rescue | Relic | Benefit | Cost |
+| --- | --- | --- | --- |
+| Bellhart | Felt Clapper | Lose 1 less HP per missed guard, minimum 1 | Ordinary guards deal 25% less force |
+| Windray | Sail Needle | Perfect strikes deal 10% more force | Other strikes deal 20% less force |
+| Dredger | Sun Ratchet | Ordinary guards deal 50% more force | Lose 1 more HP per missed guard |
+
+Relics affect rescue chances while your score still measures timing. Press **P** to compare eight training marks from four-key encounters. Switch keeper with **Q/E** or **X** and weapon with **←/→** or **LB/RB**.
+
+The public game uses guest saves. Keep the same browser profile, lobby nickname and game location to return to your outfit, equipment, rank and story. Passkey accounts are [local to the development server](docs/haven/IDENTITY.md). See the [playable content inventory](docs/haven/CONTENT_DATABASE.md) for the current scope.
 
 ## Sound
 
@@ -111,7 +145,7 @@ The game includes [CC0](https://creativecommons.org/publicdomain/zero/1.0/) audi
 - **Gogeta** uses lentikula’s [Sci-Fi Weapon Shots](https://lentikula.itch.io/sci-fi-weapon-shots-sfx-freecc0) and [Basic Spell Impacts](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx) from [150 Combat Sound Effects](https://opengameart.org/content/150-combat-sound-effects), [punches](https://opengameart.org/content/37-hitspunches), [swishes](https://opengameart.org/content/swishes-sound-pack) and [ocean waves](https://opengameart.org/content/beach-ocean-waves).
 - **Night Shift** combines [carpet footsteps](https://freesound.org/people/theshuggie/sounds/371017/), [rain on a window](https://opengameart.org/content/rain-on-window-loop), [elevator doors](https://opengameart.org/content/old-elevator-door) and [creature vocals](https://opengameart.org/content/insect-or-alien-scream-short).
 - **Sunbreak GP** uses [engine](https://freesound.org/people/AlexanderChe/sounds/362941/) and [idle](https://freesound.org/people/jonatantevaniemi/sounds/772998/) recordings, [tire skids](https://bigsoundbank.com/screeching-tires-4-s2371.html) and [Kenney’s Voiceover Pack](https://kenney.nl/assets/voiceover-pack).
-- **Rhythm Haven** features [original music and effects](docs/haven/MUSIC_AND_BEATMAPPING.md), including a separate theme for each of Dunlin, Alder Run and Latch. Imported practice songs stay on your device.
+- **Rhythm Haven** features [original music and effects](docs/haven/MUSIC_AND_BEATMAPPING.md) for three enemy encounters, the Hunter trial and the exploration themes of Dunlin, Alder Run, Latch and the Dry Bell. Imported practice songs stay on your device.
 - **Menus and lobby** use [Kenney’s Interface Sounds](https://opengameart.org/content/interface-sounds).
 
 ## Connections
@@ -130,6 +164,8 @@ Pushes to `main` publish the game before tests run. When the new build is live o
 
 The client compares SHA-256 hashes, downloads only changed game files, verifies their contents and prepares the new code before swapping views. The socket, room, position and camera direction stay with the same running session. Installed files persist in browser storage for that copy of the game. Keep the downloaded file in the same place and use the same browser profile. Settings includes a manual update check.
 
+The web game loads Rhythm Haven recordings as needed. The downloadable HTML includes all eight recordings. A code-only update leaves them alone.
+
 ## Iterate locally
 
 Use Node.js 22.19 or newer. Run `npm ci` and `npm run dev`. Open [localhost](http://127.0.0.1:5173/) in two browser windows. Edit `game/`, save, and select **Update** from the pause menu. The development server checks for changes every second and uses the public room service by default.
@@ -138,6 +174,7 @@ Use Node.js 22.19 or newer. Run `npm ci` and `npm run dev`. Open [localhost](htt
 - `shell/` contains the persistent loader, Three.js renderer, networking, and update client. Changes to these or the embedded fonts ship in the next full download or fresh web visit. They never trigger a forced restart.
 - `server/` contains the public lobby and battle Workers. Run `npm run rooms` and `npx wrangler dev -c wrangler.battle.jsonc --port 8788` in separate terminals and open [local rooms](http://127.0.0.1:5173/?localRooms). Server changes require separate Worker deployments.
 - Run `npm run haven` for [local Rhythm Haven development](docs/haven/TECHNICAL_ARCHITECTURE.md) with both room services and a separate keeper register.
-- `npm test` exercises the room service locally. `npm run build` produces a portable `dist/index.html` and the live file manifest.
+- `npm test` runs local suites. See [development checks](docs/haven/TECHNICAL_ARCHITECTURE.md#development-checks) for optional browser tests and walkthroughs. Run `npm run haven:editor` and open the [local score editor](http://127.0.0.1:5219/).
+- `npm run build` writes a portable `dist/index.html` and the live file manifest. `npm run build -- --web` produces the hosted `dist/index.html` and a separate portable `dist/Super-Saiyan-Gogeta.html` from one manifest.
 
 The game uses Three.js, Bangers, Barlow and Barlow Condensed. Their license notices are embedded in the portable HTML.

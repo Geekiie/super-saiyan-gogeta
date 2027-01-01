@@ -2,7 +2,7 @@
 
 [Master specification §7](../../RHYTHM_HAVEN_MASTER_SPEC.md#L458) · [Combat design](COMBAT_DESIGN.md) · [Acceptance criteria](ACCEPTANCE_CRITERIA.md)
 
-The current implementation supports the Bellhart encounter and private rehearsal. The local judge consumes song timestamps. Rendering, partner effects and storage can run at different rates. [World](../../game/haven/world.js) connects the [audio transport](../../game/haven/transport.js), [judge](../../game/haven/timing.js), [highway](../../game/haven/highway.js) and [results](../../game/haven/results.js).
+The current implementation supports the Bellhart, Windray and Dredger, the Hunter trial and private rehearsal. The local judge consumes song timestamps. Rendering, partner effects and storage can run at different rates. [World](../../game/haven/world.js) connects the [audio transport](../../game/haven/transport.js), [judge](../../game/haven/timing.js), [highway](../../game/haven/highway.js) and [results](../../game/haven/results.js).
 
 ## Playing and calibrating
 
@@ -13,7 +13,9 @@ The current implementation supports the Bellhart encounter and private rehearsal
 | 6 | S D F J K L |
 | 7 | S D F Space J K L |
 
-In **Rhythm settings → Keys**, edit each layout separately. Binding a key already in use swaps lanes. The keyboard path uses physical key codes and event timestamps. Gamepad buttons use the time the game detects a changed button. The four-lane pad layout is LT, LB, RB, RT. Polling latency still matters on a pad. Two sources holding one lane must both release it.
+In **Rhythm settings → Keys**, edit each layout separately. Binding a key already in use swaps lanes. The keyboard path uses physical key codes and event timestamps. Gamepad buttons use the time the game detects a changed button. The four-lane pad layout is LT, LB, RB, RT. Five lanes add A in the middle. Polling latency still matters on a pad. Two sources holding one lane must both release it.
+
+The Bellhart offers four keys from the start and five after promotion to F. The Windray and Dredger use four. All Hands has a four-key promotion chart and an optional five-key rehearsal. Six and seven keys currently require a private import. To change five-key art shortcuts, select **5K** at the Bellhart before opening **K → Keys**. [Shortcut selection](../../game/haven/arts.js) reserves the lane keys first, then chooses replacements for conflicts. The default modifier moves from Space to Left Shift when Space plays the bell.
 
 Start with audio, then measure input, then check the visual lead. All offsets use milliseconds. Let `P(t)` be the playing position reported for a performance timestamp, `A` the audio delay, `I` the input delay and `V` the visual lead.
 
@@ -27,7 +29,7 @@ For a target at 2,000 ms, a press at transport position 2,048 ms with audio dela
 
 The [tap test](../../game/haven/settings.js) plays four warmup clicks and twelve measured clicks at 600 ms intervals. Tap Space or a pad button once per click. The suggestion **replaces** the existing input delay when applied. It measures after audio correction and ignores duplicate taps on a beat. It filters deviations from the median using three times the median absolute deviation, clamped to 15–60 ms. It needs six stable samples covering at least 67% of submitted beats, a median absolute deviation at most 32 ms and an offset within ±250 ms. Repeat after changing speakers or headsets. The visual test uses a separate moving marker.
 
-Highway approach time is 350–3,500 ms, default 1,600. Reducing it increases visual speed while every target stays on its original audio timestamp. Settings include hit line, note size, lane width, horizontal position, gem/bar/circle shapes, strike and guard colors, a blue/amber alternative, reduced motion and reduced flashes.
+Highway approach time is 350–3,500 ms, default 2,220. Reducing it increases visual speed while every target stays on its original audio timestamp. Settings include hit line, note size, lane width, horizontal position, gem/bar/circle shapes, strike and guard colors, a blue/amber alternative, reduced motion and reduced flashes.
 
 ## Clock and input contract
 
@@ -48,6 +50,10 @@ All chart, live and replay APIs use milliseconds. The judge rounds to integer mi
 
 Each lane has a queue. Held key repeats are ignored. A closer same-lane head can take priority over a skipped note. An input expires earlier deadlines first. Frame advancement defers timeout presentation by 40 ms to accommodate event dispatch. Hit windows remain fixed. On out-of-order delivery, inputs are inserted chronologically and replayed from the last usable checkpoint, saved every 128 edges. The judge suppresses duplicate unchanged callbacks. A correction cannot erase an effect a player has already seen.
 
+### Temporary changes in scroll speed
+
+[The highway](../../game/haven/highway.js) calculates visual distance from the same song time as the ordinary approach. Cold Fingers eases in over 460 ms. The lead-in to each guard compresses by up to a quarter, and simultaneous heads and releases use one distance. Later notes inherit the accumulated compression so their order stays intact. A newly announced defense blends into the spacing over the greater of 700 ms and 90% of the approach period. Overclock eases the near field up to 125% over 700 ms and gives distant notes extra time to settle. In both cases the calculation stops at the effect’s expiry. The audio rate stays fixed. [Projection checks](../../server/haven-arts-scroll.test.js) exercise chords, releases and changes in initiative.
+
 ## Versioned data
 
 | Structure | Contract |
@@ -57,10 +63,25 @@ Each lane has a queue. Held key repeats are ignored. A closer same-lane head can
 | Phrase | `start`, `name`, `first` note index, `count`. Authored phrases carry `voice` and `defense`. Generated variants can carry `variant`. |
 | Note | `time` ≥ 0, zero-based integer `lane`, optional later `end`, optional boolean `defense`. Sort by time. Equal times on different lanes form a chord. Each same-lane note must start strictly after the preceding tap or release. |
 | Replay v1 | `version` denotes rules. `chartVersion` identifies content. Record `chartId`, `chartChecksum`, `keys`, `staminaRatio`, `weapon`, `practice`, `seed`, `generatorVersion`, `modifiers`, `windows`, `commitMs`, `graceMs`, `time`, `finished` and `inputs`. Each chronological input is `[correctedSongMs, lane, down]` with 1 for press and 0 for release. |
+| Equipment | `arts` is the bit mask of equipped arts. Bits 0–3 represent Ghost Note, Cold Fingers, Overclock and Riposte in order. `relic` is 1 for Felt Clapper, 2 for Sail Needle or 3 for Sun Ratchet. Omit each empty field for compatibility with previous runs. |
+| Art input | Use `[correctedSongMs, -1-slot, 1]` for a successful cast. Slots run from 0 through 3. There is no release event. |
 
 Call `createJudge(chart)`, deliver `press` and `release`, advance elapsed song time, and call `finish()` once the final window closes. `replay()` returns the edge log. `createPlayback` advances a replay for viewing, while `replayJudge` reconstructs its state immediately. Both check chart metadata and edge ordering. The checksum detects stale arrangements, including altered notes or stamina requirements. It cannot establish that a human played the run. Rules changes require a rules version review. Chart edits and generator changes need their own version review and replay compatibility tests.
 
-The [local record store](../../game/haven/records.js) rejudges personal bests on read and submission. It scopes IndexedDB entries by chart identity and default rules. Higher score wins, then higher accuracy. Exact ties keep the earlier replay. Storage failures can leave records in memory for the session. Generated, modified and imported practice charts are excluded.
+For a full encounter, pass `{arts,relic}` as the second argument. Send accepted skills through `cast(slot,ms)`. A cast precedes physical edges at the same timestamp. [The judge](../../game/haven/timing.js) tracks the predicted time of full SP recovery in integer microseconds, preserving fractional recovery between uses. It rejects a late insertion if it would invalidate a previously accepted cast. Replay reconstructs the original equipment even when the keeper has since changed it.
+
+### Mixed-width duets
+
+[The sender](../../game/haven/ensemble.js) submits the chart identity and equipment for each player, followed by up to 2,048 edges in batches of 32. Let `u` denote the corrected microseconds plus 6,000,000. Both formats use a nonnegative 32-bit integer per edge.
+
+| Width | Physical lane | Art activation |
+| --- | --- | --- |
+| 4K | `8u + 2 × lane + down` | `8u + 2 × slot + 1` with bit 31 set |
+| 5K | `16u + 2 × lane + down` | `16u + 10 + slot`, reserving codes 14 and 15 |
+
+[The room](../../server/haven-verdict.js) reconstructs each part from its own key count, weapon and seed. It rejects a different equipment declaration at submission and rejudges the input history before deciding the team result. [Mixed-width tests](../../server/haven-five-verdict.test.js) cover both formats. The [keeper service](../../server/haven-character.js) separately verifies rank, personal rescues and equipped items for local registered records.
+
+The [local record store](../../game/haven/records.js) rejudges personal bests on read and submission. It scopes IndexedDB entries by chart identity and default rules. Prelude and Tollgate use distinct standard chart identities. Higher score wins, then higher accuracy. Exact ties keep the earlier replay. Storage failures can leave records in memory for the session. Generated, modified and imported practice charts are excluded.
 
 The [local importer](../../game/haven/library.js) handles user-selected 4–7 lane osu!mania taps and holds in loose files or archives. It preserves song times, selects the matching recording and finds rehearsal boundaries that avoid splitting chords or holds. A local chart's duration is a scheduling hint ending one second beyond its last event. The private matching flow compares independently selected material on each device. No song is added to the shipped soundtrack through this flow.
 
@@ -75,4 +96,4 @@ node --test server/haven-chart.test.js server/haven-timing.test.js server/haven-
 
 The initial integrated run passed 68 tests with no skips. [Timing tests](../../server/haven-timing.test.js) exercise 4–7 lanes at simulated 30, 60, 90, 120, 144, 165 and 240 fps, overlapping deadlines and out-of-order edges. [Bellhart tests](../../server/haven-chart.test.js) compare every event of a 96-unit performance at 24, 60, 144 and 240 fps with two 400 ms render gaps. [Calibration tests](../../server/haven-settings.test.js) exercise outliers, signs and the audio fallback. [Record tests](../../server/haven-records.test.js) include real browser persistence.
 
-Still required under [§7](../../RHYTHM_HAVEN_MASTER_SPEC.md#L458) and [§22](../../RHYTHM_HAVEN_MASTER_SPEC.md#L1522) are hardware latency measurements, high-polling keyboard and gamepad trials, drift and audio-route changes on real devices, sustained load, recovery after reconnect, spectating and competitive review. Shared server verdicts and seeded weapon duets are in integration. Keep those checks separate from local replay parity and from the player studies needed to assess feel.
+Still required under [`7](../../RHYTHM_HAVEN_MASTER_SPEC.md#L458) and [`22](../../RHYTHM_HAVEN_MASTER_SPEC.md#L1522) are hardware latency measurements, high-polling keyboard and gamepad trials, drift and audio-route changes on real devices, sustained load, recovery after reconnect, expanded spectating and competitive review. Two-guest rooms already support observing a public solo fight, mixed weapon duets and server verdicts. Keep those checks separate from local replay parity and from the player studies needed to assess feel.

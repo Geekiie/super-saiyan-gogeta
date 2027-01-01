@@ -1,6 +1,6 @@
 # Rhythm Haven · World bible
 
-**Story spoilers.** The playable opening covers the lower town of Dunlin, the Bellhart at Reedwake Causeway, the kiln road through Alder Run and the salt road to Latch. The first watch can earn a wage. The *Halfpenny* has yet to carry anyone home. The [content inventory](CONTENT_DATABASE.md) records what can be played and tested. The history of the terraces and the voyage to the top guide future production.
+**Story spoilers.** The playable opening covers the lower town of Dunlin, the Bellhart at Reedwake Causeway, the Dry Bell and its Chain Drum under the quay, the kiln road through Alder Run and the salt road to Latch. The first watch can earn a wage and answer a call from the mill. The *Halfpenny* has yet to carry anyone home. The [content inventory](CONTENT_DATABASE.md) records what can be played and tested. The history of the terraces and the voyage to the top guide future production.
 
 > The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.
 
@@ -42,11 +42,38 @@ Follow the paper boats inland from the fish steps. They gather where the grate c
 | Place | What a keeper can learn here |
 | --- | --- |
 | Fish steps | Tavi splits a dovetailed brass ticket for someone asking for work or a place for a loved one. He keeps its mate. Linn sends her husband a paper boat every year. |
-| The Knotted Oar | Hob teaches four phrases through the pans, kettle and tray. The Hunter board asks for the chain to be cut and the hart spared. The name slab ends after twenty-three names. Tavi’s growing height is pencilled against the empty space. |
+| The Knotted Oar | Hob teaches four phrases through the pans, kettle and tray. The Hunter board offers the first promotion trial. The name slab ends after twenty-three names. Tavi’s growing height is pencilled against the empty space. |
 | Sounding tower and shuttered lock | Orro knows to read the names under the bridge in the water. Kettle, the spaniel, hears a wheel through the stone. After the chain breaks, flour dusts the dog’s nose. |
 | Latch road and Saffron Mill | A chalk rubbing of the fare board identifies the last passenger, with or without the brass. Mile, the mill hand, knows from an old survey how two wheels can lift a boat. Latch itself is farther along the road. |
 | Ferry landing and Reedwake Causeway | Inga remembers a white hart taking salt from a boy’s hand. Cross the low bridge and follow the road east. The fight takes place on that same stretch of paving. Keep the time of day and weather continuous. Dusk is the hour of the old sailing in the story. Keepers can meet the hart at any hour. |
 | Wick End and Halfpenny orchard | Two damp spoon handles point toward the buried intake from opposite banks. Perrin can trace it under the moss and gives the keeper a whistling spoon. Hang it in the draught at the alder to find a stair down to the sounding vault. The kiln road at Wick End leads to a second, separate mystery. |
+
+### The Knotted Oar · All Hands
+
+Hob pins a piece of music to the Hunter board with a copper spoon. Four knocks and the keeper takes the pans. Pass [All Hands](../../game/haven/oar.js) and Hob stamps an F into a piece of brass. Four pans circle a little bell on the front. The keeper’s best mark goes on the back. Hob hangs a real bell between the pans for the keeper’s next rehearsal. It used to call every hand on the quay. On the causeway the keeper can now answer the same voice with the thumb. At the Bellhart, listen for four handbell strokes about two seconds apart. A friend may still choose four keys.
+
+### The Dry Bell · A cup to spare
+
+Ride the lift at the ferry landing. A brass fish rises in a glass to the west. At the white line, three stamps slide into view. Count the diamonds on the bells across the cistern. Ring three, one, two. The service chain rises out of the water, link on link, all the way to the casting. The ferry lock above still has its own chain.
+
+The reflection of the writing on the ceiling reads “Sink both buckets. Let the one that sees the sunrise climb.” Fill both, then drain the eastern bucket. The casting rolls over. A pair of tide marks lies underfoot. Every inch Dunlin gains, another shore loses. The same thumbprint ends both scales.
+
+Above the north stair, the return pipe has caught [one cup of sweet water](../../game/haven/dryQuest.js). Two slips hang from the tap. A keeper can read both before fitting the plug.
+
+| Where the cup goes | What comes back | Call on the way home |
+| --- | --- | --- |
+| A gardener needs to keep the last cutting of the pink-fleshed Blush pear wet overnight. | A pip in grafting tape, the deep end marked with an arrow. | Two, two, one. The gardener has hung a label on a branch. It says Keeper. |
+| Pip leaves the ward tomorrow. He has learned the whole boat song and the water organ has run dry. | A blue reed with tooth marks. Held sideways, it sounds like a gull. | One, two, two. Pip asks who will row him home. Every bed on the ward takes an oar. |
+
+The speaking pipe can wait. Under the sun wheel a green barley husk clings to a tally dated today. Somebody up the shaft still weighs what comes back. Send the cup to the orchard or the ward and a way opens behind the wheel.
+
+### The Chain Drum · A tooth out of true
+
+Every spring the [Dredger](../../game/haven/codex.js) clears the ferry channel with its shovel nose. This year the mud reached the boarding ladder. Beyond the sun wheel a great ivory sturgeon rises for air. The drum kicks and pulls it under again.
+
+Follow the chain to the bronze tooth bent round a link. When the horns give way to a single reed, the water goes still enough to see a mill. Strike the bronze on the last chord. The fish turns broadside and shows the empty groove in its armour. Both faces of the broken tooth are polished smooth. The wheel has run both ways.
+
+[Listen through the wheel](../../game/haven/drumQuest.js) after the rescue. A woman counts the strokes, always one behind. A winning full combo opens the shutters wide. Water runs uphill through barley. This time the woman calls to Tavi and throws a line. Something hits the other side of the glass. A single white grain sticks where it struck. The keeper can still walk back to the lift. A boat cannot pass yet.
 
 ### The sounding vault
 
@@ -64,6 +91,19 @@ The first paper is a child’s coat measurement. Every sheet adds another inch. 
 | Tell the families first | The fund stays open. Linn keeps working until there is a signature on the pay sheet. | Bram advances the autumn pear freight. The empty charcoal carts carry his pears uphill. |
 
 Inga signs for every hand, including those who stay ashore. Dessa witnesses the first watch and gives the keeper a seal. Tavi gets the job of catching the line. The story stops before the households consent to sail. Never use a paid watch as evidence that they agreed to a crossing.
+
+### The spare beat
+
+After the chain comes loose in the Drum, listen at the wheel again. The miller’s count has a gap. The keeper can learn it before earning the watch seal or come down with the seal already in hand. Once both are in the journal, carry the four beats to Tavi. He ties one knot in his height string, leaves a thumb’s width, then ties two together. His mother used to leave him that beat to jump ashore.
+
+Dessa has enough sounding chalk for one instrument. This [second decision](../../game/haven/dunlinQuest.js) is independent of who heard the news first. Let the keeper hear what either choice will cost before committing. Friends can choose different ways to answer.
+
+| What Dessa sets | Who takes the watch | What comes back |
+| --- | --- | --- |
+| A handline for the families | Tavi moves to the ferry. Blue tickets face ivory ones along the line. A household feels its own answer. | Tavi draws a length of wet yellow thread tight to show his mother how tall he is. A blue watch ticket slips into the keeper’s hand. |
+| A roll of twenty-three strokes on slate | Tavi waits by the nets. Dessa stands by the tavern. The brass chimes above the ferry post give even an empty house a witness. | Tavi stands on tiptoe. The keeper takes a rubbing of gold chalk. One tiny bow marks the seat of Dessa’s wife. |
+
+At the southeast ferry landing, **tap, rest, tap, tap**. Allow as long as the keeper needs to choose each beat. A slip loosens the string and starts the count again. The far shore asks how tall Tavi has grown. Only the thread passes through. Repeating the call may bring news from the orchard or the ward if that keeper also heard the reply under the quay. Neither instrument opens the gate or grants consent for the voyage.
 
 ### Alder Run · A place at the fire
 
@@ -98,7 +138,7 @@ Trace a walk from the inland roofs to the marsh. The aqueduct can be seen from e
 | Wick End | Follow the fork painted with a black rush to the charcoal kilns and alder wood on the western ridge. Show winter pears going uphill in empty charcoal carts. | Follow the intake beyond Perrin’s discovery to a hidden practice chamber. |
 | Latch | The eastern road runs along the aqueduct to a fishing hamlet. Stilt houses have hinged stoops that become ladders in flood. A public skiff returns to Dunlin. | At low tide, reflections show lettering under a disused bridge. Follow the wet footprints above the line of weeds to a ledge. |
 | Reedwake Causeway | The roads meet under the last three arches before the marsh. Bronze bells and a broken ferry chain hang over the water. | At dusk a white hart walks out of the reeds into a pool exactly deep enough to hide the old dock. Its shadow stops where the deck once ended. |
-| The Dry Bell | A submerged maintenance house beneath the dock. Descend by a balanced lift, walk the inside of a bronze casting, and cross to the gatehouse on the exposed links of the chain. | A bright, dry strip along the ceiling of the lowest room records a second waterline. Turn the chamber upside down by filling its counterweight. |
+| The Dry Bell | Carry the boarding call from the drum back to the ferry landing. | Let a keeper recognize the answering mill by its rhythm from the lower quay. |
 
 The music of the marshes began with frame drums for rowing, short fiddle bows to match a ferryman's stroke and little bronze bells for counting people aboard in fog. At the annual Low Table supper, diners take their chairs onto the mudflats. The first family forced to stand by the incoming tide gets to name the public ferry for a year.
 
@@ -117,6 +157,8 @@ Tavi, Dessa and Orro can be met in town. Nera’s letters, the ferry records and
 The Bellhart used to follow the *Halfpenny* for the handful of salt Nera left on the dock. Each evening it rubs its antlers on the mooring post. A bell knocks against a length of chain and sends a boarding call up through the lock. Nera has spent nine years answering from the barley landing. All that comes through is a shiver in the reeds.
 
 What looks like gold on the antler is a thin skin of bronze. After the fight, salt has worn a hollow into the mooring. The [keeper’s book](../../game/haven/codex.js) reveals matching chalk traces inside the bell and beneath the dock. At SS+ the reverse of a fare sheet shows Tavi feeding the hart from his palm. Nera has added a line to that sketch nine years later. Keep the information needed to continue in the world itself.
+
+The three [rescue relics](../../game/haven/relics.js) give the keeper a material memory of a fight. Nera wrapped the bell clapper in velvet so the hart could sleep. Finch threaded a pearl onto the last red cord from the Windray’s net. The Sun Ratchet has a tooth from the Chain Drum, worn smooth on both sides. Keep the distinction between a household’s account of the rescue and a keeper’s own equipment. Friends who free the Dredger together can both continue the story. Each earns the ratchet through their own clear.
 
 ## The long voyage
 

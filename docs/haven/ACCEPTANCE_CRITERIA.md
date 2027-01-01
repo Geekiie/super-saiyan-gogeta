@@ -430,7 +430,7 @@ node tools/haven/questWalk.js
 **Exercise each mode and control** · [L472](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L472)
 
 - [x] 4-key gameplay · [L474](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L474) · [evidence](DEVELOPMENT_LOG.md#combat-evidence)
-- [ ] 5-key gameplay · [L475](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L475)
+- [x] 5-key gameplay · [L475](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L475) · [evidence](DEVELOPMENT_LOG.md#the-center-bell)
 - [ ] 6-key gameplay · [L476](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L476)
 - [x] 7-key gameplay · [L477](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L477) · [evidence](DEVELOPMENT_LOG.md#duet-evidence)
 - [ ] Fully customizable keybindings · [L478](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L478)
@@ -527,7 +527,7 @@ The player subsequently requested a narrower, inset field. The [new layout](#dun
 - [ ] Combine procedural selection, authored animation, additive effects, trails, afterimages, flashes, directional particles, environmental feedback and camera work. · [L596-L599](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L596-L599)
 - [ ] Convey exceptional power during skilled performances of difficult songs. · [L601-L602](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L601-L602)
 - [ ] Keep upcoming notes readable and protect timing in the busiest effects sequences. · [L604-L606](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L604-L606)
-- [ ] Provide independent settings for personal, party and enemy effects, shake, flashes, camera movement and background activity. · [L608-L610](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L608-L610)
+- [x] Provide independent settings for personal, party and enemy effects, shake, flashes, camera movement and background activity. · [L608-L610](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L608-L610) · [evidence](DEVELOPMENT_LOG.md#combat-effects)
 
 ## 09. Blue and red note combat system
 
@@ -692,10 +692,10 @@ The player subsequently requested a narrower, inset field. The [new layout](#dun
 
 **Test the proposed default activation chords** · [L911](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L911)
 
-- [ ] Space + Z · [L913](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L913)
-- [ ] Space + X · [L914](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L914)
-- [ ] Space + Period · [L915](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L915)
-- [ ] Space + Slash · [L916](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L916)
+- [x] Space + Z · [L913](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L913) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
+- [x] Space + X · [L914](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L914) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
+- [x] Space + Period · [L915](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L915) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
+- [x] Space + Slash · [L916](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L916) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
 
 - [ ] Fully remap controls and check conflicts across 4K–7K. · [L918-L919](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L918-L919)
 - [ ] Charge SP for abilities. Allow ordinary loadout changes in hub cities for abilities and consumables. · [L921-L924](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L921-L924)
@@ -703,8 +703,8 @@ The player subsequently requested a narrower, inset field. The [new layout](#dun
 
 **Support every ability type** · [L930](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L930)
 
-- [ ] Offensive abilities · [L932](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L932)
-- [ ] Defensive abilities · [L933](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L933)
+- [x] Offensive abilities · [L932](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L932) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
+- [x] Defensive abilities · [L933](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L933) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
 - [ ] Utility abilities · [L934](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L934)
 - [ ] Support abilities · [L935](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L935)
 - [ ] Cooperative abilities · [L936](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L936)
@@ -720,9 +720,9 @@ The player subsequently requested a narrower, inset field. The [new layout](#dun
 
 - [ ] Lightning Eye presents notes in sequence directly at the line for three seconds. Score reaction speed and accuracy separately while retaining shared timing. · [L953-L962](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L953-L962)
 - [ ] Cold Fingers slows visual approach of defensive notes by 25% for ten seconds. Preserve hit times, order and legibility without collisions. · [L964-L972](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L964-L972)
-- [ ] Ghost Note shields initiative on the next miss within ten seconds while recording actual competitive accuracy. · [L974-L981](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L974-L981)
+- [x] Ghost Note shields initiative on the next miss within ten seconds while recording actual competitive accuracy. · [L974-L981](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L974-L981) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
 - [ ] Hidden Cloak fades approaching notes over a region growing up to 500 combo. Reward maximum concealment with limited initiative protection. · [L983-L993](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L983-L993)
-- [ ] Overclock telegraphs temporary faster visual scrolling in exchange for increased damage. · [L995-L1000](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L995-L1000)
+- [x] Overclock telegraphs temporary faster visual scrolling in exchange for increased damage. · [L995-L1000](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L995-L1000) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
 - [ ] Resonance triggers a synchronized party attack after a difficult phrase. · [L1002-L1005](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1002-L1005)
 - [ ] Fracture breaks armor through a difficult chord sequence. · [L1007-L1009](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1007-L1009)
 - [ ] Temporal Slash substitutes a technical phrase with substantially greater offensive payoff. · [L1011-L1014](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1011-L1014)
@@ -858,7 +858,7 @@ The player subsequently requested a narrower, inset field. The [new layout](#dun
 - [ ] Damage dealt · [L1215](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1215)
 - [ ] Damage avoided · [L1216](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1216)
 - [ ] Damage received · [L1217](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1217)
-- [ ] Ability performance · [L1218](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1218)
+- [x] Ability performance · [L1218](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1218) · [evidence](DEVELOPMENT_LOG.md#keeper-arts)
 - [ ] Weapon mastery · [L1219](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1219)
 - [ ] Enemy stamina depleted · [L1220](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1220)
 - [ ] Personal records · [L1221](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1221)
@@ -1044,7 +1044,7 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 
 - [ ] Support ordinary parties of up to four and discovery of joinable fights. · [L1473-L1476](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1473-L1476)
 - [ ] Obtain consent, state participation rules and join synchronously at musical boundaries. · [L1478-L1479](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1478-L1479)
-- [ ] Let different weapons, arrangements and appropriate key counts share a fight. · [L1481-L1483](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1481-L1483)
+- [x] Let different weapons, arrangements and appropriate key counts share a fight. · [L1481-L1483](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1481-L1483) · [evidence](DEVELOPMENT_LOG.md#the-center-bell)
 - [ ] Give every player an individual arrangement on one shared timeline. · [L1485-L1487](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1485-L1487)
 - [ ] Try percussion for hammers, sustained orchestral harmony for magic, fast ornamentation for daggers and melody for swords. · [L1489-L1495](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1489-L1495)
 - [ ] Create an ensemble feel. Explore dynamic emphasis of each player’s musical layers. · [L1497-L1501](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1497-L1501)
@@ -1184,7 +1184,7 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 - [ ] Meet adventurers · [L1681](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1681)
 - [ ] Form parties · [L1682](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1682)
 - [ ] Recruit guild members · [L1683](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1683)
-- [ ] Attempt rank advancement · [L1684](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1684)
+- [x] Attempt rank advancement · [L1684](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1684) · [evidence](DEVELOPMENT_LOG.md#the-knotted-oar-and-keeper-profiles)
 - [ ] Review local dangers · [L1685](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1685)
 - [ ] Accept bounties · [L1686](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1686)
 - [ ] Learn about nearby discoveries · [L1687](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1687)
@@ -1350,7 +1350,7 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 - [ ] At least 1,000 distinct enemy songs · [L1925](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1925)
 - [ ] At least 1,000 corresponding enemy identities · [L1926](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1926)
 - [ ] Extensive weapon-specific arrangements · [L1927](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1927)
-- [ ] Multiple key counts · [L1928](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1928)
+- [x] Multiple key counts · [L1928](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1928) · [evidence](DEVELOPMENT_LOG.md#the-center-bell)
 - [ ] Hundreds of meaningful quests and storylines · [L1929](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1929)
 - [ ] Extensive optional content · [L1930](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1930)
 - [ ] Numerous kingdoms and civilizations · [L1931](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1931)
@@ -1408,11 +1408,11 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 - [ ] Main menu · [L1992](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1992)
 - [ ] World selection · [L1993](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1993)
 - [ ] Character creation · [L1994](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1994)
-- [ ] Character customization · [L1995](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1995)
+- [x] Character customization · [L1995](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1995) · [evidence](DEVELOPMENT_LOG.md#drawing-the-cast)
 - [ ] Inventory · [L1996](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1996)
 - [ ] Equipment · [L1997](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1997)
 - [ ] Skill trees · [L1998](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1998)
-- [ ] Player profiles · [L1999](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1999)
+- [x] Player profiles · [L1999](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1999) · [evidence](DEVELOPMENT_LOG.md#the-knotted-oar-and-keeper-profiles)
 - [ ] Guilds · [L2000](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2000)
 - [ ] Parties · [L2001](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2001)
 - [ ] Friends · [L2002](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2002)
