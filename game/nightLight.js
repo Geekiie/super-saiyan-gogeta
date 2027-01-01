@@ -6,7 +6,7 @@ function reflector(T) {
     const u=(x+.5)*2/n-1, v=(y+.5)*2/n-1
     const r=Math.hypot(u,v), arc=Math.atan2(v,u)
     const ring=(d,width)=>Math.exp(-(((r-d)/width)**2))
-    const beam=.145+.85*ring(0,.295)+.165*ring(.32,.05)+.06*ring(.59,.028)
+    const beam=.082+.92*ring(0,.328)+.135*ring(.32,.05)+.052*ring(.59,.028)
     const ripple=.98+.022*Math.cos(arc*13+r*3)+.014*Math.sin(r*70)
     const value=Math.min(255,252*beam*ripple)
     pixels.set([value,value,value,255],(y*n+x)*4)
@@ -22,7 +22,7 @@ function driftingDust(T) {
   const count=1800, positions=new Float32Array(count*3)
   for(let i=0; i<count; i++) {
     positions[3*i]=Math.random()*24-12
-    positions[3*i+1]=Math.random()*4.2
+    positions[3*i+1]=Math.random()*3.15
     positions[3*i+2]=Math.random()*24-12
   }
   const geometry=new T.BufferGeometry()
@@ -35,11 +35,11 @@ function driftingDust(T) {
       varying float strength;
       void main() {
         vec3 p=position;
-        p.y=mod(p.y-clock*(.034+.011*sin(p.x*52.)),4.2);
+        p.y=mod(p.y-clock*(.034+.011*sin(p.x*52.)),3.15);
         p.xz+=.14*sin(p.zx*31.+clock*vec2(.41,.69));
         vec3 v=(modelViewMatrix*vec4(p,1.)).xyz;
         float d=max(.001,-v.z);
-        float spot=1.-smoothstep(.08,.49,length(v.xy)/d);
+        float spot=1.-smoothstep(.08,.36,length(v.xy)/d);
         float ceiling=smoothstep(1.3,3.9,p.y)*lights;
         strength=(.32*spot*lamp+.09*ceiling)*smoothstep(.1,.5,d)*(1.-smoothstep(2.,9.,d));
         gl_PointSize=clamp(5./d,1.,5.);
@@ -119,13 +119,14 @@ function lens(T,renderer) {
         c=(1.13*c)/(1.+.85*c);
         float luma=dot(c,vec3(.22,.68,.10));
         c=mix(vec3(luma),c,.89);
-        c+=vec3(.001,.0023,.0033)*(1.-luma);
+        // Leave unlit corners black without crushing dimly lit detail.
+        c=max(vec3(0.),c-vec3(.0005));
         float edge=smoothstep(.12,1.8,r);
         c*=1.-edge*(.54+.32*danger+.12*pulse);
         c.r+=edge*(danger*.026+pulse*.052);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
-        gl_FragColor.rgb+=(noise-.5)*(.024+.016*danger+.17*glitch);
+        gl_FragColor.rgb+=(noise-.5)*(.011+.016*danger+.17*glitch);
       }
     `
   })
@@ -171,8 +172,8 @@ function lens(T,renderer) {
 
 export function createNightLight(T,scene,camera,renderer) {
   const fog=scene.fog,background=scene.background
-  scene.fog=new T.FogExp2(0x101c20,.064)
-  scene.background=new T.Color(0x0c161b)
+  scene.fog=new T.FogExp2(0x010204,.082)
+  scene.background=new T.Color(0x000001)
   const tubes=new Map(),emergency=new Map()
   scene.traverse(node=>{
     if(!node.material) return
@@ -182,29 +183,37 @@ export function createNightLight(T,scene,camera,renderer) {
     }
   })
   const rig=new T.Group(), dust=driftingDust(T), post=lens(T,renderer)
-  const fill=new T.HemisphereLight(0xb3d8e2,0x6a708a,.58)
-  const banks=[], cold=new T.Color(0xc3f8f2), warm=new T.Color(0xff501e)
-  // One fixture per bay serves both the normal and emergency circuits.
-  for(const z of [-8,0,8]) for(const x of [-8,0,8]) {
-    const lamp=new T.PointLight(cold,26,7.35,2)
-    lamp.position.set(x,3.59,z)
-    rig.add(lamp)
-    banks.push(lamp)
-  }
-  const hand=new T.SpotLight(0xfff5d6,0,18,.685,.64,1.55)
+  // The main power stays out. Stray light only reaches the edges of
+  // the office and the two backup lamps at the ends of the hall.
+  const fill=new T.HemisphereLight(0x7492ac,0x202a45,.028)
+  const exit=new T.PointLight(0xff3814,0,2.8,2)
+  const alarm=new T.PointLight(0xff4515,0,2.6,2)
+  const moon=new T.PointLight(0x6baaff,.88,4.8,1.95)
+  const spill=new T.PointLight(0x6384c0,.68,4,2)
+  exit.position.set(1.8,2.73,-11.6)
+  alarm.position.set(-1.8,2.73,11.6)
+  moon.position.set(11.5,2.25,7.4)
+  spill.position.set(-11.5,2.4,-7.6)
+  rig.add(exit,alarm,moon,spill)
+  const hand=new T.SpotLight(0xfff5de,0,16,.567,.62,1.57)
   hand.map=reflector(T)
   hand.castShadow=true
   hand.shadow.mapSize.set(768,768)
   hand.shadow.camera.near=.095
   hand.shadow.bias=-.00016
   hand.shadow.normalBias=.019
-  const partner=new T.SpotLight(0xd7ebff,0,12,.49,.8,1.65)
+  const partner=new T.SpotLight(0xd7ebff,0,14,.57,.65,1.6)
+  partner.map=hand.map
+  partner.castShadow=true
+  partner.shadow.mapSize.set(512,512)
+  partner.shadow.camera.near=.07
+  partner.shadow.bias=-.0002
+  partner.shadow.normalBias=.022
   const direction=new T.Vector3(), aim=new T.Vector3()
   rig.add(fill,dust,hand,hand.target,partner,partner.target)
   scene.add(rig)
   let stageBefore, flash=0, threat=0
   function render(dt,t,stage=0,lightOn=true,peer,danger=0) {
-    const dark=stage>=2 && stage<4
     if(stageBefore!==undefined && stageBefore!==stage && (stage===2 || stage===4)) flash=1
     if(danger>.84 && threat<.55) flash=Math.max(flash,.48)
     stageBefore=stage
@@ -213,32 +222,27 @@ export function createNightLight(T,scene,camera,renderer) {
     const brownout=Math.max(0,Math.cos(t*1.27)*Math.sin(t*2.8)-.83)*4.4
     const line=(1-brownout)*(.978+.022*Math.cos(t*35))*(1-flash*.87)
     const cycle=.7+.3*Math.sin(t*3.25)
-    fill.intensity=dark?.285:.54
-    scene.fog.density=dark?.084:.064
-    for(let i=0;i<banks.length;i++) {
-      const lamp=banks[i]
-      const blink=i===2 || i===6 ? Math.max(0,Math.sin(t*2.21+i)-.78)*2.8 : 0
-      lamp.color.copy(dark ? warm : cold)
-      lamp.intensity=dark ? (i%2===0?7:3)*cycle*line : (26+(i%3)*2)*(line*(1-blink))
-    }
-    for(const [mat,base] of tubes) mat.emissiveIntensity=base*(dark?.012:line)
-    for(const [mat,base] of emergency) mat.emissiveIntensity=base*(dark?1.9*cycle:.55)
+    exit.intensity=1.28*line*cycle
+    alarm.intensity=1.05*line*(1.32-cycle)
+    for(const [mat] of tubes) mat.emissiveIntensity=0
+    for(const [mat,base] of emergency) mat.emissiveIntensity=base*.24*cycle*line
     camera.getWorldDirection(direction)
     // Keep the source inside the player's collision radius even at a wall.
     hand.position.set(.23,-.17,-.17).applyQuaternion(camera.quaternion).add(camera.position)
     hand.target.position.copy(camera.position).addScaledVector(direction,5.8)
-    hand.intensity=lightOn ? 46*(1-.24*flash) : 0
+    hand.intensity=lightOn ? 69*(1-.14*flash) : 0
     hand.shadow.autoUpdate=!!lightOn
-    partner.intensity=peer && peer.light ? 30 : 0
+    partner.intensity=peer && peer.light && !peer.down ? 52 : 0
+    partner.shadow.autoUpdate=partner.intensity>0
     if(partner.intensity) {
       const yaw=peer.yaw||0, pitch=peer.pitch||0
       aim.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
-      partner.position.set(peer.x+.24*Math.cos(yaw),(peer.y||0)+1.29,peer.z-.24*Math.sin(yaw)).addScaledVector(aim,.21)
+      partner.position.set(peer.x+.17*Math.cos(yaw),(peer.y||0)+1.3,peer.z-.17*Math.sin(yaw)).addScaledVector(aim,.15)
       partner.target.position.copy(partner.position).add(aim)
     }
     const u=dust.material.uniforms
     u.clock.value=t
-    u.lights.value=dark?.15:line
+    u.lights.value=.01*line
     u.lamp.value=lightOn?1:0
     post.render(scene,camera,t,threat,flash,dt)
   }
@@ -249,6 +253,7 @@ export function createNightLight(T,scene,camera,renderer) {
     for(const [mat,value] of [...tubes,...emergency]) mat.emissiveIntensity=value
     hand.map.dispose()
     hand.shadow.dispose()
+    partner.shadow.dispose()
     dust.material.dispose()
     dust.geometry.dispose()
     post.dispose()
