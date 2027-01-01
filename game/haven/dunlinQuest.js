@@ -548,6 +548,10 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
       return room?room(current?.id,player):schedule(stage,timeSeconds,player,current?.id,state)
     },
     talk:id=>open(id),choose,close,encounter,snapshot,
+    nextLesson(){
+      const index=lessons.findIndex((_,i)=>!(state.lessons & (1<<i)))
+      return index<0?null:{index,name:lessons[index][1]}
+    },
     get dialogue(){return current?.dialogue??null},
     get objective(){return objective(state)},
     journal:()=>journal(state),inventory:()=>inventory(state),

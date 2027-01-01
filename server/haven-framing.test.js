@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {PerspectiveCamera,Vector3} from 'three'
+import {home,mark,frameCamera} from '../game/haven/fieldCamera.js'
+
+// Follow Dunlin's update order. In particular a lens shift made before
+// updateProjectionMatrix would silently disappear on every frame.
+function pose(aspect,view,elapsed=3,t=0) {
+  const camera=new PerspectiveCamera(38,aspect,.25,170)
+  camera.zoom=Math.min(1,Math.max(.65,aspect/1.2))
+  camera.position.set(home.x,15.2,home.z+17.6)
+  camera.rotation.set(-.629,0,0)
+  const frame=frameCamera(view,elapsed,t)
+  frame.frameCamera(camera)
+  camera.updateProjectionMatrix()
+  frame.lens(camera)
+  camera.updateMatrixWorld()
+  function screen(x,y,z) {
+    const point=new Vector3(mark.x+x,mark.y+y,mark.z+z)
+    const clip=point.clone().project(camera)
+    assert.ok(Math.abs(clip.z)<1)
+    assert.ok(clip.clone().unproject(camera).distanceTo(point)<1e-9,'inverse projection out of sync')
+    return {x:(clip.x+1)/2,y:(1-clip.y)/2}
+  }
+  return {...frame,camera,screen}
+}
+
+test('opening up the field preserves the aim point on the right and keeps both players clear of the lanes',()=>{
+  for (const aspect of [16/10,1366/768,16/9,9/16,2560/1080,4/3]) {
+    for (const peer of [false,true]) for (const zoom of [0,.15,.67]) {
+      const {camera,screen}=pose(aspect,{phase:'playing',peer,zoom})
+      const centre=screen(0,1.29,0)
+      assert.ok(Math.abs(centre.x-(peer?.6835:.665))<1e-6)
+      assert.ok(Math.abs(centre.y-.5)<1e-6)
+      const distance=camera.position.distanceTo(new Vector3(mark.x,1.29,mark.z))
+      assert.ok(Math.abs(distance-12.9)<1e-6)
+      // Root to crown bounds from duellists at rest, including the high
+      // antlers and the partner standing a step behind the keeper.
+      const players=peer?[[-1.79,1.96,.49],[-3.53,1.87,-1.65]]:[[-2,1.96,.06]]
+      for (const [x,h,z] of [...players,[2,3.38,-.06]]) {
+        const feet=screen(x,0,z),head=screen(x,h,z)
+        assert.ok(feet.y>head.y && feet.y<.83 && head.y>.15)
+        for (const p of [feet,head]) assert.ok(p.x>.44 && p.x<.96)
+      }
+    }
+  }
+})
+
+test('stance settles before the notes appear and the return restores the original world projection',()=>{
+  const view={phase:'intro'}
+  let last=0
+  for (let i=0;i<=100;i++) {
+    const {fight,screen}=pose(1.6,view,i/100)
+    assert.ok(fight>=last && fight-last<.016)
+    assert.ok(screen(-2,.96,.06).x>.45)
+    last=fight
+  }
+  assert.equal(last,1)
+  assert.equal(pose(1.6,view,.11).stance,0)
+  assert.equal(pose(1.6,view,.85).stance,1)
+  assert.equal(pose(1.6,{phase:'results'}).fight,1)
+  const first=pose(1.6,view,0),back=pose(1.6,{phase:'ready'},.71)
+  assert.equal(first.fight,0)
+  assert.equal(back.fight,0)
+  assert.deepEqual(first.camera.matrixWorld.elements,back.camera.matrixWorld.elements)
+  assert.deepEqual(first.camera.projectionMatrix.elements,back.camera.projectionMatrix.elements)
+})
+
+test('reduced motion skips travel and rejects shake, including when returning to the world',()=>{
+  const view={phase:'playing',reduceMotion:true,shake:1}
+  const early=pose(16/9,view,0,.13),playing=pose(16/9,view,2,.69)
+  assert.equal(early.fight,1)
+  assert.deepEqual(early.camera.matrixWorld.elements,playing.camera.matrixWorld.elements)
+  assert.deepEqual(early.camera.projectionMatrix.elements,playing.camera.projectionMatrix.elements)
+  assert.equal(pose(16/9,{...view,phase:'ready'},0).fight,0)
+})

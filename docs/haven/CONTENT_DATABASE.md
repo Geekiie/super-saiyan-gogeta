@@ -13,6 +13,7 @@ Count an enemy once across all encounters, charts, seeds, rehearsals and weapons
 | `longsword`, `hammer`, `daggers` | Three four-key parts. [Quantum Notes](../../game/haven/quantum.js) offers alternate Prelude fingerings, Anvil with 142 heads and Quickstep with 141. | [Arrangement tests](../../server/haven-quantum.test.js) cover 512 phrase paths per weapon. Seeded arrangements remain unranked. |
 | `dunlin/canal`, `alder/kilns` | *Paper Boats at Dunlin* and *The Kilns at Wick End* play as 87 s and 94 s exploration loops. | [District walkthrough](../../tools/haven/questWalk.js) checks playback and the return to Dunlin. [Provenance and master archive](MUSIC_AND_BEATMAPPING.md). |
 | `haven/shipbell` | One bell effect serves the finisher and the three pitches of the siphon. | [Playback](../../game/haven/explore.js) uses rates 0.68, 1 and 1.4. The puzzle also presents each strike in text. |
+| `haven/copper` | One pot strike with four pitches, one per lane in Hob’s lessons. | [Source and edit](MUSIC_AND_BEATMAPPING.md), [swing and cues](../../game/haven/panLesson.js). |
 
 ## Places and cast
 

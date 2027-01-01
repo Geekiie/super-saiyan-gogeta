@@ -177,19 +177,21 @@ export function createHud(ctx,parent,actions) {
     play.hidden=name!=='playing' && name!=='intro'
     $('.rh-route').hidden=name!=='approach'
   }
-  function travel(distance,pad) {
+  function travel(distance,pad,pans) {
     const route=$('.rh-route')
-    if (!route.hidden) set(route,'Reedwake Causeway  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
+    if (!route.hidden) set(route,(pans?'Hob’s galley':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
-  function battle({stats,song,title,clock,total,mode,loop,hint}) {
+  const opponent=$('.rh-vitals div+div span')
+  function battle({stats,song,title,clock,total,mode,loop,hint,pans}) {
     $('.rh-hint').hidden=!hint
     set($('.rh-hint'),hint)
     set(fields[0],String(stats.score).padStart(7,'0'))
     set(fields[1],(100*stats.accuracy).toFixed(2)+'%')
     set(fields[2],Math.ceil(stats.hp)+' HP')
-    set(fields[3],Math.ceil(stats.stamina)+' STA')
+    set(opponent,pans?'Hob’s lesson':'The Bellhart')
+    set(fields[3],pans?'70% goal':Math.ceil(stats.stamina)+' STA')
     bars[0].style.transform='scaleX('+stats.hp/100+')'
-    bars[1].style.transform='scaleX('+stats.stamina/100+')'
+    bars[1].style.transform='scaleX('+(pans?stats.score/1e6:stats.stamina/100)+')'
     bars[2].style.transform='scaleX('+Math.min(1,Math.max(0,clock/total))+')'
     set(foot,(mode?mode+'   /   ':'')+(title||song))
     set(stamp,time(clock)+'  /  '+time(total))

@@ -1,5 +1,5 @@
 // The Knotted Oar • a retired ferry's galley facing the name wall.
-const {sin,cos,PI,abs,hypot,floor,round}=Math,tau=2*PI,pair=[-1,1]
+const {sin,PI,abs,hypot,floor,round}=Math,pair=[-1,1]
 const ink='#22182f',tar='#452134',oak='#7d4339',cedar='#bd6b3c'
 const jade='#218786',blue='#133951',brass='#eda345',wheat='#ffd87c',ivory='#fff1cd'
 const ruby='#b92732',iron='#394056'
@@ -116,63 +116,14 @@ function cup(k,x,y,z){
   beam([x+.159,y+.068,z-.028],knot,.018,ruby)
 }
 
-function lanePlaques(k,ctx) {
-  const pad=['LT','LB','RB','RT'],keys=['KeyD','KeyF','KeyJ','KeyK']
-  const label=ctx.modules['haven/settings.js']?.legend??(code=>code.replace(/^(Key|Digit)/,''))
-  const panels=k.texture('Four hooks',256,48,()=>{})
-  const canvas=panels.image,g=canvas.getContext('2d')
-  const shown=[]
-  k.animate(()=>{
-    const bindings=ctx.state?.gamepad?pad:ctx.state?.settings?.haven?.bindings?.[4]??keys
-    if(bindings.every((key,i)=>shown[i]===key))return
-    shown.length=0
-    g.fillStyle=blue
-    g.fillRect(0,0,canvas.width,canvas.height)
-    for(let i=0;i<4;i++) {
-      shown.push(bindings[i])
-      const name=label(bindings[i])
-      g.fillStyle=ivory;g.font='bold 34px Georgia, serif';g.textAlign='center'
-      g.fillText(name==='Space'?'SP':name,i*64+32,36,58)
-    }
-    panels.needsUpdate=true
-  })
-  for(let i=0;i<4;i++) {
-    const x=(i-1.5)*.872
-    k.box(x,1.117,-4.553,.647,.505,.174,brass)
-    k.quad([x-.282,.919,-4.457],[x+.282,.919,-4.457],[x+.282,1.316,-4.457],[x-.282,1.316,-4.457],
-      ivory,panels,[i/4,0,(i+1)/4,1])
-  }
-}
-function pans(k,ctx) {
-  const {box,beam,timber,hoop,lamp,light,quad,tri,glow,texture,sprite}=k
+function pans(k) {
+  const {box,beam,timber,lamp,light,quad,texture,sprite}=k
   timber(0,2.17,-4.86,4.36,3.42,.31,blue)
   for(let i=-7;i<=7;i++)timber(i*.279,2.14,-4.682,.271,3.21,.085,i%2?jade:'#196469')
   for(const y of [.67,2.871]) {
     timber(0,y,-4.59,4.35,.19,.154,tar)
     box(0,y+.069,-4.514,4.27,.049,.049,brass)
   }
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*.872,r=.377-.028*i,y=2.022+.054*i
-    hoop(x,2.69,-4.369,.1,.039,brass,12,.046)
-    beam([x,2.746,-4.315],[x,y+r*.64,-4.315],.084,oak,.09)
-    box(x,y+r,-4.317,.136,.154,.126,brass)
-    beam([x,2.72,-4.351],[x,2.952,-4.647],.048,brass)
-    const p=(a,u,z)=>[x+r*u*cos(a),y+r*u*sin(a),z]
-    const copper=['#b74927','#ed7235','#d55a2f','#ee8539'][i]
-    for(let j=0;j<24;j++){
-      const a=tau*j/24,b=tau*(j+1)/24
-      const gleam=sin(a*2-.84)
-      quad(p(a,1,-4.415),p(b,1,-4.415),p(b,.74,-4.191),p(a,.74,-4.191),
-        gleam>.58?'#ffad59':gleam<-.55?'#913d2c':copper)
-      tri([x,y,-4.188],p(a,.731,-4.188),p(b,.731,-4.188),gleam>.9?'#ffab56':copper)
-    }
-    hoop(x,y,-4.417,r,.04,wheat,24)
-    hoop(x,y,-4.187,r*.682,.031,brass,20)
-    hoop(x,y,-4.184,r*.878,.051,ivory,6,.028,.356*PI,.809*PI)
-    box(x,y-.046,-4.166,.091,.091,.04,wheat)
-    glow(x,y+.19,-4.138,.49,'#ffb55a',.33)
-  }
-  lanePlaques(k,ctx)
   // A tarred oar above the training rail with its original lashings.
   for(let s of pair) {
     beam([0,3.437,-4.521],[1.895*s,3.437,-4.521],.112,cedar)
@@ -281,7 +232,7 @@ function dinner(k,x,z,yaw) {
 export function buildOar(k,ctx) {
   const {windowPane,garland}=k
   galley(k)
-  pans(k,ctx)
+  pans(k)
   workBoard(k)
   dinner(k,-4.34,2.68,-.047)
   dinner(k,4.29,2.45,.072)
@@ -289,4 +240,5 @@ export function buildOar(k,ctx) {
     windowPane(s*6.713,1.79,-4.746,.345,.926)
     garland([s*7.066,4.16,-3.331],[s*2.24,4.59,-4.257],.721,true)
   }
+  return ctx.modules['haven/panLesson.js'].mountPans(k,ctx)
 }

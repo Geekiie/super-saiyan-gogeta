@@ -6,6 +6,10 @@ An adventurer hears a familiar enemy across the marsh, follows its call and take
 
 A keeper can now walk the canal district, meet its residents, explore the kiln road and take up one of three weapon parts against the Bellhart. Personal mastery opens eight codex leaves. A complete first region, skill trees, joint finishing choreography and larger communities are still ahead. Use the [inventory](CONTENT_DATABASE.md) to distinguish playable steps from the longer narrative below.
 
+Press **M** or controller **X** in town for the field atlas. Each keeper maps their own journey. Walk near a landmark to learn its name. Switch between visited districts with Left and Right or LB and RB. **L** or **Y** hides names. The journal also has an Open map button. Routes and carried objects offer clues without an objective arrow.
+
+In the Knotted Oar, ask Hob about four hooks or inspect the pans. The lesson uses the keeper’s actual bindings. A successful strike swings the matching pan. Stay upright and reach 70% accuracy in each exercise to earn a place at the Low Table. The next hook leads directly to Hob’s instructions. Replays are for review.
+
 ## What the player learns from a fight
 
 - **Listen to find it.** A visible antler turns in the reeds as a bell answers a drum across the water. The same shape and rhythm identify the animal in the codex. Use directional captions and environmental motion so players can find it with sound off.

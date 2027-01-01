@@ -1459,16 +1459,16 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 
 **Verify accessible learning support** · [L2057](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2057)
 
-- [ ] Practice facilities · [L2059](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2059)
-- [ ] Adjustable approach speed · [L2060](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2060)
-- [ ] Calibration assistance · [L2061](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2061)
+- [x] Practice facilities · [L2059](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2059) · [evidence](DEVELOPMENT_LOG.md#four-hooks-and-the-field-atlas)
+- [x] Adjustable approach speed · [L2060](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2060) · [evidence](RHYTHM_ENGINE.md)
+- [x] Calibration assistance · [L2061](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2061) · [evidence](RHYTHM_ENGINE.md)
 - [ ] Visual accessibility options · [L2062](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2062)
 - [ ] Colorblind alternatives · [L2063](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2063)
 - [ ] Reduced motion · [L2064](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2064)
 - [ ] Photosensitivity options · [L2065](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2065)
 - [ ] Remappable controls · [L2066](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2066)
-- [ ] Rhythm training exercises · [L2067](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2067)
-- [ ] Pattern-specific exercises · [L2068](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2068)
+- [x] Rhythm training exercises · [L2067](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2067) · [evidence](DEVELOPMENT_LOG.md#four-hooks-and-the-field-atlas)
+- [x] Pattern-specific exercises · [L2068](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2068) · [evidence](DEVELOPMENT_LOG.md#four-hooks-and-the-field-atlas)
 - [ ] Failure feedback · [L2069](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2069)
 - [ ] Recommended training · [L2070](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2070)
 

@@ -39,7 +39,7 @@ export function createHaven(ctx) {
     peerHit:event=>{ if (active() && s.plan.duet) actors.strike({...event,remote:true}) }
   })
   const hud=mod('hud').createHud(ctx,root,{
-    start:begin,back,select,practice,import:importSongs,solo:()=>prepare({chart:s.selected}),
+    start:begin,back:leavePerformance,select,practice,import:importSongs,solo:()=>prepare({chart:s.selected}),
     explore:()=>{ if (s.phase==='ready' && !s.selecting && !ensemble.waiting) phase('town') },
     learn:()=>{
       const chart=mod('tutor').lesson(entry().chart)
@@ -86,7 +86,8 @@ export function createHaven(ctx) {
       if (lesson || idx<0) return prepare({chart,lesson,practice:true})
       practice(ms,chart.phrases[idx+1]?.start??chart.duration,false,'',chart)
     },
-    back,practice:()=>{back(); hud.rehearse()}
+    back:leavePerformance,practice:()=>{back(); hud.rehearse()},
+    teach:()=>{leavePerformance();explore.teach()}
   })
   const owner=s.owner={}
   const current=()=>s.owner===owner
@@ -125,7 +126,7 @@ export function createHaven(ctx) {
     if (action==='duel' && !paired()) begin()
     if (action==='tuning') tuning.open(chart.keys)
     if (action==='practice') practice(chart.phrases[phrase].start,
-      chart.phrases[phrase+1]?.start??chart.duration,false,'')
+      chart.phrases[phrase+1]?.start??chart.duration,false,'',chart,!!explore.pans)
   }
   function arrangement(chart,weapon=s.weapon) {
     if (!weapon || chart.local || weapon==='longsword') return chart
@@ -156,10 +157,16 @@ export function createHaven(ctx) {
     } catch(error) {hud.status(error.message);setlist?.refresh([error.message])}
     finally {if (current()) s.selecting=false}
   }
+  function leavePerformance() {
+    const pans=s.plan?.pans
+    back()
+    if(pans) phase('town')
+  }
   function back() {
     explore.cancelWalk()
     observer.stop()
     actors.reset()
+    explore.pans?.reset()
     s.request=null
     s.selecting=false
     s.frozen=false
@@ -178,7 +185,7 @@ export function createHaven(ctx) {
     const chart=s.selected
     prepare({chart,practice:!!chart.local,duet:!chart.local && paired() && !ensemble.privateInvite})
   }
-  function practice(start,end,loop,weapon,source=entry().chart) {
+  function practice(start,end,loop,weapon,source=entry().chart,pans=false) {
     try {
       let chart=source
       if (weapon && !chart.local) chart=mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
@@ -188,7 +195,7 @@ export function createHaven(ctx) {
         chart={...chart,notes,phrases:chart.phrases?.filter(p=>p.start>=start && p.start<end),
           finalImpact:notes.reduce((last,n)=>Math.max(last,n.end??n.time),0)}
       }
-      prepare({chart,start,end,practice:true,loop})
+      prepare({chart,start,end,practice:true,loop,pans})
     } catch(error) {hud.status(error.message)}
   }
   async function prepare(plan) {
@@ -204,9 +211,9 @@ export function createHaven(ctx) {
     try {
       const prepared=audio.prepare(entry(),sources)
       phase('approach')
-      const [,arrived]=await Promise.all([prepared,explore.walkToHart()])
+      const [,arrived]=await Promise.all([prepared,plan.pans?explore.walkToPans():explore.walkToHart()])
       if (!current()||s.request!==token) return
-      if (!arrived) throw Error('The path is blocked. Approach the east crossing on foot.')
+      if (!arrived) throw Error(plan.pans?'Move closer to the copper pans and try again.':'The path is blocked. Approach the east crossing on foot.')
       if (observer.watching && !plan.practice && !plan.replay) {
         back(); phase('town'); return
       }
@@ -220,8 +227,10 @@ export function createHaven(ctx) {
       }
     } catch(error) {
       if (current() && s.request===token) {
-        back()
-        hud.status(error.message || 'Unable to decode this recording.')
+        leavePerformance()
+        const message=error.message || 'Unable to decode this recording.'
+        if (plan.pans) ctx.toast(message)
+        else hud.status(message)
       }
     } finally {if (current() && s.request===token) s.selecting=false}
   }
@@ -229,6 +238,12 @@ export function createHaven(ctx) {
     if (!active() || !current() || !s.judge) return
     const hit={...event,combo:s.judge.stats.combo}
     highway.hit(hit)
+    if(s.plan.pans) {
+      explore.pans.hit(hit)
+      if(hit.grade!=='miss') bell.play('copper',{gain:settings.effects*(hit.phase==='release'?.2:.45),
+        rate:[.73,.87,1.095,1.3][hit.lane],pan:(hit.lane-1.5)*.23})
+      return
+    }
     actors.strike(hit)
     observer.strike(hit)
     if (s.plan.duet) ensemble.strike(hit)
@@ -255,7 +270,7 @@ export function createHaven(ctx) {
     const from=plan.start||0
     s.lead=from
     s.impact=plan.chart.finalImpact??plan.chart.duration
-    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.loop?800:3200))
+    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.loop||plan.pans?800:3200))
     s.until=Math.max(s.until,s.impact+500)
     const pickup=Math.min(from,2000)
     const beginAt=at??performance.now()+Math.max(settings.approach+1200,2850)
@@ -263,6 +278,7 @@ export function createHaven(ctx) {
     audio.play(beginAt-pickup,from-pickup)
     observer.start(plan)
     claims.start(plan)
+    if (plan.pans) explore.pans.reset()
     actors.reset()
     phase('intro')
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -306,7 +322,8 @@ export function createHaven(ctx) {
     const outcome=await s.record
     if (s.judge!==judge || s.phase!=='results') return
     s.result={chart,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
-      won:judge.stats.hp>0 && judge.stats.stamina<=0,saved:!!outcome?.saved,
+      won:judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
+      pans:s.plan.pans,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
     if (!practice && !replay && !chart.local) claims.finish(s.result,judge.replay())
     s.show(s.result)
@@ -422,12 +439,13 @@ export function createHaven(ctx) {
     }
     if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (active()) {
+      if (buttons[1] && !prev[1] && s.plan.pans) return leavePerformance()
       padButtons(s.plan.chart.keys).forEach((i,lane)=>{
         if (!!buttons[i]!==!!prev[i]) press(lane,!!buttons[i],performance.now(),i)
       })
       return
     }
-    if (s.phase==='results' && buttons[1] && !prev[1]) return back()
+    if (s.phase==='results' && buttons[1] && !prev[1]) return leavePerformance()
     const available=s.phase==='results'?results.buttons():hud.buttons()
     if (!available.length) return
     const pos=available.indexOf(focus)
@@ -450,14 +468,18 @@ export function createHaven(ctx) {
   },{signal})
   state.havenPad=pad
   state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
-  state.havenModal=()=>tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen
+  state.havenModal=()=>tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen
   state.havenPacket=m=>{
     if (m.op==='performance'||m.online===false) observer.receive(m)
     if (m.op==='travel' || m.online===false) explore.receive(m)
     if (m.op!=='travel') ensemble.receive(m)
   }
   s.onJudge=judgeEvent
-  s.show=result=>{explore.encounter(result);results.show(result)}
+  s.show=result=>{
+    explore.encounter(result)
+    if(result.pans) result.nextHook=explore.nextLesson()?.name
+    results.show(result)
+  }
   if (s.selecting) {
     s.selecting=false;s.request=null
     if (s.phase==='approach') {s.phase='town';s.plan=null}
@@ -506,7 +528,7 @@ export function createHaven(ctx) {
       const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
-      hud.battle({stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),
+      hud.battle({stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
         hint,total,mode:replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
       if (!s.frozen && pos>=s.until) {
         if (loop) launch(s.plan)
@@ -522,8 +544,10 @@ export function createHaven(ctx) {
       elapsed,paused}
     shaking*=Math.exp(-dt*16)
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
+    if(s.plan?.pans) view.lesson={active:true,elapsed,phase:s.phase,paused,upcoming,
+      labels:padKeys(4)??settings.bindings[4].map(mod('settings').legend)}
     explore.frame(dt,t,view,observer.watching)
-    hud.travel(view.distance,state.gamepad)
+    hud.travel(view.distance,state.gamepad,s.plan?.pans)
     const showNotes=elapsed>=.85
     root.classList.toggle('rh-forming',!showNotes)
     const chart=s.plan?.chart??entry().chart

@@ -1,11 +1,15 @@
-// Start npm run haven, then node tools/haven/explore.js [--tour] [--pad] [--video].
+// Start npm run haven, then node tools/haven/explore.js [--tour] [--pad] [--hooks] [--video].
 // Keep two independent saves. Observe the HUD and room traffic, and walk
 // the routes with ordinary keypresses so blocked doors fail the test.
 import assert from 'node:assert/strict'
 import { mkdir,writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { chart } from '../../game/haven/bellhart.js'
 
 const tour=process.argv.includes('--tour'), video=process.argv.includes('--video')
+const hooks=process.argv.includes('--hooks')
+const atlas='.rh-folio[open]'
+const survey=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('haven.map.1.Aster')))
 const dir='output/playwright/haven/explore'
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const town='.rh-town:not([hidden])'
@@ -50,6 +54,20 @@ async function open(code) {
     })
   })
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
+  if (hooks && !code) await page.addInitScript(()=>{
+    const real=AudioBufferSourceNode.prototype.start
+    window.songs=[]
+    window.copper=[]
+    AudioBufferSourceNode.prototype.start=function(...args) {
+      if (this.buffer?.duration===66) window.songs.push({context:this.context,when:args[0],offset:args[1]||0})
+      if (Math.abs(this.buffer?.duration-.75)<.01) window.copper.push(this.playbackRate.value)
+      return real.apply(this,args)
+    }
+    window.elapsed=()=>{
+      const {context,when,offset}=window.songs.at(-1), output=context.getOutputTimestamp()
+      return (output.contextTime-when+offset)*1000+performance.now()-output.performanceTime
+    }
+  })
   await page.goto(url)
   await page.fill('#nickname',code?'Rowan':'Aster')
   if (code) {
@@ -115,6 +133,58 @@ async function stayStill(p) {
   const after=await read(p)
   assert.ok(Math.abs(before.x-after.x)<.01,'Reading should block movement')
 }
+async function playHooks(p) {
+  const status=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('haven.story.1.Aster')).lessons)
+  let take=0
+  for (let i=0;i<4;i++) {
+    if (!i) await choice(p,'hook-0')
+    const {first,count,start}=chart.phrases[i*2]
+    await choice(p,'practice-'+i*2)
+    if (!i) {
+      await p.waitForFunction(i=>window.songs.length>i,take++)
+      await visible(p,'.rh-root #retry')
+      assert.match(await p.locator('.rh-root #outcome').textContent(),/Try again/)
+      assert.equal(await status(),0)
+      await p.click('.rh-root #retry')
+    }
+    await p.waitForFunction(i=>window.songs.length>i,take++)
+    await p.evaluate(notes=>{
+      for(const n of notes) for(const [type,t] of [['keydown',n.time],['keyup',n.end??n.time+75]]) {
+        const key='DFJK'[n.lane]
+        setTimeout(()=>window.dispatchEvent(new KeyboardEvent(type,{code:'Key'+key,key:key.toLowerCase(),bubbles:true})),
+          Math.max(0,t-window.elapsed()))
+      }
+    },chart.notes.slice(first,first+count))
+    assert.equal(await p.locator('.rh-town').getAttribute('data-zone'),'tavern')
+    await p.waitForFunction(t=>window.elapsed()>t,start+1900)
+    await shot(p,'pans-'+i)
+    await visible(p,'.rh-root #retry')
+    assert.match(await p.locator('.rh-root #outcome').textContent(),/Hook earned/)
+    assert.equal(await status(),(2<<i)-1)
+    await p.waitForTimeout(680)
+    await shot(p,'hook-'+i)
+    if(i===2) {
+      await p.click('.rh-root #replay')
+      await p.waitForFunction(i=>window.songs.length>i,take++)
+      await visible(p,'.rh-root #retry')
+      assert.match(await p.locator('.rh-root #outcome').textContent(),/Replay/)
+      assert.equal(await status(),7)
+    }
+    if (i<3) await p.click('.rh-root #rehearse')
+    else {
+      assert.match(await p.locator('.rh-root #best').textContent(),/Low Table cup/)
+      await p.click('.rh-root #back')
+    }
+    await zone(p,'tavern')
+    console.log('Hook earned',i,await status())
+  }
+  await walk(p,'x',0)
+  const rates=await p.evaluate(()=>window.copper)
+  for(const rate of [.73,.87,1.095,1.3]) assert.ok(rates.some(n=>Math.abs(rate-n)<.001),'Missing pot strike '+rate)
+  await checkJournal(p,/Reedwake/,true)
+  assert.match(await p.locator('.rh-items').textContent(),/Low Table cup/)
+  await close(p,journal)
+}
 async function visitMill(p,q) {
   await walk(p,'x',-15.8)
   await walk(p,'z',8,true)
@@ -172,6 +242,12 @@ async function checkPad(p) {
   }
   await tap(3)
   await panel(p,journal)
+  await tap(2)
+  await panel(p,atlas)
+  await tap(1)
+  await p.locator(atlas).waitFor({state:'hidden'})
+  await tap(3)
+  await panel(p,journal)
   await tap(1)
   await p.locator(journal).waitFor({state:'hidden'})
   assert.equal(await p.locator('#rh-journal kbd').textContent(),'Y')
@@ -214,6 +290,14 @@ try {
   await done(x=>zone(x,'dunlin'))
   await done(x=>peer(x,true))
   await shot(p,'dunlin')
+  const initial=await survey(p)
+  assert.ok(initial.dunlin && !initial.alder)
+  await p.keyboard.press('m')
+  await panel(p,atlas)
+  await stayStill(p)
+  assert.equal(await p.locator('.rf-sheets button').count(),1)
+  await shot(p,'first-map')
+  await close(p,atlas)
   console.log('Paired keepers in Dunlin.')
   await Promise.all([walk(p,'x',-7),walk(q,'x',-13.5,true)])
   await interact(p,'tavi')
@@ -243,11 +327,19 @@ try {
   await interact(p,'tavern')
   await zone(p,'tavern')
   await Promise.all([peer(p,false),peer(q,false)])
+  await checkJournal(p,/Reedwake/,true)
+  await p.click('#rh-map')
+  await panel(p,atlas)
+  assert.match(await p.locator('.rf-image').getAttribute('aria-label'),/Knotted Oar/)
+  await p.keyboard.press('m')
+  await p.locator(atlas).waitFor({state:'hidden'})
+  await p.locator(journal).waitFor({state:'hidden'})
   await walk(p,'z',-2.9,true)
   await interact(p,'hooks')
   await choice(p,'hooks')
   await shot(p,'tavern')
-  await close(p,speech)
+  if (hooks) await playHooks(p)
+  else await close(p,speech)
   await walk(q,'x',-15.8)
   await walk(q,'z',1.1,true)
   await interact(q,'tavern')
@@ -273,6 +365,8 @@ try {
   await q.click('#rh-return')
   await q.click('#rh-decline')
   await p.waitForFunction(()=>document.querySelector('#rh-explore').disabled===false)
+  const visited=await survey(p)
+  assert.notDeepEqual(visited,initial)
   await p.keyboard.press('Escape')
   await p.click('#arena-world')
   await done(x=>x.locator('.rh-root').waitFor({state:'detached'}))
@@ -281,6 +375,7 @@ try {
   await p.click('#haven-world')
   await zone(p,'dunlin')
   await checkJournal(p,/Reedwake/,true)
+  assert.deepEqual(await survey(p),visited)
   await shot(p,'saved')
   await close(p,journal)
   if (process.argv.includes('--pad')) await checkPad(p)

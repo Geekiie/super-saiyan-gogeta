@@ -1,4 +1,10 @@
 {
+  "copper": {
+    "seconds": 5,
+    "caption": {
+      "description": "Isolated video game foley, intimate dry close microphone in a completely quiet room. One single tap of a short wooden spoon against the side of a heavy copper cooking pot suspended from a hook at the beginning of the recording. Clear tactile wooden tick, warm round pitched metallic plonk with a small natural ringing decay into silence. Nothing else. No music, no voices, no additional hits."
+    }
+  },
   "bellhart": {
     "seconds": 66,
     "caption": {

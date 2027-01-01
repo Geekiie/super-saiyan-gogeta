@@ -134,6 +134,25 @@ async function enter() {
   await waitClosed(speech)
   assert.equal(await town.locator('header h2').textContent(),'Alder Run')
 }
+async function atlas(label) {
+  const book=p.locator('.rh-folio[open]')
+  await press('m')
+  await book.waitFor()
+  const name=await town.getAttribute('data-zone')
+  const current=book.locator('.rf-sheets [aria-pressed="true"]')
+  assert.equal(await current.getAttribute('data-sheet'),name)
+  await frozen()
+  await shot(label)
+  await press('ArrowLeft')
+  assert.equal(await current.getAttribute('data-sheet'),name==='alder'?'dunlin':'alder')
+  await press('l')
+  assert.equal(await book.locator('.rf-names').isVisible(),false)
+  await shot(label+'-clear')
+  await press('l')
+  await press('ArrowRight')
+  assert.equal(await current.getAttribute('data-sheet'),name)
+  await close(book)
+}
 async function reward(label) {
   await press('j')
   await journal.waitFor()
@@ -246,6 +265,7 @@ try {
   await walk('x',-11.8)
   await visit('eda','serve')
   await reward('keepsake')
+  await atlas('survey')
   await walk('x',-8)
   await walk('z',27)
   await interact('exit')
@@ -259,6 +279,7 @@ try {
   await p.goto('about:blank')
   await open()
   await reward('restored')
+  await atlas('saved-map')
   assert.deepEqual(faults,[])
   const summary={visited,dunlin,alder,rates,viewport,letter}
   await writeFile(dir+'/walk.json',JSON.stringify(summary,null,2))

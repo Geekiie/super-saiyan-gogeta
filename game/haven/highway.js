@@ -16,13 +16,6 @@ const grades = {
 }
 const severity = {perfect:0,great:1,good:2,miss:3}
 const color = (hex, fallback) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback
-function tint(hex, amount) {
-  const shade = hex.slice(1).match(/../g).map(byte => {
-    const value = parseInt(byte,16)
-    return Math.round(value * (1 - Math.abs(amount)) + 255 * Math.max(0,amount))
-  })
-  return 'rgb(' + shade.join(',') + ')'
-}
 function swatch(hex, fallback) {
   const result = color(hex,fallback)
   const [r,g,b] = result.slice(1).match(/../g).map(value => parseInt(value,16))
@@ -155,69 +148,359 @@ function backdrop(g, box) {
   }
 }
 
-// Cache the faceted head and its glyph once per size / palette. The paired
-// silhouettes encode initiative even if both custom swatches are identical.
-function jewel(g, width, height, shape, ink, guard) {
-  const a = width/2, b = height/2
-  g.translate(a,b)
-  g.lineJoin = 'round'
-  const r = b * .73
-  if (shape === 'circle') {
-    g.beginPath()
-    g.arc(0,0,r,0,2*Math.PI)
-  } else if (shape === 'bar') {
-    path(g,[-a+2,-r*.72,a-2,-r*.72,a-2,r*.72,-a+2,r*.72])
-  } else {
-    const x = a-2
-    const cut = Math.min(x*.32, r*.82)
-    if (guard) {
-      path(g,[-x,-r*.81, x,-r*.81, x-cut,r*.28,0,r, -x+cut,r*.28])
-    } else {
-      path(g,[-x,0, -x+cut,-r*.72,-cut,-r*.72,0,-r, cut,-r*.72,
-        x-cut,-r*.72, x,0, x-cut,r*.72,-x+cut,r*.72])
-    }
+// Each character is one palette index on a square grid. Sword and shield
+// have their own 5, 7, 9 and 13 pixel drawings. The narrower cuts are painted
+// separately to keep a one-pixel guard when seven lanes share a small view.
+// Wings read outer edge to centre. Repeat only the last pixel across the
+// long flat facet of a wide note. No symbol is stretched with the lane.
+// Reserve the miniature for fields that cannot fit the regular designs.
+const miniature={
+  sword:[
+    '...ii',
+    '..iii',
+    'iii..',
+    '.ii..',
+    'i..i.'
+  ],
+  shield:[
+    '.iii.',
+    'ihhbi',
+    'ihbbi',
+    '.ibi.',
+    '..i..'
+  ],
+  blade:['....','..ww','.whh','wlcc','.lmm','..cl','....'],
+  cup:['.www','whhh','hlcc','.lcm','.cmm','..cl','....'],
+  bar:['.ww','whh','hlc','lcc','cmm','cbm','.ll'],
+  circle:['..www..','.whhlh.','whllcch','hlccccm','hlcmmbm','.lmbbm.','..cll..']
+}
+const stamps=[
+  {
+    sword:[
+      '.....ii',
+      '....ihi',
+      '.i.iii.',
+      '..iii..',
+      '..ii...',
+      '.ii.i..',
+      'ii.....'
+    ],
+    shield:[
+      '..iii..',
+      'iiiiiii',
+      'iwhibbi',
+      'ihlibbi',
+      '.ilibi.',
+      '..iii..',
+      '...i...'
+    ],
+    blade:[
+      '........',
+      '...wwwww',
+      '..whhhhh',
+      '.whlllll',
+      'wlcccccc',
+      '.lmbbmmm',
+      '..hbmmmc',
+      '...cllll',
+      '........'
+    ],
+    cup:[
+      '.wwwwwww',
+      'whhhhhhh',
+      'whllllll',
+      '.hlccccc',
+      '.lhmcccc',
+      '..lmbmmm',
+      '...clmmm',
+      '.....cll',
+      '........'
+    ],
+    bar:[
+      '.ww',
+      'whh',
+      'hlc',
+      'hlc',
+      'lcc',
+      'lcm',
+      'cbm',
+      'cmc',
+      '.ll'
+    ],
+    circle:[
+      '...wwww...',
+      '..whhhhw..',
+      '.whhllllh.',
+      'whllllllch',
+      'whlcccccch',
+      'hlcccccmmm',
+      'hlccmmmbbm',
+      '.lcmmmbbm.',
+      '..lccbbm..',
+      '...lmml...'
+    ]
+  },{
+    sword:[
+      '.......ii',
+      '......ihi',
+      '.....ihii',
+      '....ihii.',
+      '.i.ihii..',
+      '.iiiii...',
+      '..ii.....',
+      '.i.ii....',
+      'i...i....'
+    ],
+    shield:[
+      '...iii...',
+      '.iiiiiii.',
+      'iwwhibmbi',
+      'ihhlibmbi',
+      'ihlcibmbi',
+      '.ilcibbi.',
+      '..icibi..',
+      '...iii...',
+      '....i....'
+    ],
+    blade:[
+      '............',
+      '....wwwwwwww',
+      '...wwhhhhhhh',
+      '..whhhhhllll',
+      '.whllhllllll',
+      'whlcclcccccc',
+      '.lmbmmcccccc',
+      '..hbbmmmbmmm',
+      '...hmbmmmmmc',
+      '....clllllll',
+      '............'
+    ],
+    cup:[
+      '.wwwwwwwwwww',
+      'whhhhhhhhhhh',
+      'whllhhhhllll',
+      '.hlclhhlllll',
+      '.hlccllccccc',
+      '..lmccmccccc',
+      '..clbmmmmmmm',
+      '...clmbmmmcc',
+      '.....clmmccc',
+      '.......cllll',
+      '............'
+    ],
+    bar:[
+      '.wwww',
+      'whhhh',
+      'whlll',
+      'hlccc',
+      'hlccc',
+      'lcccc',
+      'lcccc',
+      'lmcmm',
+      'cbmmm',
+      'cmbmc',
+      '.clll'
+    ],
+    circle:[
+      '....wwwww....',
+      '..wwhhhhhhh..',
+      '.wwhhllllllh.',
+      '.whhllllllch.',
+      'whhllcccccclh',
+      'whllcccccccch',
+      'hlccccccccccm',
+      'hlcccccccmmmb',
+      'hlccccmmmmmmb',
+      '.lcmmmmmmmmb.',
+      '.lmmmmmmbbbl.',
+      '..lcmbbbbbl..',
+      '....clllc....'
+    ]
+  },{
+    sword:[
+      '..........iii',
+      '.........ihhi',
+      '........ihhii',
+      '.......ihhii.',
+      '......ihhii..',
+      '.....ihhii...',
+      '.ii.ihhii....',
+      '..iiihii.....',
+      '...iiii......',
+      '..ii.iii.....',
+      'iiii..ii.....',
+      'iii..........',
+      '.i...........'
+    ],
+    shield:[
+      '.....iii.....',
+      '...iiiiiii...',
+      '.iiiiwwiiiii.',
+      'iiwwwhibbmbii',
+      'iihhhlibbmbii',
+      'iihlclibbmbii',
+      'iihcclibbmbii',
+      '.ilcclibbmbi.',
+      '.iicclibbmii.',
+      '..iiclibbii..',
+      '...iicibii...',
+      '....iiiii....',
+      '......i......'
+    ],
+    blade:[
+      '................',
+      '......wwwwwwwwww',
+      '.....wwhhhhhhhhh',
+      '....wwhhwhhhhhhh',
+      '...whhhlhhllllll',
+      '..whhlllhhllllll',
+      '.whllcccllllllll',
+      'whlccccclccccccc',
+      '.hlmmmccmccccccc',
+      '..lbbmmmcmmmmmmm',
+      '...lbbmmmbbmmmmm',
+      '....hbbmmmbbbmmc',
+      '.....hmbbmmmcccl',
+      '......clllllllll',
+      '................'
+    ],
+    cup:[
+      '..wwwwwwwwwwwwww',
+      '.wwhhhhhhhhhhhhh',
+      'whhhhhhhwhhhhhhh',
+      'whhlllllhhhlllll',
+      '.hhlcccchhhlllll',
+      '.hlccccccllccccc',
+      '..lccccccclccccc',
+      '..lmccccccmccccc',
+      '...lmmcccmmbmmmm',
+      '...clbbbbmmmmbmm',
+      '....chbbbmmmmmmm',
+      '......clbmmmmmcc',
+      '........clcccccl',
+      '...........cllll',
+      '................'
+    ],
+    bar:[
+      '.wwwwww',
+      'whhhhhh',
+      'whwllll',
+      'hhlllll',
+      'hhlcccc',
+      'hlccccc',
+      'hlccccc',
+      'lcccccc',
+      'lcmcccc',
+      'lcmmmmm',
+      'cmmbmmm',
+      'cbmmmbm',
+      'cbbmmmc',
+      'cmmbmcc',
+      '.clllll'
+    ],
+    circle:[
+      '......wwwww......',
+      '....wwhhhhhhh....',
+      '...wwhhhhllllh...',
+      '..wwwhllllllclh..',
+      '.whwhllllllccllh.',
+      '.whhllcccccccclh.',
+      'whhllcccccccccclh',
+      'whllccccccccccclh',
+      'whlcccccccccccccl',
+      'hlccccccccccccmmb',
+      'hlccccccccccmmmmb',
+      '.hlccccccmmmmmmb.',
+      '.lcmmmmmmmmmmmbb.',
+      '..lcmmmmmmmbbbc..',
+      '...llmmmbbbbbc...',
+      '....lcbbbbblc....',
+      '......clllc......'
+    ]
   }
-  g.closePath()
-  g.fillStyle = wash(g,0,-r,0,r,tint(ink,.85),ink,tint(ink,-.31))
-  g.strokeStyle = tint(ink,-.6)
-  g.lineWidth = 3
-  g.stroke()
-  g.fill()
-  g.strokeStyle = tint(ink,.55)
-  g.lineWidth = 1
-  g.stroke()
-  g.clip()
-  fill(g, '#ffffff3e',[-a,-r,a,-r,a,-r*.5,0,0,-a,-r*.3])
-  if (shape !== 'circle') {
-    for (const side of [-1,1]) {
-      g.save()
-      g.scale(side,1)
-      fill(g, '#ffffff66',[a*.54,-r,a,-r,a*.85,r])
-      fill(g, '#09194033',[a*.8,-r,a,r,a*.57,r])
-      line(g, '#ffffff99',[r*.95,0,a*.78,0],.85)
-      g.restore()
-    }
-  }
-  regalia(g,0,0,Math.min(r,a*.6)/17,guard,tint(ink,-.82),tint(ink,.48))
+]
+function shade(hex,amount) {
+  return '#'+hex.slice(1).match(/../g).map(byte=>{
+    const n=parseInt(byte,16)
+    return Math.round(n*(1-Math.abs(amount))+255*Math.max(0,amount)).toString(16).padStart(2,'0')
+  }).join('')
+}
+export function notePalette(ink) {
+  return {i:'#11172f',b:shade(ink,-.47),m:shade(ink,-.21),c:ink,l:shade(ink,.26),
+    h:shade(ink,.57),w:shade(ink,.91)}
 }
 
-function regalia(g, x, y, u, guard, ink, inset = '#0e162a') {
-  g.save()
-  g.translate(x,y)
-  g.scale(u,u)
-  if (guard) {
-    fill(g,ink,[0,-12,10,-9,9,3,6,8,0,13,-6,8,-9,3,-10,-9])
-    fill(g,inset,[0,-9,7,-6,6,2,4,5,0,9,-4,5,-6,2,-7,-6])
-    fill(g,ink,[0,-8,6,-6,5,2,0,7])
-  } else {
-    g.rotate(.55)
-    fill(g,ink,[0,-15,4,-9,3,5,-3,5,-4,-9])
-    line(g,inset,[0,-10,0,4])
-    line(g,ink,[-7,3,-4,5,4,5,7,3],2.4)
-    line(g,ink,[0,6,0,11],3)
-    diamond(g,ink,0,12,2)
+// Pick the largest readable design close to the requested size. Art and
+// ink both stay at integer pixel scales all the way to the backing store.
+function fit(target,limit,field) {
+  let best,loss=Infinity
+  for (const stamp of stamps) {
+    const n=stamp[field].length
+    const scale=clamp(Math.round(target/n),1,Math.max(1,Math.floor(limit/n)))
+    // At 720p the medium and small drawings are often shown at 2x.
+    // Avoid scaling them up further when a detailed cut is close.
+    const delta=Math.abs(n*scale-target)+Math.max(0,scale-2)*3
+    if(n<=limit && delta<=loss) {best={stamp,scale};loss=delta}
   }
-  g.restore()
+  return best??{stamp:miniature,scale:1}
+}
+function wings(stamp,field,w) {
+  return stamp[field].map((line,y)=>{
+    const center=line.at(-1)
+    const half=Math.floor(w/2)
+    const wing=line.slice(0,half).padEnd(half,center)
+    const mid=field==='cup'&&y===stamp.cup.length-1?'l':
+      field==='blade'&&y===0?'w':center
+    const cap=mid!==center?Math.min(half,2):0
+    const left=cap?wing.slice(0,-cap)+mid.repeat(cap):wing
+    return left+mid.repeat(w%2)+[...left].reverse().join('')
+  })
+}
+export function noteSprite(shape,guard,width,height) {
+  const field=shape==='bar'?'bar':shape==='circle'?'circle':guard?'cup':'blade'
+  const circle=field==='circle'
+  const target=Math.round(height*(circle?.76:shape==='bar'?.6:.74))
+  const {stamp,scale}=fit(target,Math.min(width,height),field)
+  const w=circle?stamp.circle[0].length:Math.max(stamp.blade.length,Math.floor(width/scale))
+  const rows=circle?stamp.circle.slice():wings(stamp,field,w)
+  const glyph=guard?stamp.shield:stamp.sword
+  const x=Math.floor((w-glyph.length)/2),y=Math.floor((rows.length-glyph.length)/2)
+  for(const [v,row] of glyph.entries()) {
+    const line=[...rows[y+v]]
+    for(let u=0;u<row.length;u++) if(row[u]!=='.')line[x+u]=row[u]
+    rows[y+v]=line.join('')
+  }
+  // Tiny collapsed panels can be narrower than the smallest cel.
+  const limit=Math.max(1,Math.floor(width/scale))
+  const crop=Math.floor((w-limit)/2)
+  return {rows:limit<w?rows.map(line=>line.slice(crop,crop+limit)):rows,scale}
+}
+
+function pixels({rows,scale},palette) {
+  const canvas=document.createElement('canvas')
+  canvas.width=rows[0].length*scale
+  canvas.height=rows.length*scale
+  const g=canvas.getContext('2d')
+  for(let y=0;y<rows.length;y++){
+    const row=rows[y]
+    for(let x=0;x<row.length;){
+      const start=x,key=row[x++]
+      while(row[x]===key)x++
+      if(key!=='.')rect(g,palette[key],start*scale,y*scale,(x-start)*scale,scale)
+    }
+  }
+  return canvas
+}
+function emblem(guard,size,ink) {
+  const {stamp,scale}=fit(size,size+2,'sword')
+  const palette=notePalette(ink)
+  return pixels({rows:guard?stamp.shield:stamp.sword,scale},
+    {...palette,i:ink,w:'#11172f',h:'#11172f',b:palette.h,m:palette.h,l:palette.m,c:palette.b})
+}
+function stampAt(g,box,canvas,x,y) {
+  const {sx,sy}=box
+  const u=Math.round(x*sx-canvas.width/2),v=Math.round(y*sy-canvas.height/2)
+  g.drawImage(canvas,u/sx,v/sy,canvas.width/sx,canvas.height/sy)
 }
 
 function crown(g, box, next, change, combo) {
@@ -225,14 +508,14 @@ function crown(g, box, next, change, combo) {
   const y = top*.52
   const x = edge+21*u
   const right = w-edge-16*u
-  regalia(g,x,y,u, next, colors[+next])
+  stampAt(g,box,box.signs[+next],x,y)
   text(g,next?'Guard':'Strike',x+19*u,y+1*u,21*u,colors[+next],serif,72*u,'left')
   const split = right - 121*u
   if (change != null) {
     const center = (x+84*u+split)/2
     line(g,'#c4ad82',[center-22*u,y,center-2*u,y],1.2*u)
     line(g,'#c4ad82',[center-6*u,y-4*u,center-1*u,y,center-6*u,y+4*u],1.2*u)
-    regalia(g,center+17*u,y,.78*u,change,colors[+change])
+    stampAt(g,box,box.ahead[+change],center+17*u,y)
   }
   line(g,'#cfb37965',[split,y-11*u,split,y+11*u])
   diamond(g,'#cdb284',split,y,2.5*u)
@@ -260,7 +543,11 @@ function dimensions(width, height, dpr, lanes, preview, settings) {
     [swatch(settings.offenseColor,'#51ceff'),swatch(settings.defenseColor,'#ff766c')]
   const box = {w,h,u,left,origin,edge,lanes,lane,top,hit,keyH,footer,noteW,noteH,colors}
   box.base = layer(w,h,dpr,g => backdrop(g,box))
-  box.jewels = colors.map((ink,i) => layer(noteW,noteH,2*dpr,g => jewel(g,noteW,noteH,shape,ink,!!i)))
+  box.sx=box.base.width/w
+  box.sy=box.base.height/h
+  box.jewels=colors.map((ink,i)=>pixels(noteSprite(shape,!!i,Math.floor(noteW*box.sx),Math.floor(noteH*box.sy)),notePalette(ink)))
+  box.signs=colors.map((ink,i)=>emblem(!!i,22*u*dpr,ink))
+  box.ahead=colors.map((ink,i)=>emblem(!!i,17*u*dpr,ink))
   return box
 }
 
@@ -504,7 +791,8 @@ export function createHighway(ctx,parent) {
       canvas.height = box.base.height
       Object.assign(canvas.style,{left:box.left+'px',top:box.origin+'px',
         width:box.w+'px',height:box.h+'px'})
-      g.setTransform(canvas.width/box.w,0,0,canvas.height/box.h,0,0)
+      g.setTransform(box.sx,0,0,box.sy,0,0)
+      g.imageSmoothingEnabled=false
     }
     if (canvas.style.display!=='block') canvas.style.display = 'block'
     if (notes !== chart.notes || chartSize !== chart.notes.length || columns.length !== lanes) {
@@ -522,7 +810,7 @@ export function createHighway(ctx,parent) {
     }
     queued.length = 0
     if (events.length>24) events.splice(0,events.length-24)
-    const {w,h,edge,lane,top,hit:lineY,keyH,noteW,noteH,colors} = box
+    const {w,h,edge,lane,top,hit:lineY,keyH,noteH,colors} = box
     const velocity = (lineY-top)/Math.max(1,settings.approach ?? 2220)
     const yAt = ms => lineY-(ms-time)*velocity
     const cutoff = time+(lineY-top+noteH)/velocity
@@ -569,7 +857,7 @@ export function createHighway(ctx,parent) {
         diamond(g,colors[+guard],x,lineY,lane*.48,cap)
         diamond(g,'#feffed',x,lineY,lane*.32,cap*.65)
       } else if (!held) {
-        g.drawImage(box.jewels[+guard],x-noteW/2,y-noteH/2,noteW,noteH)
+        stampAt(g,box,box.jewels[+guard],x,y)
       }
     }
     g.restore()

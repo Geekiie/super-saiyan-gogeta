@@ -29,6 +29,7 @@ export function createDunlinHud(ctx,root,story,actions) {
     <aside class="rh-journal" aria-label="Journal and keepsakes" hidden>
       <button type="button" class="rh-close" aria-label="Close journal">×</button>
       <small>Floor 01   /   Canal quarter</small><h2>Field journal</h2>
+      <button id="rh-map" hidden>Open map <kbd>M</kbd></button>
       <p class="rh-next"></p><div class="rh-entries"></div>
       <h3>In your satchel</h3><div class="rh-items"></div>
       <small class="rh-storage">Story saved on this device</small>
@@ -38,7 +39,7 @@ export function createDunlinHud(ctx,root,story,actions) {
   const speech=$('.rh-speech'),choices=$('.rh-choices'),book=$('.rh-journal')
   const target=$('#rh-interact'),go=$('#rh-return'),guide=$('.rh-guide'),walk=$('.rh-walk')
   const interact=$('#rh-interact span'),hint=$('#rh-interact kbd'),journalKey=$('#rh-journal kbd')
-  const place=$('header h2'),district=$('.rh-district')
+  const place=$('header h2'),district=$('.rh-district'),mapKey=$('#rh-map kbd')
   let selected=0
   function drawDialog(last) {
     const dialog=story.dialogue
@@ -79,7 +80,7 @@ export function createDunlinHud(ctx,root,story,actions) {
     rows($('.rh-items'),story.inventory())
     if (!$('.rh-items').childElementCount) $('.rh-items').append(element('p','Nothing yet.'))
     $('.rh-storage').textContent=actions.saving()?'Story saved on this device':'Storage unavailable · Session only'
-    $('.rh-journal button').focus({preventScroll:true})
+    $('.rh-journal .rh-close').focus({preventScroll:true})
     book.scrollTop=0
   }
   function navigate(dir) {
@@ -101,11 +102,16 @@ export function createDunlinHud(ctx,root,story,actions) {
     text(guide,watching?'Your partner is dueling on the east causeway.':story.objective)
     text(hint,pad?'A':'E')
     text(journalKey,pad?'Y':'J')
+    text(mapKey,pad?'X':'M')
     text(walk,pad?'Left stick   Move     RB   Run     A   Talk':'WASD   Move      Shift   Run      E   Talk')
     target.hidden=!near
     if (near) text(interact,near.verb+near.name)
   }
   $('#rh-journal').onclick=actions.journal
+  if (actions.map) {
+    $('#rh-map').hidden=false
+    $('#rh-map').onclick=actions.map
+  }
   go.onclick=actions.return
   target.onclick=actions.interact
   for (const el of ui.querySelectorAll('.rh-close')) el.onclick=close

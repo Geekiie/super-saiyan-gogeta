@@ -55,6 +55,21 @@
 .rh-dialog input {accent-color:var(--rh-gold)}
 .rh-dialog .rh-gold {width:100%;margin-top:1.6em}
 .rh-play{background:linear-gradient(#070d19ca,#0a102237 12%,transparent 23%,transparent 81%,#070e1dc7)}
+/* Keep a pending game update out of the stamina bar, the reading lanes and
+   the space where raised weapons and antlers cross on short screens. */
+body:has(.rh-play:not([hidden])) #update.in-game {
+  right:3vw;top:auto;bottom:max(11vh,4vh + 46px);max-width:48vw;
+  padding:.38em .65em;font-size:clamp(11px,.92vw,16px);
+  background:#091427e6;color:#eee2c7;border:1px solid #b2945866;border-radius:.4em
+}
+body:has(.rh-play:not([hidden])) #update.in-game svg {height:1em;width:1em;color:#f5cc78}
+body:has(.rh-play:not([hidden])) #update.in-game div {display:flex;align-items:baseline;flex-wrap:wrap;gap:.42em}
+body:has(.rh-play:not([hidden])) #update.in-game small {margin:0;font-size:.9em}
+body:has(.rh-results:not([hidden])) #update.in-game {top:1vh;right:1vw;padding:.38em .7em;font-size:11px}
+body:has(.rh-results:not([hidden])) #update.in-game small {display:inline;margin-left:.7em}
+@media(max-height:760px) {
+ body:has(.rh-results:not([hidden])) #update.in-game {visibility:hidden}
+}
 .rh-stats {position:absolute;width:35%;height:8%;justify-content:space-between;padding:0 2vw;background:#0a1426ed}
 .rh-stats span,.rh-vitals div {font-size:.76em;letter-spacing:.15em;color:#f1d496;text-transform:uppercase}
 .rh-stats b {display:block;font-size:1.55em;color:#fff5e3;letter-spacing:.055em;font-variant-numeric:tabular-nums;line-height:1.15}

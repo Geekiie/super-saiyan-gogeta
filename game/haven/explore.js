@@ -48,13 +48,20 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     journal:()=>both('journal'),inventory:()=>both('inventory')
   }
   const stages=new Map(),keys=new Set()
+  const folio=mod('folio')?.createFolio?.(ctx,root,chapter('map'))
   const camera=mod('fieldCamera')
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
   let duellists,route,returnAge=99,canWatch=false
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
-    interact,journal,return:shortcut,saving:()=>!unsaved.size})
+    interact,journal,return:shortcut,map:folio&&openMap,saving:()=>!unsaved.size})
+  function openMap() {
+    if (!folio || !shown || state.paused) return
+    release()
+    hud.close()
+    folio.open(journey.zone)
+  }
   function shortcut(){onAction(canWatch?'watch':'return')}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
@@ -84,6 +91,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (!path.input(travel.player)) return Promise.resolve(true)
     return new Promise(done=>{route={path,done}})
   }
+  function walkToPans() {
+    if (!stage.practice) return Promise.resolve(false)
+    release()
+    hud.close()
+    return walkTo(stage.practice.point)
+  }
   async function walkToHart(watch=false) {
     release()
     hud.close()
@@ -101,6 +114,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   function show(flag) {
     if (flag===shown) return
     shown=flag
+    if (!flag && folio?.isOpen) folio.close()
     hud.visible(flag)
     release()
     if (!flag) near=null
@@ -143,6 +157,16 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     hud.drawDialog()
   }
   function journal() {release();hud.journal()}
+  function teach() {
+    const next=town.nextLesson()
+    if (!shown || !next || !stage.practice) return
+    release()
+    town.talk('hooks')
+    town.choose('hooks')
+    if(next.index>=2) town.choose('more')
+    town.choose('hook-'+next.index)
+    hud.drawDialog()
+  }
   function keyEvent(e) {
     const code=e.code,down=e.type==='keydown'
     if (!down) {keys.delete(code);return}
@@ -155,10 +179,11 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
       return true
     }
     if (code==='Enter' && !hud.modal && e.target.closest?.('button')) return true
-    if (code==='Enter' && hud.modal && e.target.closest?.('.rh-choices button,.rh-close')) return true
+    if (code==='Enter' && hud.modal && e.target.closest?.('.rh-choices button,.rh-close,#rh-map')) return true
     e.preventDefault()
     if (e.repeat) return true
     if (code==='Escape') hud.close()
+    else if (code==='KeyM' && (!hud.modal || hud.reading)) openMap()
     else if (code==='KeyJ') journal()
     else if (hud.modal) {
       if (/^Arrow(Down|Right)$|^Key[SD]$/.test(code)) hud.navigate(1)
@@ -170,7 +195,9 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     return true
   }
   function pad(b,prev,dir,x,y) {
+    if (folio?.isOpen) return folio.pad(b,prev,dir)
     const fresh=i=>b[i]&&!prev[i]
+    if (fresh(2)&&(!hud.modal||hud.reading)) return openMap()
     if (fresh(1)) return hud.modal?hud.close():shortcut()
     if (fresh(3)) return journal()
     if (hud.modal) {
@@ -205,20 +232,21 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const playing=['intro','playing','results'].includes(view.phase)
     const move=(a,b)=>Number(keys.has(a)||keys.has(b))
     let auto=null
-    if (route && !state.paused) {
+    if (route && !state.paused && !folio?.isOpen) {
       auto=route.path.input(travel.player)
       if (!auto) {
         route.done(!route.path.failed)
         route=null
       } else view.distance=Math.ceil(route.path.distance)
     }
-    const player=travel.step(dt,auto??(!shown||state.paused||hud.modal||view.blocked?{}:{
+    const player=travel.step(dt,auto??(!shown||state.paused||hud.modal||folio?.isOpen||view.blocked?{}:{
       right:padX+move('KeyD','ArrowRight')-move('KeyA','ArrowLeft'),
       down:padY+move('KeyS','ArrowDown')-move('KeyW','ArrowUp'),
       run:run||!!move('ShiftLeft','ShiftRight')}))
     const partner=travel.partner
     player.weapon=s.weapon
     if (partner) partner.weapon=otherWeapon
+    folio?.visit(journey.zone,player.x,player.z)
     send(player)
     const seconds=ensemble.worldTime/1000
     const sky=weather(seconds)
@@ -234,9 +262,11 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const acting=playing||spectator
     const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:null
-    stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,shake:view.shake})
-    people.update(dt,t,{player:playing?null:player,
-      partner:spectator||view.peer?null:partner,npcs,reduceMotion,ground:stage.ground,
+    const lesson=playing&&view.lesson
+    stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake})
+    const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
+    people.update(dt,t,{...cast,
+      partner:spectator||view.peer?null:partner,reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && partner.z>=5.9 && Math.abs(partner.x-43)<3.85?.7:0,
       ...(!doors.has(journey.zone)?sky:{})})
     duellists.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:camera.mark,
@@ -258,8 +288,11 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     bells?.dispose()
     foley?.dispose()
     rain?.dispose()
+    folio?.dispose()
     hud.dispose()
   }
   return {show,receive,key:keyEvent,pad,release,frame,dispose,encounter:town.encounter,actors:duellists,
+    get mapOpen(){return !!folio?.isOpen},teach,nextLesson:town.nextLesson,
+    get pans(){return stage.practice},walkToPans,
     walkToHart,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
 }

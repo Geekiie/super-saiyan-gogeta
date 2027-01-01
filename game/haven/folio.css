@@ -1,0 +1,138 @@
+.rh-folio{
+  --brass:#dbc180;--paper:#efd6a5;--teal:#143d40;--ink:#352830;
+  color:#fff0cf;pointer-events:auto;
+  border:0;padding:0;margin:auto;width:min(70em,94vw);height:min(45em,94dvh);max-width:none;max-height:none;
+  font:clamp(14px,min(1.24vw,2.32vh),24px)/1.38 Barlow,sans-serif;
+  background:none;overflow:hidden;
+}
+.rh-folio[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.8em}
+.rh-folio::backdrop{background:#090f19df;backdrop-filter:blur(6px)}
+.rh-folio :is(.rf-cover,.rf-turn){
+  display:flex;align-items:center;gap:1.3em;padding:0 .8em;
+  text-shadow:0 2px 6px #0a0d14;
+}
+.rh-folio .rf-cover strong{
+  text-transform:uppercase;letter-spacing:.22em;color:#ffdc9b;font-size:.85em;font-weight:600;
+}
+.rh-folio .rf-cover span::before{
+  content:'◆';font-size:.63em;vertical-align:middle;color:var(--brass);margin-right:1.7em;
+}
+.rh-folio button{
+  display:flex;align-items:center;justify-content:center;gap:.55em;
+  background:none;border:none;border-radius:0;color:#fff0cf;
+  font:inherit;line-height:1.2;font-weight:600;padding:.55em .85em;cursor:pointer;
+}
+.rh-folio button:hover{background:#efd6a51f}
+.rh-folio button:focus-visible{outline:2px solid #ffd785;outline-offset:-2px}
+.rh-folio .rf-labels{margin-left:auto}
+.rh-folio .rf-labels::before{
+  content:'';width:.62em;height:.62em;transform:rotate(45deg);
+  border:1px solid var(--brass);box-shadow:inset 0 0 0 .1em #18242a;
+}
+.rh-folio .rf-labels[aria-pressed=true]::before{background:var(--brass)}
+.rh-folio kbd{
+  color:var(--brass);border:1px solid #dbc18085;box-shadow:0 2px #dbc18060;
+  font:inherit;font-size:.83em;line-height:1.15;padding:.13em .32em;border-radius:.22em;
+}
+.rh-folio .rf-page{
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);
+  padding:.45em;border:1px solid #efd19a;
+  background:var(--teal);box-shadow:inset 0 0 0 .15em #0a272b,inset 0 0 0 .2em #e6bf675c;
+}
+.rh-folio .rf-banner{
+  position:relative;display:flex;align-items:baseline;gap:1em;
+  padding:.32em 1.35em .6em;
+}
+.rh-folio .rf-banner::before{
+  content:'';order:1;align-self:center;flex:auto;height:1px;background:#dbc18077;
+}
+.rh-folio .rf-banner h2{
+  margin:0;font:normal 2em/1.16 Georgia,serif;letter-spacing:.015em;
+  color:#fff3d0;text-shadow:0 .08em #0005;
+}
+.rh-folio .rf-index{
+  order:2;color:#ecd29c;letter-spacing:.22em;font-size:.78em;font-weight:600;text-transform:uppercase;
+}
+.rh-folio .rf-map{
+  position:relative;overflow:hidden;isolation:isolate;min-height:0;
+  background:var(--paper);border:1px solid #c97;
+}
+.rh-folio .rf-map::before{
+  content:'';position:absolute;inset:.36em;z-index:2;border:1px solid #72473580;
+  outline:1px solid #72473540;outline-offset:2px;pointer-events:none;
+}
+.rh-folio .rf-map i{
+  position:absolute;z-index:3;width:.62em;height:.62em;transform:rotate(45deg);
+  border:1px solid #753928;background:#eac789;box-shadow:0 0 0 1px #ecc69d,inset 0 0 0 .12em #8d523c;
+}
+.rh-folio .rf-map i:nth-of-type(-n+2){top:.08em}
+.rh-folio .rf-map i:nth-of-type(n+3){bottom:.08em}
+.rh-folio .rf-map i:nth-of-type(odd){left:.08em}
+.rh-folio .rf-map i:nth-of-type(even){right:.08em}
+.rh-folio canvas{image-rendering:pixelated}
+.rh-folio .rf-image{position:absolute;inset:0;width:100%;height:100%}
+.rh-folio .rf-compass{
+  position:absolute;top:1.2em;right:1.5em;color:#603729;text-align:center;
+  font:bold .85em Georgia,serif;
+}
+.rh-folio .rf-compass canvas{display:block;position:static;width:4.5em;height:4.5em}
+.rh-folio .rf-scale{
+  position:absolute;bottom:1.55em;left:1.65em;
+  color:#573529;text-align:center;text-shadow:0 0 2px var(--paper);
+  font:bold italic max(12px,.83em)/1.6 Georgia,serif;
+}
+.rh-folio .rf-scale::after{
+  content:'';display:block;border:1px solid #6a4931;height:3px;
+  background:repeating-linear-gradient(90deg,#6a4931 0 12.5%,#fbe3b1 12.5% 25%);
+}
+.rh-folio .rf-names span{
+  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
+  color:var(--ink);font:bold italic max(12px,.86em)/1.25 Georgia,serif;
+  padding:.09em .37em .14em;border-radius:.12em;
+  background:#fff1cbed;box-shadow:0 .1em .12em #4a2a254a;
+}
+.rh-folio .rf-you,.rh-folio .rf-here::before{
+  background:#be3826;border:2px solid #ffffdf;outline:2px solid #682622;
+  width:1em;height:1em;box-shadow:2px 2px 5px #0009;
+}
+.rh-folio .rf-you{
+  position:absolute;transform:translate(-50%,-50%) rotate(45deg);
+}
+.rh-folio .rf-you::before{
+  content:'';position:absolute;inset:28%;background:#fff3c1;
+}
+.rh-folio .rf-you::after{
+  content:'';position:absolute;inset:-.72em;border:1px solid #fff8d0;
+  box-shadow:0 0 0 1px #72281990;border-radius:100%;
+}
+@media(prefers-reduced-motion:no-preference){
+  .rh-folio:not(.rf-still) .rf-you::after{animation:rf-pulse 2.25s ease-in-out infinite}
+}
+@keyframes rf-pulse{50%{opacity:.45;transform:scale(1.25)}}
+.rh-folio .rf-turn{justify-content:space-between;min-height:2.6em}
+.rh-folio .rf-location{display:flex;align-items:center;gap:.78em}
+.rh-folio .rf-here::before{content:'';transform:rotate(45deg);font-size:.8em}
+.rh-folio .rf-sheets:not([hidden]){display:flex;gap:.3em}
+.rh-folio .rf-sheets button{font-family:Georgia,serif;font-weight:normal;opacity:.8}
+.rh-folio .rf-sheets button[aria-pressed=true]{opacity:1;color:#ffe1a0;box-shadow:inset 0 -2px var(--brass)}
+.rh-folio .rf-hint{font-size:.9em;color:#ebd0a3;white-space:pre}
+@media(max-width:650px){
+  .rh-folio[open]{gap:.6em}
+  .rh-folio .rf-hint,.rh-folio .rf-cover span{display:none}
+  .rh-folio .rf-turn,.rh-folio .rf-cover{padding:0 .4em;gap:.4em}
+  .rh-folio .rf-cover button{padding:.55em .45em}
+  .rh-folio .rf-banner{padding:.48em .65em .72em}
+  .rh-folio .rf-banner h2{font-size:1.55em}
+  .rh-folio .rf-index{font-size:.68em;letter-spacing:.12em}
+  .rh-folio .rf-sheets button{padding:.6em .38em;white-space:nowrap}
+  .rh-folio .rf-location{font-size:.88em}
+}
+@media(max-width:365px){
+  .rh-folio .rf-cover kbd{display:none}
+}
+@media(max-height:500px){
+  .rh-folio[open]{gap:.15em;height:97dvh}
+  .rh-folio .rf-banner{display:none}
+  .rh-folio .rf-page{grid-template-rows:minmax(0,1fr)}
+  .rh-folio .rf-compass{font-size:.68em}
+}

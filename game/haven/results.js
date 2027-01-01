@@ -414,6 +414,7 @@ button:focus-visible,button[data-pad-focus] { outline:2px solid #ffe0a0; outline
 
 export function createResults(ctx, parent, actions) {
   const host = document.createElement('div')
+  host.className='rh-results'
   host.hidden = true
   const root = host.attachShadow({mode:'open'})
   root.innerHTML = `<style>${css}</style>${template}`
@@ -563,29 +564,34 @@ export function createResults(ctx, parent, actions) {
     set('credit',line)
     get('credit').title = line
   }
-  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team}) {
+  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook}) {
     eventsToInspect = events
     article.classList.remove('inspected')
     read(false)
     host.toggleAttribute('still', !!reduceMotion)
     const mode = replay ? 'Replay' : practice ? 'Practice' : ''
-    const result = won ? 'Victory' : stats.hp<=0 ? 'Defeat' : 'Enemy escaped'
+    const result = pans ? (won?'Hook earned':'Try again at 70%') : won ? 'Victory' : stats.hp<=0 ? 'Defeat' : 'Enemy escaped'
     outcome = mode ? mode+' · '+result : result
-    set('best', !mode && saved ? 'New best' : '')
+    if(pans && replay) outcome='Replay · Four hooks'
+    get('practice').hidden=!!pans||!actions.practice
+    root.querySelector('.impact').hidden=!!pans
+    set('best', pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
     get('missed').disabled = stats.misses===0
     get('inspect').hidden = !events.length
-    const target = actions.rehearse && practiceTarget(chart,events)
+    const target = pans ? won&&nextHook&&actions.teach&&{name:nextHook} : actions.rehearse && practiceTarget(chart,events)
     rehearse.hidden = !target
-    rehearse.onclick = target ? () => actions.rehearse(target.start) : null
+    rehearse.onclick = !target ? null : pans ? actions.teach : () => actions.rehearse(target.start)
     if (target) {
-      rehearse.firstChild.textContent = target.misses===1 ? '1 miss' : target.misses+' misses'
-      rehearse.lastChild.textContent = 'Practice '+target.name+' ›'
-      rehearse.title = 'Practice '+target.name
+      rehearse.firstChild.textContent = pans?'Next hook':target.misses===1 ? '1 miss' : target.misses+' misses'
+      rehearse.title = (pans?'':'Practice ')+target.name
+      rehearse.lastChild.textContent = rehearse.title+' ›'
     }
-    set('title', chart.title)
-    get('title').title = chart.title
+    const title=pans?chart.phrases[0].name:chart.title
+    set('title', title)
+    get('title').title = title
     const keys = chart.keys+'K'
-    credit = [chart.artist,chart.difficulty!==keys && chart.difficulty,keys,weaponName(chart.weapon)]
+    credit = pans?['The Knotted Oar','Supper on four hooks',keys]:
+      [chart.artist,chart.difficulty!==keys && chart.difficulty,keys,weaponName(chart.weapon)]
     duet(team)
     set('score', integer.format(stats.score))
     set('accuracy', stats.judged===0 ? '—' : percent(stats.accuracy))

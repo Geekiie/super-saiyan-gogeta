@@ -60,8 +60,9 @@ export function createInterior(ctx,id) {
   }
   const kit=modules['haven/dunlinKit.js'].createDunlinKit(T,room,keep,uniforms)
   const craft=modules['haven/insideCraft.js'].createWorkshop(ctx,room,kit,plan,keep,uniforms,mill)
+  let practice
   if (mill) modules['haven/insideMill.js'].buildMill(craft)
-  else modules['haven/insideOar.js'].buildOar(craft,ctx)
+  else practice=modules['haven/insideOar.js'].buildOar(craft,ctx)
   kit.finish()
   craft.lightRoom()
   scene.background=craft.backdrop
@@ -76,7 +77,9 @@ export function createInterior(ctx,id) {
     const track=min(.94,max(.22,1.34-camera.aspect*.65))
     camera.position.set(x*track,11.35,15.62+z*.266)
     camera.rotation.x=-.573
+    practice?.update(dt,view,camera)
     camera.updateProjectionMatrix()
+    practice?.lens(camera)
     camera.updateMatrixWorld()
     uniforms.scale.value=camera.projectionMatrix.elements[5]*dims.y
     kit.update()
@@ -91,5 +94,5 @@ export function createInterior(ctx,id) {
     resources.clear()
   }
   update(0,0)
-  return {scene,camera,update,dispose,...terrain}
+  return {scene,camera,update,dispose,practice,...terrain}
 }

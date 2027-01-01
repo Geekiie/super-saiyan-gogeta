@@ -14,6 +14,8 @@
 .rh-town nav button,.rh-town #rh-interact{display:flex;align-items:center;gap:.6em;background-color:#0c1c2beb;border:1px solid #eece9173;
   font-size:.95em;letter-spacing:.025em;color:#fff1cf;padding:.64em 1em;height:2.9em;box-shadow:0 5px 14px #040d1822}
 .rh-town nav button:hover,.rh-town #rh-interact:hover{background-color:#243a4d}
+.rh-town #rh-map:not([hidden]){border-block:1px solid #be9e68a6;color:#ffdd99;padding:.45em 0;display:flex;gap:.65em;align-items:center}
+.rh-town #rh-map:hover{color:#fff}
 .rh-town nav svg{width:1.35em;height:1.35em;color:#eace97}
 .rh-town nav .rh-invite,.rh-town nav .rh-invite:hover{color:#171925;background:#ffda98}
 body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{top:auto;bottom:4vh;right:auto;left:3vw}
