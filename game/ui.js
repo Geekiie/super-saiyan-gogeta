@@ -23,11 +23,11 @@ function icon(key) {
 }
 
 const moves = [
-  ['punch', 'Punch', 'Melee', '#ff9051', 'Get close and hold left click to chain punches.'],
-  ['ki', 'Ki Blast', 'Projectile', '#ffe480', 'Fire small, fast bursts of ki at your target.'],
-  ['kame', 'Kamehameha', 'Beam', '#52dcff', 'Hold left click to charge up to level 10. Release to fire a blue beam.'],
-  ['galick', 'Galick Gun', 'Beam', '#eb92ff', 'Hold left click to charge up to level 10. Release to fire a violet beam.'],
-  ['masenko', 'Masenko', 'Beam', '#ffdb43', 'Hold left click to charge up to level 10. Release to fire a golden beam.']
+  ['punch', 'Punch', 'Melee', '#ff9051', 'Hold left click to chain punches. Hold right click to block.'],
+  ['ki', 'Ki Blast', 'Rapid fire', '#ffe480', 'Hold left click to fire a rapid stream of small ki blasts.'],
+  ['kame', 'Kamehameha', 'Balanced beam', '#52dcff', 'Balanced power and speed. Hold left click to charge up to level 10, then release to fire.'],
+  ['galick', 'Galick Gun', 'Heavy beam', '#eb92ff', 'Slow charge, heavy impact. Hold left click to charge up to level 10, then release to fire.'],
+  ['masenko', 'Masenko', 'Light beam', '#ffdb43', 'Fast charge, light impact. Hold left click to charge up to level 10, then release to fire.']
 ]
 
 // Use the same small illustrations on the move picker and the equipped HUD.
@@ -93,15 +93,17 @@ export function createUI(ctx) {
       </form>
     </main>
     <div id="hud" hidden>
+      <div class="vitals">
+        ${[0,1].map(slot => `<div class="fighter" data-slot="${slot}">
+          <div class="fighter-name"><b>P${slot+1}</b><strong></strong><em>YOU</em><small hidden>BLOCK</small></div>
+          <div class="hp" role="meter" aria-label="Player ${slot+1} HP" aria-valuemin="0" aria-valuemax="100"><i></i><span></span></div>
+          <div class="ki" role="meter" aria-label="Player ${slot+1} Ki" aria-valuemin="0" aria-valuemax="100"><i></i><span></span></div>
+        </div>`).join('')}
+      </div>
       <div class="room">
         <button id="copy" title="Copy lobby code" aria-label="Copy lobby code"><small>Lobby code</small><strong></strong>${icon('copy')}</button>
         <div class="roster"><div>${icon('group')}<b></b></div><span></span></div>
-        <div class="vitals">
-          ${['You','Rival'].map(who => `<div class="hp" role="meter" aria-label="${who} HP" aria-valuemin="0" aria-valuemax="100">
-            <strong>${who}</strong><div><i></i></div><span></span>
-          </div>`).join('')}
-          <div id="sharing" role="status" hidden>${icon('screen')} Sharing screen</div>
-        </div>
+        <div id="sharing" role="status" hidden>${icon('screen')} Sharing screen</div>
       </div>
       <div id="knockout" hidden><strong>K.O.</strong><div>Respawning in <time></time></div></div>
       <div class="crosshair"></div>
@@ -251,20 +253,29 @@ export function createUI(ctx) {
   }
   $('#check').onclick = ctx.check
   const events = new AbortController()
-  const bars = [...element.querySelectorAll('.hp')]
+  const fighters = [...element.querySelectorAll('.fighter')]
   let respawnTimer
   function respawnClock() {
     const until = state.health?.respawn?.[net.slot] || 0
     $('#knockout time').textContent = (Math.max(0, until - performance.now()) / 1000).toFixed(1) + 's'
   }
   function healthUI() {
-    bars.forEach((bar, i) => {
-      bar.hidden = i === 1 && !net.other
-      const hp = Math.max(0, Math.min(100, state.health?.hp?.[i ? 1 - net.slot : net.slot] ?? 100))
-      bar.setAttribute('aria-valuenow', hp)
-      bar.querySelector('i').style.width = hp + '%'
-      bar.querySelector('span').textContent = Math.ceil(hp) + ' HP'
-      bar.classList.toggle('critical', hp <= 20)
+    fighters.forEach((fighter, slot) => {
+      const mine = slot === net.slot
+      fighter.hidden = !mine && !net.other
+      if (fighter.hidden) return
+      fighter.querySelector('strong').textContent = mine ? state.self.name || state.name : net.other.name
+      fighter.querySelector('em').hidden = !mine
+      fighter.querySelector('small').hidden = !state.health?.guard?.[slot]
+      for (const stat of ['hp','ki']) {
+        const bar = fighter.querySelector('.' + stat)
+        const value = Math.max(0, Math.min(100, state.health?.[stat]?.[slot] ?? 100))
+        if (bar.getAttribute('aria-valuenow') === String(value)) continue
+        bar.setAttribute('aria-valuenow', value)
+        bar.querySelector('i').style.width = value + '%'
+        bar.querySelector('span').textContent = Math.ceil(value) + ' ' + stat.toUpperCase()
+        bar.classList.toggle('critical', value <= 20)
+      }
     })
     const dead = state.inRoom && !!state.dead
     $('#knockout').hidden = !dead
@@ -289,7 +300,7 @@ export function createUI(ctx) {
   const cards = [...element.querySelectorAll('.move')]
   const selected = () => moves.find(([kind]) => kind === state.selected) || moves[0]
   function describe(move) {
-    $('#move-tip').textContent = state.gamepad ? move[4].replace('left click', 'RT') : move[4]
+    $('#move-tip').textContent = state.gamepad ? move[4].replace('left click', 'RT').replace('right click', 'LB / L1') : move[4]
   }
   cards.forEach((card, i) => {
     card.onclick = () => (state.equip || state.controls?.equip)?.(moves[i][0])
@@ -299,7 +310,7 @@ export function createUI(ctx) {
   let lastMove, lastPad, timer
   const meter = $('#charge')
   const segments = [...meter.querySelectorAll('i')]
-  const beamColors = new Map(moves.filter(move => move[2] === 'Beam').map(move => [move[0], move[3]]))
+  const beamColors = new Map(moves.filter(move => move[2].endsWith('beam')).map(move => [move[0], move[3]]))
   function chargeUI() {
     const beam = state.battle?.local
     const color = beamColors.get(beam?.kind)
@@ -347,6 +358,7 @@ export function createUI(ctx) {
     $('#escape').hidden = hideMenu
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
+    $('.toolbar').classList.toggle('in-game', inRoom)
     $('footer').hidden = hideMenu
     $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead
     $('#view-key b').textContent = state.thirdPerson ? '3rd person' : '1st person'
@@ -364,7 +376,8 @@ export function createUI(ctx) {
       $('#active-art').innerHTML = moveArt(move[0])
       $('#active-art').style.color = move[3]
       $('#equipped strong').textContent = move[1]
-      $('#equipped small').textContent = move[2] === 'Beam' ? (pad ? 'Hold RT to charge' : 'Hold LMB to charge') + ' · Release to fire' : (pad ? 'RT to attack' : 'Left click to attack')
+      $('#equipped small').textContent = beamColors.has(move[0]) ? (pad ? 'Hold RT to charge' : 'Hold LMB to charge') + ' · Release to fire'
+        : move[0] === 'punch' ? (pad ? 'RT attack · Hold LB / L1 to block' : 'LMB attack · Hold RMB to block') : (pad ? 'Hold RT for rapid fire' : 'Hold LMB for rapid fire')
     }
     if (choosing) {
       const preview = $(pad ? '.move[data-pad-focus]' : '.move:hover')

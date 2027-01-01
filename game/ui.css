@@ -3,6 +3,8 @@
   --navy: #122445;
   --gold: #ffcc28;
   --edge: clamp(18px, 3vw, 56px);
+  --fight-size: clamp(12px, 1.35vw, 22px);
+  --under-bars: calc(var(--edge) + 5.25 * var(--fight-size));
   --scale: min(1vw, 1.68vh);
   color-scheme: dark;
 }
@@ -85,15 +87,29 @@ section input { display: block; width: 100%; margin: 14px 0 0; accent-color: var
 section small { color: #bac9e0 }
 #check { font-size: .92em; gap: .45em }
 #hud { font-size: clamp(15px,1.18vw,22px) }
-.room { position: absolute; display: grid; grid-template-columns: auto 1fr; top: var(--edge); left: var(--edge); padding: .75em 1em; gap: .6em 1em; align-items: center }
-.vitals { display: grid; grid-column: 1/-1; border-top: 1px solid #ffffff38; padding-top: .52em; gap: .32em; pointer-events: none }
-.hp { display: grid; grid-template-columns: 3em 1fr 4.4em; align-items: center; font: 800 .83em Barlow,sans-serif; color: #73f5d6 }
-.hp:nth-child(2) { color: #ff9e71 }
-.hp.critical { color: #ff616c }
-.hp div { background: #070f22; transform: skewX(-14deg); overflow: hidden; border-radius: 2px; height: .76em; min-width: 6em }
-.hp i { display: block; height: 100%; transition: width .23s ease-out; background: linear-gradient(#ffffff5c,#fff0 55%,#0003),currentColor }
-.hp span { color: white; text-align: right; font-variant-numeric: tabular-nums }
-#sharing { display: flex; align-items: center; gap: .5em; margin-top: .3em; font-size: .84em; color: #ffdc7b }
+.room { position: absolute; display: grid; grid-template-columns: auto 1fr; top: var(--under-bars); left: var(--edge); padding: .45em .8em; gap: .3em .8em; align-items: center; font-size: .85em }
+.vitals { position: fixed; inset: var(--edge) var(--edge) auto; pointer-events: none; font-size: var(--fight-size) }
+.fighter { position: absolute; left: 0; width: min(37vw,650px); --team: #ff963d; --slant: -16deg; filter: drop-shadow(0 .18em #081b398c) }
+.fighter[data-slot="1"] { left: auto; right: 0; --team: #60cdff; --slant: 16deg }
+.fighter-name { display: flex; align-items: center; gap: .34em; height: 1.67em; margin-inline: .18em; color: white }
+.fighter-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 800 1.36em/1.12 "Barlow Condensed",sans-serif; text-shadow: 0 2px 2px #091630; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill }
+.fighter-name b, .fighter-name em, .fighter-name small { font: italic 800 .95em/1 'Barlow Condensed',sans-serif; color: var(--ink); background: var(--team); border: .13em solid var(--ink); border-radius: .22em; padding: .12em .45em; transform: skew(-9deg) }
+.fighter-name em { background: var(--gold); font-size: .8em }
+.fighter-name small { background: #efffff; color: #00539a; margin-left: auto }
+.fighter[data-slot="1"] .fighter-name { flex-direction: row-reverse }
+.fighter[data-slot="1"] small { margin-left: 0; margin-right: auto }
+.hp,.ki { position: relative; height: 1.48em; border: .18em solid var(--ink); border-radius: .22em; background: #2b3553; transform: skewX(var(--slant)); overflow: hidden }
+.hp i,.ki i { position: absolute; inset: 0 auto 0 0; transition: width .18s ease-out; background: linear-gradient(#ffffff7a,transparent 48%,#0003 52%,#0001),#46e990 }
+.hp.critical i { background-color: #ff524e }
+.hp::after,.ki::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#101c384d calc(10% - 2px) 10%) }
+.hp span,.ki span { position: absolute; z-index: 1; left: 0; width: 4.75em; text-align: center; background: var(--ink); color: #fff; font: 700 1em/1.23 'Barlow Condensed',sans-serif; inset-block: 0; font-variant-numeric: tabular-nums }
+.ki { width: 78%; margin-top: .1em; height: .98em; border-width: .13em }
+.ki i { background-color: #21aefa }
+.ki span { font-size: .72em; line-height: 1.04; width: 6.6em; color: #8bebff }
+.fighter[data-slot="1"] .ki { margin-left: auto }
+.fighter[data-slot="1"] :is(.hp,.ki) :is(i,span) { left: auto; right: 0 }
+.toolbar.in-game { top: var(--under-bars) }
+#sharing { grid-column: 1/-1; display: flex; align-items: center; gap: .5em; margin-top: .3em; font-size: .92em; color: #ffdc7b }
 #escape #share { width: 100% }
 #escape #share.sharing { background: #962338 }
 #knockout { position: fixed; inset: 0; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: .75em; background: radial-gradient(transparent 32%,#77031785) }
@@ -126,11 +142,23 @@ section small { color: #bac9e0 }
 #update svg { color: var(--gold); height: 1.6em; width: 1.6em }
 #update small { display: block; color: #d7e9ff; margin-top: 2px }
 #update #apply { gap: .4em; border-radius: 7px; padding: .45em .7em; font-size: 1.18em }
-#update.in-game { top: var(--edge); pointer-events: none; font-size: clamp(13px,1vw,17px) }
+#update.in-game { top: var(--under-bars); pointer-events: none; font-size: clamp(13px,1vw,17px) }
 #pause-update, #pause-update #apply { width: 100% }
 #pause-update #apply { background: var(--gold); color: var(--ink); padding: .4em 1em; font-size: 1.25em }
 #hud:not([hidden]) ~ #toast { top: var(--edge); bottom: auto }
-@media (max-width: 740px) { #update.in-game { top: calc(var(--edge) + 75px) } }
+@media (max-width: 900px) {
+  .fighter { width: 43vw }
+  #hud:not([hidden]) ~ #toast { top: auto; bottom: 20% }
+}
+@media (max-width: 520px) {
+  .fighter-name { gap: .15em }
+  .fighter-name b { display: none }
+  .fighter-name small { font-size: .75em }
+  .fighter-name strong { font-size: 1.15em }
+  #update.in-game { max-width: 40vw; font-size: 11px; padding: .6em }
+  #update.in-game svg { display: none }
+  #hud .room .roster span { max-width: 60px }
+}
 #equipped, .tray, #clash {
   background: linear-gradient(145deg,#1e3454f7,#0d1932fa 74%); border: 2px solid #06162e;
   border-radius: 13px; box-shadow: inset 0 2px #ffffff20,0 5px #0617376b;
