@@ -5,7 +5,9 @@ export function createWorkers(T,scene,camera) {
   const gear=0x293334, rubber=0x191f21, steel=0x788989, seam=0x443b2a
   const glove=0x574940, palm=0x302f2d, glass=0x405961, lime=0xe8dc61
   const cloth=new T.MeshLambertMaterial({vertexColors:true})
-  const held=new T.MeshLambertMaterial({vertexColors:true,emissive:0x090c0d})
+  // The beam starts just inside the view model. Shade the glove independently
+  // so the lamp doesn't illuminate its own handle at point-blank range.
+  const held=new T.MeshMatcapMaterial({vertexColors:true})
   const lens=new T.MeshBasicMaterial({color:0xe2fff9})
   const pilot=new T.MeshBasicMaterial({color:0xa8f89c})
   const sides=[-1,1]
@@ -208,6 +210,7 @@ export function createWorkers(T,scene,camera) {
     hand.position.set(.247*width+.013*sin(step)*stride,.004*sin(breath)-.184-.016*stride*cos(step*2),-.437)
     hand.rotation.set(.126+.007*sin(breath)-.066*stride,.22*width+lag,.05+.042*stride*sin(step),'YXZ')
     shine(self.light)
+    held.color.setScalar(self.light ? 1.4 : .55)
     root.visible=!!peer
     if(!peer) return
     const speed=peer.down?0:peer.speed||0
