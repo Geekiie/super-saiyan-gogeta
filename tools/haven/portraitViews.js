@@ -161,6 +161,37 @@ export async function capturePortraits(page,dir,atlas) {
       caption(roster,label,x,y+92,'#fff1cb')
     })
     save('roster',roster)
+    // Exercise actual conversations including the tavern and mill IDs.
+    // A sign opened after a person must never inherit that person's face.
+    const {ctx,quest,modules}=window.demo
+    const root=document.createElement('div')
+    root.className='rh-root'
+    document.body.append(root)
+    const story={dialogue:null}
+    const hud=modules['haven/dunlinHud.js'].createDunlinHud(ctx,root,story,{})
+    hud.visible(true)
+    const canvas=root.querySelector('.rh-speaker')
+    const faces=surface(7*48,2*48)
+    faces.fillStyle='#605962';faces.fillRect(0,0,faces.canvas.width,faces.canvas.height)
+    function speak(id){
+      story.dialogue=quest.talk(id)??{id,choices:[]}
+      hud.drawDialog()
+    }
+    cast.slice(2).forEach(([id],i)=>{
+      speak(id)
+      if(canvas.hidden||canvas.dataset.sitter!==id)throw Error('Missing speaker '+id)
+      const pixels=canvas.getContext('2d').getImageData(0,0,40,40)
+      if(id!=='dog'&&!findFace(pixels,id,'quarter'))throw Error('Wrong portrait '+id)
+      faces.drawImage(canvas,4+i%7*48,4+Math.floor(i/7)*48)
+    })
+    for(const [id,role] of [['hooks','cook'],['miller','villager'],['wheel',null],['tower',null]]){
+      speak(id)
+      if((canvas.hidden?null:canvas.dataset.sitter)!==role)throw Error('Wrong resident in '+id)
+    }
+    quest.close()
+    hud.dispose()
+    root.remove()
+    save('speakers',faces)
     // Each actor has a different blink interval. Sample real updates until
     // every character has blinked in each view with a visible eye.
     for(const [dir,frame] of ['blinkFront','blinkQuarter','blinkSide'].entries()){

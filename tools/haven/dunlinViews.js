@@ -84,7 +84,7 @@ try {
         knotted:true,signal,thread:answered},
       drum:()=>({freed:true,call:true})
     }:undefined)
-    window.demo={stage,renderer,people,quest,actors,field:modules['haven/fieldCamera.js'],baseline,modules}
+    window.demo={ctx,stage,renderer,people,quest,actors,field:modules['haven/fieldCamera.js'],baseline,modules}
     const buildMs=Math.round(performance.now()-boot)
     if(audit) {
       const seen=new Set()
@@ -101,6 +101,7 @@ try {
     return {buildMs,device:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL',baseline}
   },{names,sources,width,height,cast,audit,signal,answered}))
   if(portraits) {
+    await page.evaluate(css=>{window.demo.ctx.sources['haven/village.css']=css},await readFile('game/haven/village.css','utf8'))
     const {capturePortraits}=await import('./portraitViews.js')
     await capturePortraits(page,'output/playwright/haven/dunlin/portraits',JSON.parse(sources['haven/heads.json']))
   }

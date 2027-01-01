@@ -319,6 +319,20 @@ try {
   await interact(p,'dessa')
   await choice(p,'manifest')
   await shot(p,'dessa')
+  if(process.argv.includes('--portraits')){
+    const desktop=p.viewportSize()
+    for(const [width,height] of [[360,740],[568,320],[768,600],[1280,720]]){
+      await p.setViewportSize({width,height})
+      await frames(p,3)
+      await panel(p,speech)
+      const box=p.locator(speech)
+      assert.equal(await box.locator('.rh-speaker:visible').getAttribute('data-sitter'),'dessa')
+      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth),'Conversation is too wide at '+width)
+      await box.screenshot({path:dir+'/speaker-'+width+'.png'})
+    }
+    await p.setViewportSize(desktop)
+    await frames(p,3)
+  }
   await close(p,speech)
   await checkJournal(p,/Reedwake/,true)
   await close(p,journal)

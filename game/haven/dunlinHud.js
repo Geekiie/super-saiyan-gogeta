@@ -27,7 +27,7 @@ function showSpeaker(ctx,canvas,id) {
       act:dog?'listen':'idle',time:.52,phase:.1,effort:0,run:0,side:Math.SQRT1_2,front:Math.SQRT1_2}
     raster.draw(dog?mod('citizenSpaniel').drawSpaniel:mod('citizenFigure').drawFigure,pose)
     const pixels=new Uint8ClampedArray(raster.texture.image.data.buffer)
-    const x=dog?56:raster.pivotX+pose.hx,y=dog?65:raster.pivotY+pose.hy
+    const x=dog?60:raster.pivotX+pose.hx,y=dog?65:raster.pivotY+pose.hy
     canvas.getContext('2d').putImageData(new ImageData(pixels,112,96),20-x,23-y)
     canvas.dataset.sitter=role
   }finally{raster.texture.dispose()}
