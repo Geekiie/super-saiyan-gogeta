@@ -253,7 +253,8 @@ function buildAnimal(T, scene,close=false,contacts) {
         const radius=(r*(1-h)+end*h)*.72, k=rand()**2
         const dx=cos(a), dz=sin(a), l=radius*(.58+1.45*k)
         const p=v(radius*dx,h,radius*dz)
-        spine(p,p.clone().add(v(l*dx,.05+k*.132,l*dz)),.004+radius*.074,
+        const reach=end<.015&&!close?min(1-h,.05+k*.132):.05+k*.132
+        spine(p,p.clone().add(v(l*dx,reach,l*dz)),.004+radius*.074,
           k>.78?0xb09670:rand()<.54?0x463830:0x7b6451)
       }
     })
@@ -456,7 +457,7 @@ function buildAnimal(T, scene,close=false,contacts) {
       const a=min(leg.femur,max(0,(d*d+leg.femur**2-leg.shin**2)/(2*d)))
       const h=sqrt(max(.005,leg.femur**2-a*a))
       knee.copy(hip).addScaledVector(span,a).addScaledVector(bend,h)
-      contacts?.solve(hip,knee,ankle,heel,toe)
+      contacts?.solve(leg,hip,knee,ankle,heel,toe)
       connect(0,index,hip,knee)
       connect(1,index,knee,ankle)
       connect(2,index,ankle,heel)

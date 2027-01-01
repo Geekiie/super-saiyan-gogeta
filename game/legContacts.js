@@ -11,7 +11,7 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   const up=v(),inv=new T.Quaternion(),center=v(),hip=v(),p=v(),toward=v()
   const start=v(),end=v(),normal=v(),hit=v(),direction=v()
   const points=[v(),v(),v(),v(),v()]
-  let root,scale,reset
+  let root,scale,reset,ceilingY,frameTime
   function world(out,local) {
     return out.copy(local).multiplyScalar(scale).applyQuaternion(root.quaternion).add(root.position)
   }
@@ -21,14 +21,32 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   function begin(animal,thorax,elapsed,snap) {
     root=animal
     scale=root.scale.x
+    frameTime=elapsed
     reset=snap
     inv.copy(root.quaternion).invert()
     up.set(0,1,0).applyQuaternion(root.quaternion)
     world(center,thorax.position)
     near.length=0
     const {x,y,z}=center,r=2.3
+    ceilingY=heightAt(x,z)
     for (const b of walls) {
       if (b.x<x+r && b.X>x-r && b.y<y+r && b.Y>y-r && b.z<z+r && b.Z>z-r) near.push(b)
+    }
+    // A step down between ceiling heights is a vertical riser, not a
+    // command to pull a single knee down to the next room's ceiling.
+    for(const axis of ['x','z']) for(const side of [-1,1]) {
+      const dx=axis==='x'?side:0,dz=axis==='z'?side:0
+      const low=heightAt(x+dx*r,z+dz*r)
+      if(low>=ceilingY || y+r<low)continue
+      let lo=0,hi=r
+      for(let i=0;i<16;i++){
+        const mid=(lo+hi)*.5
+        if(heightAt(x+dx*mid,z+dz*mid)===ceilingY)lo=mid
+        else hi=mid
+      }
+      const riser={x:x-r-1,X:x+r+1,z:z-r-1,Z:z+r+1,y:low,Y:ceilingY+1}
+      riser[side>0?axis:axis.toUpperCase()]=center[axis]+side*lo
+      near.push(riser)
     }
   }
 
@@ -65,7 +83,7 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
       fraction=(a.y-margin)/(a.y-b.y)
       normal.y=1
     }
-    const ceiling=heightAt(b.x,b.z)-margin
+    const ceiling=ceilingY-margin
     if (b.y>ceiling && a.y<ceiling) {
       fraction=(ceiling-a.y)/(b.y-a.y)
       normal.y=-1
@@ -151,13 +169,20 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
       if(gap<clearance[i])q[axis]+=side*(clearance[i]-gap+.0001)
     }
   }
-  function solve(h,k,a,b,f) {
+  function solve(leg,h,k,a,b,f) {
     world(points[0],h);world(points[1],k);world(points[2],a);world(points[3],b);world(points[4],f)
+    // Near a fully folded knee, the analytical bend pole can swing rapidly.
+    // Rate-limit that bend before enforcing the final collision bounds.
+    const last=leg.bend??=v()
+    if(!reset && frameTime>0){
+      const delta=toward.subVectors(points[1],last)
+      points[1].copy(last).add(delta.clampLength(0,9*frameTime))
+    }
     for(let round=0;round<3;round++) {
       let changed=false
       for(let j=0;j<5;j++) {
         const q=points[j],r=clearance[j]
-        q.y=max(r,min(heightAt(q.x,q.z)-r,q.y))
+        q.y=max(r,min(ceilingY-r,q.y))
       }
       for(const box of near) {
         for(let i=0;i<4;i++) {
@@ -182,6 +207,7 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
       }
       if(!changed)break
     }
+    last.copy(points[1])
     local(h,points[0]);local(k,points[1]);local(a,points[2]);local(b,points[3]);local(f,points[4])
   }
   return {begin,plant,solve}
