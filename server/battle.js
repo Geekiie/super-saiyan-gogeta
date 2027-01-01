@@ -164,7 +164,7 @@ export class Battle extends DurableObject {
       return this.race({ ...race, winner })
     }
     if (msg.type === 'kartUse' && !host) {
-      return send(peer, { type: 'kartUse', start: race.start })
+      return send(peer, { type: 'kartUse', start: race.start, ...(msg.back===true?{back:true}:{}) })
     }
     if (msg.type === 'kartExtras') {
       if (!host || !peer || !msg.data || typeof msg.data !== 'object' || Array.isArray(msg.data) ||
