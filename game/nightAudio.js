@@ -1,7 +1,7 @@
 // Quiet, finite sounds separated by silence. No running oscillators or audio loops.
 export function createNightAudio(state) {
   let ctx, master, noise, disposed = false, audible = false
-  let stageBefore, lightBefore, downBefore, lastX, lastZ, spiderX, spiderZ
+  let stageBefore, lightBefore, downBefore, lastX, lastZ, spiderX, spiderZ, lastSteps
   let step = 0, side = 1, rainAt = .5, creakAt = 9, brushAt = 0, hushUntil = 0
   const random = (lo,hi) => lo + Math.random() * (hi-lo)
   const muted = () => state.settings?.sound === false
@@ -61,7 +61,29 @@ export function createNightAudio(state) {
     sound(0,630,105,.48,.31,.018,.13)
   }
 
-  function update(dt,t,stage,self,spider,threat) {
+  // A cushioned floor impact, then the softer scrape as weight transfers.
+  function footfall(pan,weight,heavy=false) {
+    const now = ctx.currentTime
+    const body = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const position = ctx.createStereoPanner()
+    position.pan.value = Math.max(-1,Math.min(1,pan))
+    const base = random(61,73)*(heavy ? .83 : 1)
+    body.frequency.setValueAtTime(2.12*base,now)
+    body.frequency.exponentialRampToValueAtTime(base,now+.043)
+    body.frequency.exponentialRampToValueAtTime(.77*base,now+.14)
+    gain.gain.setValueAtTime(0,now)
+    gain.gain.linearRampToValueAtTime(.102*weight,now+.009)
+    gain.gain.exponentialRampToValueAtTime(.014*weight,now+.069)
+    gain.gain.exponentialRampToValueAtTime(.00001,now+.21)
+    body.connect(gain).connect(position).connect(master)
+    body.start(now)
+    body.stop(now+.22)
+    sound(pan,random(230,300),90,.21,.23*weight,.012)
+    sound(pan,random(660,1150),285,.22,.065*weight,.024,random(.029,.052))
+  }
+
+  function update(dt,t,stage,self,spider,threat,steps) {
     if (!ctx || disposed || !self) return
     const now = ctx.currentTime
     const active = !muted() && !state.paused && !document.hidden && ctx.state === 'running'
@@ -78,6 +100,8 @@ export function createNightAudio(state) {
     lightBefore = self.light
     const travel = lastX == null ? 0 : Math.hypot(self.x-lastX,self.z-lastZ)
     const skitter = !spider || spiderX == null ? 0 : Math.hypot(spider.x-spiderX,spider.z-spiderZ)
+    const planted = lastSteps != null && steps > lastSteps
+    lastSteps = spider ? steps : undefined
     lastX = self.x
     lastZ = self.z
     spiderX = spider?.x
@@ -98,15 +122,15 @@ export function createNightAudio(state) {
     }
     if (stage === 6) return
 
-    // Quiet heels followed by the drag of a shoe across carpet.
+    // Use actual travel so the heels stay quiet against a wall.
     if (travel > .0001 && travel < .75 && self.speed > .1) {
-      step += travel
+      const crouched = self.crouch ?? state.self?.crouch
+      step += travel * (crouched ? .76 : 1)
       if (step > Math.min(1.35,.65+.115*self.speed)) {
         step = 0
         side *= -1
         const weight = random(.86,1.08)*Math.min(1.2,.64+self.speed*.105)
-        sound(side*.12,190,80,.25,.165*weight,.018)
-        sound(side*.16,random(580,970),265,.19,.049*weight,.03,.034)
+        footfall(side*.13,weight * (crouched ? .32 : 1))
       }
     } else step = Math.min(.32,step)
 
@@ -130,14 +154,16 @@ export function createNightAudio(state) {
     }
 
     // The spider is silent unless its feet actually travel close to the listener.
-    if (spider && spider.mode !== 'freeze' && threat > .52 &&
-        skitter > Math.max(.001,.22*dt) && skitter < .7 && now > brushAt) {
+    if (spider && planted && spider.mode !== 'freeze' && threat > .52 &&
+        skitter > Math.max(.0005,.06*dt) && skitter < .7 && now > brushAt) {
       const dx = spider.x-self.x, dz = spider.z-self.z
-      const pan = (Math.cos(self.yaw)*dx-Math.sin(self.yaw)*dz)/Math.max(.01,Math.hypot(dx,dz))
-      const amount = (spider.mode === 'stalk' ? .019 : .048) * threat
-      sound(pan,1180,460,.21,amount,.032)
-      sound(pan,690,320,.12,amount*.66,.012,.083)
-      brushAt = now+random(2.4,5.3)
+      const distance = Math.hypot(dx,dz)
+      if (distance >= 3.8) return
+      const pan = (Math.cos(self.yaw)*dx-Math.sin(self.yaw)*dz)/Math.max(.01,distance)
+      const stealth = spider.mode === 'stalk'
+      const weight = (stealth ? .23 : .42)*Math.pow(1-distance/3.8,.75)
+      footfall(pan,weight,true)
+      brushAt = now + (stealth ? random(1.2,2.55) : random(.48,1.1))
     }
   }
   function dispose() {
