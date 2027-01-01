@@ -140,7 +140,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     o.cast.material.opacity=.39-.14*clamp(y)
     if(o===keeper||o===ally||o===hart)flash*=intensity
     o.sprite.material.emissive.setRGB(.78+.68*flash,.76+.47*flash,.8+.16*flash)
-    if(o.frame!==nextFrame || o.elapsed===0){
+    if(o.frame!==nextFrame || o.elapsed===0 || (pose.footTravel!=null && Math.abs(pose.footTravel-(o.plantedAt??0))>.85)) {
+      o.plantedAt=pose.footTravel
       o.tip=o.paint(pose)
       o.frame=nextFrame
     }
@@ -246,8 +247,16 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     // Multiple notes in one chord add sparks without restarting a swing.
     const chord=o.elapsed<.068 && o.defense===!!event.defense && o.miss===miss
     if(!chord) {
+      for(const old of impacts)if(old.remote===!!event.remote)old.replaced=true
       o.ribbon.length=0
+      if(o.tip&&!o.defense&&!o.miss&&!reduced) {
+        // Start the arc from the last drawn weapon, including the upbeat.
+        o.ribbon.push(edgePose(o,-2))
+      }
       o.attack=choose(o,event.lane)
+      // A partner has no local preview of incoming notes. Let the hammer's
+      // first weight shift carry it upwards once, even in a long roll.
+      if(o.elapsed>.42&&event.remote&&o.weapon==='hammer'&&!event.defense&&!miss)o.vaultAge=0
       o.strike++
       o.dodge=!!event.defense && o.strike%3!==1
       o.from=o.angle
@@ -259,10 +268,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       if(!o.miss && !o.defense)lastHit=0
     }
     const phase=event.lane+o.strike*1.61
-    const knot=!o.defense&&!miss&&flight?.knot
-    const x=o.defense||miss?(o.x+.69):(knot?.x??foe.x-.9)
-    const y=(knot?.y??1.2)+.18*sin(phase)+.26*(event.remote?1:0)
-    impacts.push({age:0,x,y,phase,miss,defense:o.defense,chord,remote:event.remote,weapon:o.weapon,
+    impacts.push({age:0,phase,miss,defense:o.defense,evade:o.dodge&&!miss,chord,
+      remote:!!event.remote,weapon:o.weapon,direction:o.strike%2?1:-1,
       perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve,
       ghost:event.ghost,bonus:event.bonus})
     if(impacts.length>14)impacts.shift()
@@ -299,7 +306,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   // Key releases and broken holds both cut their own thread immediately.
   function sustain(o,x,y) {
     if(!o.tip)return
-    const ox=x+o.tip.x*o.r/PPM,oy=y+o.tip.y*o.r/PPM,oz=o.z+.11
+    const {x:ox,y:oy,z:oz}=edgePose(o,o.frame)
     for(const [lane,guard] of o.held) {
       const ink=guard?gold:o===ally?violet:aqua
       const dx=flight?.knot.x??foe.x-.94,dy=(flight?.knot.y??1.21)+.09*lane,dz=foe.z+.17
@@ -415,19 +422,29 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const evade=guard && o.dodge
     const target=fall?0:o.miss?-.29:o.defense?(evade?-.39:.12):
       action.depth+(knives?.44:heavy?.1:0)
-    const preStep=anticipation*(incoming?-.16:.95)
+    // A gathered step rolls off the rear toe. The leading heel plants
+    // before the blade completes its follow-through.
+    const preStep=anticipation*(incoming?-.16:knives?1.23:.95)
     const leap=flight?(knives?1.6:heavy?1.27:1.25):(knives?1.44:1.18)
     const goal=final?leap*power*(1-ease((e-.28)/.42)):
       mix(preStep,target,1-ease((e-.11)/.28))*power
     const old=o.move
-    o.move=mix(o.move,goal,1-exp(-dt*(e<.1?39:17)))
+    // Bound the root's maximum stride per second, particularly on an
+    // unexpected strike. The arm and impact still answer immediately.
+    const stride=knives?36:30
+    const maxStep=stride*o.r/PPM*dt*(remote?10:8)
+    const push=(goal-old)*(1-exp(-dt*(e<.1?24:17)))
+    o.move=old+min(maxStep,max(-maxStep,push))
     const move=o.move
     const travel=clamp(move/1.18)
-    const angle=evade?-.72:guard?-1.39:o.miss?.56:
-      heavy?.18:knives?(o.strike%2?-.58:.25):action.follow
-    const ready=fall?.38:(heavy?(remote?-1.14:-.63):knives?.24:remote?-.79:-.43)+.04*sin(time*2.8)
-    const prep=incoming?-1.03:heavy?-1.35:attacks[choose(o,view.upcoming?.lane??0)].load
-    const follow=mix(o.from??ready,angle,ease((e+.033)/.115))
+    const overhead=remote&&heavy&&!o.defense&&!o.miss
+    const recoil=heavy&&e<.32?ease((e-.06)/.12)*(1-ease((e-.19)/.14)):0
+    const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.75-.34*recoil:
+      heavy?.2-.35*recoil:knives?(o.strike%2?-.58:.25):action.follow
+    const ready=fall?.38:(heavy?(remote?-1.38:-.63):knives?.24:remote?-.79:-.43)+.04*sin(time*2.8)
+    const prep=incoming?-1.03:heavy?-1.35:knives?(o.strike%2?-.83:.45):attacks[choose(o,view.upcoming?.lane??0)].load
+    const drive=evade||guard||o.miss?ease((e+.033)/.115):ease((e+.047)/(heavy?.122:.107))
+    const follow=mix(o.from??ready,angle,drive)
     o.angle=mix(mix(ready,prep,anticipation),follow,recovery)
     o.angle=mix(o.angle,.43,fall)
     if(final){
@@ -438,8 +455,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     }
     const bob=sin(time*3.5+(remote?2:0))
     const height=flight?(knives?.49:heavy?.35:.08):(knives?.8:.51)
+    const age=o.vaultAge??1
+    o.vaultAge=age+dt
+    const vault=.44*power*ease((age+.015)/.06)*(1-ease((age-.13)/.17))
     const y=final?height*power*sin(PI*clamp(finishAge/.45)):
-      lift*(evade?.44:o.defense?.08:heavy?.07:action.rise)*(1-fall)
+      (vault+lift*(evade?.38:o.defense||heavy||o.miss?0:o.attack===4?action.rise:0))*(1-fall)
     const x=rest+move
     const pose={
       heads,partner:remote||view.spectating,
@@ -447,7 +467,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       t:time*(reduced?.4:1)+(remote?2:0),blink:fall>.5||(time+1.1+(remote?1.9:0))%4.1<.083,
       lean:2+travel*6-guard*burst*(evade?9:4)-o.hurt*burst*7+fall*6-anticipation*2,
       drop:bob*1.25+travel*(heavy?6:3)+guard*burst*5+fall*13+anticipation*2,
-      wake:travel+burst*.27,step:travel,arm:action.arm*burst-guard*burst*11+fall*5,
+      wake:travel+burst*.27,step:travel,arm:(overhead?-16:action.arm)*burst-guard*burst*11+fall*5,
+      footTravel:!ending&&!reduced&&stance>.98?move*PPM/o.r:undefined,stride,
       angle:o.angle,reach:mix(49,action.reach,burst),fall,together:view.peer,weapon
     }
     poseActor(o,x,y,(o.move-old)*1.8,pose,quiet?0:o.hurt*burst)
@@ -455,38 +476,59 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     ribbon(o,x,y,dt,remote)
     if(o.held.size)sustain(o,x,y)
     else if(!quiet && Math.abs(bob)>.7 && !burst && !fall && o.tip) {
-      gleam(x+o.tip.x*o.r/PPM,y+o.tip.y*o.r/PPM,o.z+.15,.072,white,(Math.abs(bob)-.7)*2.8)
+      const tip=edgePose(o,o.frame)
+      gleam(tip.x,tip.y,tip.z,.072,white,(Math.abs(bob)-.7)*2.8)
     }
     o.elapsed+=dt
   }
-  // Sample the drawn tip at each pose, including the lunge and the camera
-  // pitch. The bright edge sweeps along the exact blade path. The thinner
-  // broken inner band catches up with it as the blade returns to guard.
+  function edgePose(o,frame) {
+    const k=o.r/PPM,pitch=camera.rotation.x
+    const {x,y,gripX=13,gripY=34}=o.tip
+    const vx=(x-gripX)*k,vy=(y-gripY)*k
+    return {x:o.x+x*k,y:o.sprite.position.y+y*k*cos(pitch),z:o.z+.075+y*k*sin(pitch),
+      gx:o.x+gripX*k,gy:o.sprite.position.y+gripY*k,angle:Math.atan2(vy,vx),
+      length:Math.hypot(vx,vy),age:0,frame}
+  }
+  // Between raster poses, sweep the actual blade around the moving grip.
+  // A curved, tapering edge keeps fast cuts legible at low frame rates.
   function ribbon(o,x,y,dt,remote) {
     const path=o.ribbon
-    if (reduced || !o.tip || o.defense || o.miss || o.weapon==='hammer' || o.elapsed>.31) {
+    if (reduced || !intensity || !o.tip || o.defense || o.miss || o.weapon==='hammer' || o.elapsed>.31) {
       path.length=0
       return
     }
-    const pitch=camera.rotation.x
-    const tipY=o.tip.y*o.r/PPM
+    const short=o.weapon==='daggers',life=short?.094:.155
     for(const p of path)p.age+=dt
-    if(!path.length||o.frame!==path.at(-1).frame){
-      const tx=x+o.tip.x*o.r/PPM,ty=y+tipY*cos(pitch),tz=o.z+.085+tipY*sin(pitch)
-      path.push({x:tx,y:ty,z:tz,dx:(tx-x-.28)*.24,dy:(ty-y-.93)*.24,age:0,frame:o.frame})
+    if(!path.length||o.frame!==path.at(-1).frame)path.push(edgePose(o,o.frame))
+    while(path.length && path[0].age>life)path.shift()
+    const ink=remote?violet:short?aqua:ice,pitch=camera.rotation.x
+    const co=cos(pitch),si=sin(pitch)
+    const sample=(a,b,u,turn)=>{
+      const theta=a.angle+turn*u,l=mix(a.length,b.length,u)
+      const vx=l*cos(theta),vy=l*sin(theta)
+      const gy=mix(a.gy,b.gy,u),height=max(.05,gy+vy)
+      const q=1-mix(a.age,b.age,u)/life
+      const w=(short?.18:.205)*(.18+.82*q)
+      return {x:mix(a.gx,b.gx,u)+vx,y:height*co,z:o.z+.085+height*si,
+        dx:vx*w,dy:vy*w*co,dz:vy*w*si,q}
     }
-    while(path.length && path[0].age>.145)path.shift()
-    const ink=remote?violet:o.weapon==='daggers'?aqua:ice
     const strip=(a,b,k,l,c,alpha)=>{
-      const edge=(p,q)=>point(p.x-p.dx*q,p.y-p.dy*q,p.z,c,alpha*clamp(1-p.age/.145))
+      const edge=(p,q)=>point(p.x-p.dx*q,p.y-p.dy*q,p.z-p.dz*q,c,alpha*p.q)
       edge(a,k);edge(a,l);edge(b,l)
       edge(a,k);edge(b,l);edge(b,k)
     }
     for(let i=1;i<path.length;i++){
-      const a=path[i-1],b=path[i],q=clamp(1-a.age/.145)
-      strip(a,b,0,q*.9,ink,.74)
-      strip(a,b,0,q*.17,white,.95)
-      if(i%3!==2)strip(a,b,q*1.05,q*1.18,ink,.69)
+      const a=path[i-1],b=path[i],turn=b.angle-a.angle
+      if(Math.abs(turn)>PI)continue
+      const steps=max(1,Math.ceil(Math.abs(turn)/.106))
+      let p=sample(a,b,0,turn)
+      for(let j=1;j<=steps;j++){
+        const q=sample(a,b,j/steps,turn)
+        strip(p,q,0,1,ink,quiet?.35:.74)
+        strip(p,q,0,.17,white,quiet?.46:.94)
+        if(!quiet && j%6!==0)strip(p,q,1.18,1.31,ink,.62)
+        p=q
+      }
     }
   }
   function animateBell(){
@@ -644,13 +686,32 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       e.age+=dt
       if(age>.45){impacts.splice(j,1);continue}
       intensity=e.remote?party:personal
+      if(age>.37&&!e.ghost)continue
       if(!intensity)continue
-      const {x,y,phase}=e
-      const z=e.remote?-.2:keeper.z+.24
-      const fade=1-ease(age/.32)
+      // Place each spark once on the *rendered* edge. A dodge brushes
+      // the paving under the rear heel. No collision spark in empty air.
+      const actor=e.remote?ally:keeper
+      if(!e.contact){
+        const ax=actor.x,ay=actor.sprite.position.y
+        const tip=actor.tip&&edgePose(actor,actor.frame)
+        const gap=e.chord?.12*sin(e.phase):0
+        e.contact=e.evade?{x:ax-.3,y:.09,z:actor.z+.16}:
+          e.miss?{x:ax+.3,y:ay+.84,z:actor.z+.15}:
+          {x:(tip?.x??ax+.9)+gap,y:(tip?.y??ay+1)+gap,z:tip?.z??actor.z+.07}
+        e.heading=-actor.angle
+      }
+      let {x,y,z}=e.contact
+      const {phase}=e
+      if(e.weapon==='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
+        // Weight carries the head through impact. Keep the short shock ring
+        // attached until the shaft recoils, then let it expand on its own.
+        if(age<.095)Object.assign(e.contact,edgePose(actor,actor.frame))
+        x=e.contact.x;y=e.contact.y;z=e.contact.z
+      }
+      const fade=(1-ease(age/(e.weapon==='daggers'?.155:.23)))*(e.replaced?.15:1)
       const tint=e.ghost?aqua:e.miss?red:e.defense?gold:e.bonus?ember:e.remote?violet:
         e.weapon==='hammer'?ember:e.weapon==='daggers'?aqua:ice
-      const span=e.remote?.67:1
+      const span=e.remote?.62:1
       const r=span*(reduced?.43:1)
       if(e.ghost){
         const u=ease(age/.45)
@@ -669,16 +730,20 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       }
       if(!e.chord && !e.miss){
         const u=ease(age/.29)
-        if(e.defense) {
-          sweep(x-.78*r,y,z,-1.08+u*.16,2.16-u*.3,(.89+u*.22)*r,.13,tint,fade)
-          sweep(x-.78*r,y,z,-.85,1.7,(.87+u*.22)*r,.04,white,fade)
-        }else if(e.weapon==='daggers'){
-          for(const side of [-1,1]) {
-            const offset=side>0?u:clamp(u-.18)
-            lozenge(x,y-.11*side,z,side*.49,.96*r,.083*r,tint,fade)
-            lozenge(x,y-.11*side,z,side*.49,1.17*r,.03*r,white,fade)
-            sweep(x-.78*r,y,z,side*(-.1+offset*.8),side*.89,1.1*r,.16*r,tint,fade)
+        if(e.evade){
+          for(const sign of [-1,1]){
+            const lift=sign>0?.14:.047
+            lozenge(x+u*.31,y+lift*u,z,lift,.26*r,.025*r,gold,fade)
           }
+        }else if(e.defense) {
+          sweep(x-.49*r,y,z,-.94+u*.16,1.88-u*.3,(.51+u*.14)*r,.08,tint,fade)
+          sweep(x-.49*r,y,z,-.72,1.48,(.5+u*.13)*r,.027,white,fade)
+        }else if(e.weapon==='daggers'){
+          // One hooked crescent at a time, reversing on alternate hands.
+          const sign=e.direction
+          const a=sign*(-.52+u*.54)
+          sweep(x-.49*r,y,z,a,sign*.97,.58*r,.079*r,tint,fade)
+          sweep(x-.49*r,y,z,a,sign*.93,.59*r,.021*r,white,fade)
         }else if(e.weapon==='hammer'){
           for(let i=0;i<6;i++) {
             const rad=(.35+u*.64)*r
@@ -687,9 +752,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
           }
           lozenge(x,y,z,PI*.5,.94*r,.2*r,gold,fade)
         }else if(e.attack===2) {
-          lozenge(x-.3,y,z,.1,1.5*r,.11*r,tint,fade)
-          lozenge(x-.3,y,z,.1,1.7*r,.045*r,white,fade)
-          lozenge(x-.5,y+.18,z,.12,1.35*r,.03*r,aqua,fade)
+          const a=e.heading,dx=cos(a),dy=sin(a)
+          const len=.55*r
+          lozenge(x+dx*.14,y+dy*.14,z,a,len,.078*r,tint,fade)
+          lozenge(x+dx*.16,y+dy*.16,z,a,len*1.21,.024*r,white,fade)
+          lozenge(x-dy*.105,y+dx*.105,z,a,len*.83,.019*r,aqua,fade)
         }else if(reduced){
           const up=e.angle>0
           const a=(up?-.55:-.7)+e.angle*.34+u*(up?.55:-.19)
@@ -699,16 +766,21 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
           sweep(cx,cy,z,a-.04,1.31-u*.28,1.82*r,.042*r,aqua,fade)
         }
       }
-      const n=e.chord?5:e.perfect?14:9
+      const n=e.chord||e.evade?4:e.weapon==='daggers'?6:e.perfect?10:7
+      const drift=(e.replaced?.23:1)*(e.evade?.4:1)
       for(let i=0;i<n;i++){
-        const a=phase+i*2.39,u=age*(2.2+.5*cos(i*3))
-        const d=(.13+(1-pow(1-u,2))*(.4+.82*(.5+.5*sin(i*1.4))))*r
-        lozenge(x+cos(a)*d,y+sin(a)*d-2.4*age*age,z,a,.19*r*(1-u),.035*r,i%3===0?white:tint,1-u)
+        const a=phase+i*2.39,u=clamp(age*(3.35+.65*cos(i*3)))
+        if(u>=1)continue
+        const d=(.073+(1-pow(1-u,2))*(.28+.53*(.5+.5*sin(i*1.4))))*r
+        lozenge(x+cos(a)*d,y+sin(a)*d-1.9*age*age,z,a,.137*r*(1-u),.025*r,i%3===0?white:tint,drift*(1-u))
       }
       if(!quiet) {
-        const flash=1-ease(age/.18)
-        gleam(x,y,z,(e.chord?.43:.62)*r*flash,e.miss?ember:tint,flash)
-        lozenge(x,y,z,e.angle-.8,.76*r*flash,.04*r,white,flash)
+        const flash=(1-ease(age/.116))*(e.replaced||e.evade?0:1)
+        const size=(e.chord?.16:e.weapon==='daggers'?.205:.31)*r*flash
+        if(size>0){
+          gleam(x,y,z,size,e.miss?ember:tint,flash)
+          lozenge(x,y,z,e.angle-.8,1.39*size,.027*r,white,flash)
+        }
       }
     }
     intensity=linked?(personal+party)/2:personal
@@ -767,6 +839,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     flight?.reset()
     for(const o of [keeper,ally,foe]) {
       o.move=o.hurt=o.strike=0
+      o.vaultAge=1
       o.held.clear()
       o.ribbon.length=0
       o.attack=undefined

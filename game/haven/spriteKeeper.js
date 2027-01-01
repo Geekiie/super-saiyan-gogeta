@@ -388,10 +388,20 @@ export function drawKeeper(brush,pose) {
   const bend=lean*ready+spine*force+gather*6+5*fall+stumble*4
   const sx=bx+round(bend), sy=by-17+round(17*(1-cos(bend*.059)))
   const tilt=Math.atan2(sx-bx,by-sy)
-  const farFoot=round(mix(5,11,transfer)+7*push+5*dodge+3*brace-8*high)
-  const frontLift=round(5*gather+7*high+5*sin(PI*step))
-  const backLift=round(lift*force*(heavy?.2:.75)+2*dodge)
-  const rearFoot=round(-5-ready*8-6*push+trail*force-9*dodge+4*stumble-7*fall-8*high)
+  let farFoot=round(mix(5,11,transfer)+7*push+5*dodge+3*brace-8*high)
+  let frontLift=round(5*gather+7*high+5*sin(PI*step))
+  let backLift=round(lift*force*(heavy?.2:.75)+2*dodge)
+  let rearFoot=round(-5-ready*8-6*push+trail*force-9*dodge+4*stumble-7*fall-8*high)
+  if(Number.isFinite(pose.footTravel)){
+    // One planted heel and one rolling through. The ground anchors
+    // reverse on the way back. The knife dash covers a longer stride.
+    const x=pose.footTravel,stride=pose.stride,base=stride*Math.floor(x/stride)
+    const phase=2*(x-base)/stride,fore=unit(phase),rear=unit(phase-1)
+    farFoot=round(10+base+stride*ease(fore)-x)
+    rearFoot=round(-11+base+stride*ease(rear)-x)
+    frontLift=round((heavy?5:7)*sin(PI*fore)+7*high)
+    backLift=round((heavy?5:7)*sin(PI*rear)+5*high)
+  }
   const foreKnee=round((bx+farFoot)*.53+4+ready*3+kneeX*force+3*brace)
   const rearKnee=round((bx+rearFoot)*.54+1-3*ready+2*spin+3*fall)
   leg(brush,bx+3,by,foreKnee,(by-5)*.5+kneeY*force-frontLift*.25-5*fall,
@@ -463,5 +473,6 @@ export function drawKeeper(brush,pose) {
   gauntlet(brush,hx,hy,nearAngle,false)
   pauldron(brush,shoulderX,shoulderY,tilt*.65+spin*.08-roll*.2)
   const u=knives?30:heavy?35:reach-3,v=knives?-8:0
-  return {x:gripX+depth*(u*cos(angle)-v*sin(angle)),y:-gripY-depth*(u*sin(angle)+v*cos(angle))}
+  return {x:gripX+depth*(u*cos(angle)-v*sin(angle)),y:-gripY-depth*(u*sin(angle)+v*cos(angle)),
+    gripX,gripY:-gripY}
 }
