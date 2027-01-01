@@ -1,5 +1,5 @@
-// Briar. A sailor’s star carries the braid around from the left temple.
-const palette={
+// Briar. A low fringe set with the sailors’ star and a long braid.
+const palette = {
   i:'#171227',a:'#241930',b:'#413055',c:'#584472',d:'#856999',e:'#c792bd',
   r:'#6d3545',s:'#984545',t:'#c46951',u:'#de895c',v:'#f1ae72',j:'#00a487',h:'#ffe4ce',g:'#ffbe36',p:'#ffef82',o:'#a05035',k:'#16484f'
 }
@@ -10,94 +10,90 @@ function cel(y,rows) {
 function expression(base,y,rows) {
   return [...base.slice(0,y),...rows.map(pad),...base.slice(y+rows.length)]
 }
-const front=cel(8,[
-  '..............iiii',
-  '............iibccbiii',
-  '..........iibccdbbdcbi',
-  '.........ibcdddbbbccbi',
-  '........ibdeecbcdcedcbi',
-  '........idcccbbcbcbccbi',
-  '........iccbccbbabcbbci',
-  '........ibcccbbababbabi',
-  '........ibcccbbataacbai',
-  '........igbccbaavvuubbi',
-  '.......igpgcbatuvvutbai',
-  '........igbaiitvvvtiibi',
-  '........ibathkvvvvkhvbi',
-  '.......iciatujvvvvjvbai',
-  '......icbiatvvvvvvvibbi',
-  '.......ibaaitvvvuvviai',
-  '......idcaai.isuvvi.ii',
-  '.......ibai...irri..i',
+const front=cel(9,[
+  '.............iiiiii',
+  '...........iibcccbbii',
+  '..........ibccdddccbi',
+  '.........ibdcdeecccdbi',
+  '........ibdeccddbbcdcbi',
+  '........idccccbbcbbccbi',
+  '........icbbccbccbbbcbi',
+  '........ibccdccbbbabcbi',
+  '........igcccbbaaubabbi',
+  '.......igpgccbaatvvvabi',
+  '........igcaiiivviiiabi',
+  '.......iaigauhkvvkhvabi',
+  '......icbiauthjvvjhuabi',
+  '.......ibiaistvvvvvtibi',
+  '......idcaaituvvvvtibi',
+  '.......ibaai.irtvvri.i',
+  '......idcbai..irrri',
+  '.......ibai',
   '......idcbai',
   '.......ibai',
-  '......icbai',
-  '......ipoi',
-  '.....icbi',
+  '......iopi',
+  '.....icai',
   '.....ii'
 ])
-const quarter=cel(8,[
-  '..............iiii',
-  '............iibccbiii',
-  '..........iibccdbbdcbi',
-  '.........ibcdddbbbccbi',
-  '........ibdeecbcdcedcbi',
-  '........idcccbbcbcbccbi',
-  '........iccbccbbabcbbci',
-  '........ibcccbbababbabi',
-  '........ibcccbbatvubabi',
-  '........igbcbbaavvvubai',
-  '.......igpgbatauvvvtbai',
-  '........igbaiiivvviiuvi',
-  '.......ibigathkvvvhkvvi',
-  '......icbiatuvjvvvvjvi',
-  '.......ibaaituvvvvvvvi',
-  '......idcaaiituvvvuvvi',
-  '.......ibai..istuvvvi',
-  '......idcai...irrsi',
+const quarter=cel(9,[
+  '.............iiiiii',
+  '...........iibcccbbii',
+  '..........ibccdddccbi',
+  '.........ibdcdeecccdbi',
+  '........ibdeccddbbcdcbi',
+  '........idccccbbcbbccbi',
+  '........icbbccbccbbbcbi',
+  '........ibccdccbbbaacbi',
+  '........igcccbbaaaubabi',
+  '.......igpgccbaaatvvuai',
+  '........igbcbaaiiivviii',
+  '.......ibigbatvhkvvkhvi',
+  '......icbigbatvhjvvjhvi',
+  '.......ibiiibastvvvvui',
+  '......idcai.iaistvvvui',
+  '.......ibai..ii.irtvri',
+  '......idcai.....irrri',
   '.......ibai',
   '......idcai',
-  '......ipoi',
-  '......iabi',
-  '.....icbi',
+  '.......ibai',
+  '......iopi',
+  '.....icai',
   '.....ii'
 ])
-const side=cel(8,[
-  '..............iiii',
-  '............iibccbiii',
-  '..........iibccdbbdcbi',
-  '.........ibcdddbbbccbi',
-  '........ibdeecbcdcedcbi',
-  '........idcccbbcbcbccbi',
-  '........iccbccbbabcbbci',
-  '........ibcccbbababbabi',
-  '........ibcccbattvabbai',
-  '........igbcbastvvvuabi',
-  '.......igpgbattatuvubai',
-  '.......iigbatbaaiiivuvi',
-  '......icbiasubavvhkvvvi',
-  '.......ibaiisbatuvjvvvui',
-  '......idcaiigbatvvvvvvi',
-  '.......ibai.iiaitvvvuvi',
-  '......icbai..i.isuvvvi',
-  '......idcai.....irssi',
+const side=cel(9,[
+  '............iiiiii',
+  '..........iibcccbbii',
+  '.........ibccdddccbi',
+  '........ibdcdeecccdbi',
+  '.......ibdeccddbbcdcbi',
+  '.......idccccbbcbbccbi',
+  '.......icbbccbccbbbcbi',
+  '.......ibccdccbbbaacbi',
+  '.......igcccbbaaaubabi',
+  '......igpgccbaaatvubi',
+  '.......igibbbaatiiivvi',
+  '......icbitcbatuvhkvvi',
+  '.......ibaigbatuvhjvvr',
+  '......idcaiibatvvvvvi',
+  '.......ibai.iaistvvvi',
+  '......idcai.ii.irtvri',
+  '.......ibai.....irrri',
+  '......idcai',
   '.......ibai',
   '......idcai',
-  '......ipoi',
-  '......iabi',
-  '.....icbi',
+  '.......iopi',
+  '......ibai',
   '.....ii'
 ])
-const turn=cel(8,[
-  '..............iiii',
-  '............iibccbiii',
-  '..........iibccdbbdcbi',
-  '.........ibcdddbbbccbi',
-  '........ibdeecbcdcedcbi',
-  '........idcccbbcbcbccbi',
-  '........iccbccbbabcbbci',
-  '........ibcccbbababbabi',
-  '........ibcccbbcabbbbai',
+const turn=cel(9,[
+  '............iiiiii',
+  '..........iibcccbbii',
+  '.........ibccdddccbi',
+  '........ibdcdeecccdbi',
+  '.......ibdeccddbbcdcbi',
+  '.......idccccbbcbbccbi',
+  '.......icbbccbccbbbcbi',
+  '.......ibccdccbbbaacbi',
   '........igbcbbccaabbbbi',
   '.......igpgbbcbbabbcbai',
   '.......iigccbaababcabui',
@@ -114,16 +110,15 @@ const turn=cel(8,[
   '.....icbi',
   '.....ii'
 ])
-const back=cel(8,[
-  '..............iiii',
-  '............iibccbiii',
-  '..........iibccdbbdcbi',
-  '.........ibcdddbbbccbi',
-  '........ibdeecbcdcedcbi',
-  '........idcccbbcbcbccbi',
-  '........iccbccbbabcbbci',
-  '........ibcccbbababbabi',
-  '........ibccbbbcbbabcbi',
+const back=cel(9,[
+  '.............iiiiii',
+  '...........iibcccbbii',
+  '..........ibccdddccbi',
+  '.........ibdcdeecccdbi',
+  '........ibdeccddbbcdcbi',
+  '........idccccbbcbbccbi',
+  '........icbbccbccbbbcbi',
+  '........ibccdccbbbabcbi',
   '........igbcbcbcbbacbbi',
   '.......igpgbcbcbabcbabi',
   '........igbbcbbcccaaabi',
@@ -141,24 +136,24 @@ const back=cel(8,[
   '.....ii'
 ])
 const blinkFront=expression(front,19,[
-  '........igbatuvvvvvutbi',
-  '........ibatiivvvviivbi',
-  '.......iciatuvvvvvuvbai'
+  '........igcatvuvvuvtabi',
+  '.......iaigauiivviivabi',
+  '......icbiautuvvvvuuabi'
 ])
 const blinkQuarter=expression(quarter,19,[
-  '........igbatuvvvvvvuvi',
-  '.......ibigatiivvviivvi',
-  '......icbiatuvvvvvvvvi'
+  '........igbcbaauvtuvtii',
+  '.......ibigbatviivviuvi',
+  '......icbigbatvvvvvuuvi'
 ])
 const blinkSide=expression(side,19,[
-  '.......iigbatbaauvvvuvi',
-  '......icbiasubavviiivvi',
-  '.......ibaiisbatuvvvvvui'
+  '.......igibbbaattuvvvi',
+  '......icbitcbatuviivvi',
+  '.......ibaigbatuvvuvvr'
 ])
 const braced=expression(side,18,[
-  '.......igpgbatastrvubai',
-  '.......iigbatbaaiitivvi',
-  '......icbiasubavvhikvvi',
-  '.......ibaiisbatuvvjvvui'
+  '......igpgccbaaaattvb',
+  '.......igibbbaaiiivvvi',
+  '......icbitcbatuvhikvi',
+  '.......ibaigbatuvvujvr'
 ])
 export default {palette,frames:{front,quarter,side,turn,back,blinkFront,blinkQuarter,blinkSide,braced}}
