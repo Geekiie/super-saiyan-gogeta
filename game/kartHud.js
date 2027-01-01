@@ -35,6 +35,12 @@ const pickups={
     <path d="M8 7H25L42 31 25 56H8L23 31Z" fill="#ff7420"/>
     <path d="M28 7H45L61 31 45 56H28L43 31Z" fill="#ffe04b"/>
     <path d="M33 10H43L55 28Z M14 10H23L35 28Z" fill="#fff8c0" stroke="none"/>`],
+  shell:['#58f2aa',`
+    <path d="M5 40Q8 10 32 9Q56 10 59 40Z" fill="#30d798"/>
+    <path d="M22 14 39 13 46 26 35 36 20 31 16 21Z" fill="#087685"/>
+    <path d="M6 37 20 31M35 36 35 42M46 26 56 25M16 21 11 19" fill="none"/>
+    <path d="M3 39Q32 47 61 39L59 49Q32 59 5 49Z" fill="#ffce47"/>
+    <path d="M22 21 33 16 27 22Z" fill="#dcfff5" stroke="none"/>`],
   shield:['#60faff',`
     <path d="M32 3Q44 11 57 11V30Q56 48 32 61Q8 48 7 30V11Q20 11 32 3Z" fill="#4ce9ff"/>
     <path d="M32 11L50 17V29Q49 44 32 52Q15 44 14 29V17Z" fill="#1671ed" stroke="#e2ffff"/>

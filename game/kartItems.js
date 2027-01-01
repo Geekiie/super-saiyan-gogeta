@@ -95,6 +95,17 @@ export function createKartItems(T,scene,track,boxes) {
       add(new T.BoxGeometry(.211,.092,.165),gold,.6*sin(a),.187,.6*cos(a),a,0,.22)
     }
   }),32,enamel)
+  const shell=batch(model((add,lathe)=>{
+    lathe(ink,.23,.72,.53,.18)
+    lathe(gold,.35,.74,.74,.13)
+    add(new T.SphereGeometry(.68,20,10,0,tau,0,h).scale(1,.83,1),0x094954,0,.4,0)
+    for(let i=0;i<8;i++){
+      const a=i*PI/4
+      add(new T.CylinderGeometry(.208,.23,.07,6),i%2?0x31e699:0x15b594,
+        .525*sin(a),.744,.525*cos(a),a,.81)
+    }
+    lathe(0x73ffd0,.949,.238,.30,.078)
+  }),8,enamel)
   const star=batch(badge(Array.from({length:10},(_,i)=>{
     const r=i%2?.49:1
     return [sin(i*PI/5)*r,cos(i*PI/5)*r]
@@ -124,7 +135,7 @@ export function createKartItems(T,scene,track,boxes) {
         #include <colorspace_fragment>
       }`
   }))
-  function update(dt,t,racers=[],mines=[],pulses=[]) {
+  function update(dt,t,racers=[],mines=[],pulses=[],shells=[]) {
     for(const mesh of batches)mesh.count=0
     for(let i=0;i<pickups.length;i++) {
       const p=pickups[i],phase=t*3.7+i*2.1
@@ -171,6 +182,15 @@ export function createKartItems(T,scene,track,boxes) {
           star(i%2?white:gold,.762*cos(a),1.98+.187*sin(a*2),.762*sin(a),
             .225,.225,.225,0,0,a)
         }
+      }
+    }
+    for(const s of shells) {
+      surface=frame(s)
+      shell(white,0,.06,0,1,1,1,t*21)
+      shadow(ink,0,.045,0,.76,.76,1,0,-h)
+      for(let j=1;j<=7;j++){
+        const size=(8-j)*.032
+        diamond(j%2?0x46ffad:gold,.14*sin(t*30-j),.43,s.dir*j*.62,size,size,size*2.2)
       }
     }
     for(const m of mines) {
