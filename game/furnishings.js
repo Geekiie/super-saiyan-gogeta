@@ -1,6 +1,6 @@
 // Office furniture is baked once per department. The circuit lights and
 // torch illuminate even the monitor glass and paper. No glowing furniture.
-export function createFurnishings(T,scene) {
+export function createFurnishings(T,scene,rooms=[]) {
   const {PI,sin,cos,abs}=Math, quarter=PI/2
   let seed=93854
   const rand=(a=0,b=1)=>a+(b-a)*((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -11,8 +11,18 @@ export function createFurnishings(T,scene) {
   const tapes=[0x9e4d3e,0x788490,0xc0aa74,0x45546a,0x53664f,0x8e7962]
   const boxes=[], cube=new T.BoxGeometry(), pipe=new T.CylinderGeometry(.5,.5,1,10)
   const ball=new T.SphereGeometry(.5,8,5), blade=new T.OctahedronGeometry(.5)
-  const groups=new Map(), m=new T.Object3D(), up=new T.Vector3(0,1,0)
-  let originX=0,originZ=0,yaw=0,sector=''
+  const m=new T.Object3D(), up=new T.Vector3(0,1,0)
+  const camera=scene.children.find(child=>child.isPerspectiveCamera)
+  const sectors=[]
+  let originX=0,originZ=0,yaw=0,groups,decals
+  function area({x,z,w,d}) {
+    groups=new Map()
+    decals={pos:[],uv:[],idx:[]}
+    const node=new T.Group()
+    node.matrixAutoUpdate=false
+    scene.add(node)
+    sectors.push({x,z,limit:(15+Math.hypot(w,d)/2)**2,node,groups,decals})
+  }
   function frame(x,z,a=0) { originX=x;originZ=z;yaw=a }
   function point(x,y,z) {
     return new T.Vector3(originX+x*cos(yaw)+z*sin(yaw),y,originZ-x*sin(yaw)+z*cos(yaw))
@@ -24,7 +34,7 @@ export function createFurnishings(T,scene) {
   function batch(shape,tint) {
     const size=m.scale
     const cast=size.x>.22 && size.z>.22 && size.y>.14 || size.y>1.1
-    const key=shape.id+'_'+(cast?'main':shape===cube?sector:'detail')
+    const key=shape.id*2+Number(cast)
     if(!groups.has(key))groups.set(key,{shape,cast,items:[]})
     m.updateMatrix()
     groups.get(key).items.push([m.matrix.clone(),tint])
@@ -90,7 +100,6 @@ export function createFurnishings(T,scene) {
     }
     c.restore()
   }
-  const decals={pos:[],uv:[],idx:[]}
   function print(tile,x,y,z,w,h,tilt=0,turn=0){
     const {pos,uv,idx}=decals,o=pos.length/3
     m.position.copy(point(x,y,z));m.rotation.set(tilt,yaw+turn,0,'YXZ')
@@ -261,7 +270,7 @@ export function createFurnishings(T,scene) {
     box(beige,0,1.62,.031,.764,.926,.018)
     print(3,0,1.62,.046,.682,.836)
   }
-  sector='lobby'
+  area({x:0,z:9,w:10,d:6})
   couch(-2.625,11.394,PI)
   table(-2.633,10.212,1.312,.535,.41)
   papers(-.293,.411,.013,3)
@@ -278,9 +287,9 @@ export function createFurnishings(T,scene) {
   frame(0,0)
   for(let i=0;i<8;i++)print(0,rand(-.5,1.7),.004+i*.0012,rand(7.54,9.31),.218,.306,-quarter,rand(-PI,PI))
 
-  sector='security'
-  desk(7.4,11.2,PI)
-  chair(7.4,10.4,.19,ink)
+  area({x:8.5,z:9,w:7,d:6})
+  desk(6.8,11.2,PI)
+  chair(6.8,10.4,.19,ink)
   files(6.1,6.6,0,3)
   plant(11.3,11.4,.84)
   frame(11.69,9.5,-quarter)
@@ -290,12 +299,12 @@ export function createFurnishings(T,scene) {
   print(0,.237,1.783,.039,.245,.357)
   print(1,.49,1.54,.039,.168,.168)
 
-  sector='IT'
+  area({x:-8.5,z:9,w:7,d:6})
   files(-6.208,6.573,0,3)
   desk(-7.25,11.269,PI)
   chair(-7.179,10.27,.81)
   copier(-10.744,11.342,PI)
-  frame(-9.187,11.23)
+  frame(-5.834,11.23)
   solid(0,0,1.1,.55)
   for(let i=-1;i<=1;i++){
     const h=rand(.459,.587)
@@ -304,7 +313,7 @@ export function createFurnishings(T,scene) {
     if(i===0)crt(0,0,h)
   }
 
-  sector='break'
+  area({x:-6.825,z:3.75,w:10.35,d:4.5})
   frame(-11.22,3.031,quarter)
   solid(0,0,1.249,.915)
   box(ink,0,1,0,1.215,1.985,.892)
@@ -341,7 +350,7 @@ export function createFurnishings(T,scene) {
   mug(.152,.76,.079)
   chair(-6.471,4,PI*.9,0x6c3c33)
 
-  sector='conference'
+  area({x:6.825,z:3.75,w:10.35,d:4.5})
   table(6.762,3.786,4.004,1.335)
   phone(.101,.764,.172)
   for(let i=0;i<3;i++)for(const s of [-1,1]){
@@ -360,14 +369,15 @@ export function createFurnishings(T,scene) {
   print(2,-.5,1.55,.057,1.39,1.153)
   for(let i=0;i<7;i++) print(1,.401+(i%3)*.195,1.19+Math.floor(i/3)*.223,.058,.161,.164)
 
-  sector='east'
+  area({x:6.825,z:-6.75,w:10.35,d:10.5})
   // Two service aisles and a clear path to the workstation at the back.
   for(const z of [-9.92,-5.081]){
-    for(const x of [5.86,7.559]){
+    const shift=z<-8?-.76:0
+    for(const x of [5.86+shift,7.559+shift]){
       desk(x,z,0,true)
       chair(x+rand(-.1,.1),z+.86,rand(-.4,.4),teal)
     }
-    for(const x of [5.003,6.71,8.412]){
+    for(const x of [5.003+shift,6.71+shift,8.412+shift]){
       frame(x,z+.251)
       box(0x5a6769,0,.82,0,.068,1.603,1.407)
       box(steel,0,1.636,0,.079,.036,1.431)
@@ -381,7 +391,7 @@ export function createFurnishings(T,scene) {
   frame(0,0)
   for(let j=0;j<10;j++) print(0,rand(8.956,10.64),.004+j*.0008,rand(-7.65,-5.54),.215,.287,-quarter,rand(-2,2))
 
-  sector='west'
+  area({x:-6.825,z:-6.75,w:10.35,d:10.5})
   files(-2.187,-9.568,-quarter,5)
   desk(-4.674,-10.893,0,true)
   chair(-4.984,-9.733,-.797)
@@ -391,36 +401,181 @@ export function createFurnishings(T,scene) {
   files(-11.434,-3.791,quarter,5)
   plant(-8.169,-2.213,1.214)
   // The manager's chair has been pushed into a corner.
-  chair(-7.651,-8.909,1.85,ink)
+  chair(-7.651,-9.857,1.85,ink)
   files(-11.415,-8.727,quarter,3)
-  desk(-7.69,-10.684,-quarter)
+  desk(-7.69,-8.183,-quarter)
   frame(-9.674,-8.386)
   for(let j=0;j<12;j++) print(j%3===0?1:0,rand(-.601,.535),.004+j*.0008,rand(-.946,1.702),.196,.263,-quarter,rand(-2,2))
 
+  function archive(x,z,a,n) {
+    frame(x,z,a)
+    const w=.49*n+.09
+    solid(0,0,w,.55)
+    for(const s of [-1,1])for(const v of [-1,1])
+      box(steel,s*(w/2-.023),1.016,.249*v,.041,2.032,.041)
+    for(let i=0;i<5;i++){
+      const y=.088+i*.473
+      box(silver,0,y,0,w,.041,.536)
+      if(i===4)break
+      for(let j=0;j<n;j++){
+        if(rand()<.16)continue
+        const u=(j-(n-1)*.5)*.49,offset=rand(-.048,.039)
+        box(pick([0xb18c5c,0x998367,0x938268]),u,y+.221,offset,.438,.392,.48)
+        box(0xb9a385,u,y+.392,offset,.46,.057,.495)
+        box(paper,u,y+.172,offset+.241,.27,.113,.007)
+        box(pick(tapes),u-.094,y+.172,offset+.246,.036,.107,.007)
+        box(edge,u,y+.287,offset+.242,.138,.042,.008)
+      }
+    }
+  }
+  function rack(x,z,a,n){
+    frame(x,z,a)
+    solid(0,0,.68*n,.881)
+    for(let i=0;i<n;i++){
+      const u=.68*(i-(n-1)/2)
+      box(ink,u,1.021,0,.663,2.042,.778)
+      for(const s of [-1,1])box(steel,u+s*.309,1.013,.385,.033,2.013,.061)
+      for(let j=0;j<10;j++){
+        if(rand()<.15)continue
+        const y=.166+j*.19
+        box(j<2?steel:smoke,u,y,.389,.574,.163,.044)
+        for(let v=0;v<3;v++)box(rubber,u-.049,y-.038+.038*v,.414,.397,.016,.015)
+        box(beige,u+.199,y+.022,.414,.114,.038,.01)
+        box(pick([pine,0xaf7a34,steel]),u+.219,y-.039,.417,.03,.015,.01)
+      }
+      for(let s=0;s<3;s++){
+        const y=rand(1.02,1.91),y2=y-rand(.39,.89),v=.45+s*.025
+        const color=pick(tapes)
+        stick(color,u-.19,y,.417,u-.23,y2,v,.02)
+        stick(color,u-.23,y2,v,u+.137,y2-.092,v,.02)
+        stick(color,u+.137,y2-.092,v,u+.167,y2+.19,.421,.02)
+      }
+    }
+  }
+  function coffee(x,z,a){
+    frame(x,z,a)
+    solid(0,0,1.28,.623)
+    box(walnut,0,.464,0,1.254,.88,.591)
+    box(beige,0,.916,0,1.288,.058,.624)
+    for(const s of [-1,1]){
+      box(oak,s*.31,.472,.307,.602,.778,.032)
+      box(silver,s*.076,.628,.331,.034,.146,.028)
+    }
+    box(ink,-.336,1.21,-.112,.341,.515,.204)
+    box(steel,-.336,1.458,.033,.367,.149,.483)
+    box(ink,-.336,.973,.053,.347,.052,.421)
+    obj(pipe,edge,-.336,1.143,.115,.204,.281,.204)
+    obj(pipe,rubber,-.336,1.282,.115,.213,.04,.213)
+    box(ink,-.209,1.167,.116,.058,.176,.052)
+    mug(.043,.945,.157)
+    mug(.267,.945,.101)
+    mug(.451,.945,-.107)
+  }
+
+  // Place islands between a perimeter walk and the two through aisles.
+  // The north doors of objective rooms have a wider approach for two players.
+  for(const room of rooms){
+    area(room)
+    const {x,z,w,d,layout}=room
+    const gap=room.station?1.62:.91,span=w/2-1.63-gap,depth=d/2-1.63-.85
+    const mirror=pick([-1,1]),reverse=pick([-1,1])
+    const style=pick([teal,0x705048,0x414461,pine])
+    const design={
+      desks:['cube','cube','desk','cube'],
+      lounge:['sofa','cafe','coffee','sofa'],
+      files:['shelf','files','files','shelf'],
+      meeting:['meet','meet','meet','meet'],
+      print:['copy','shelf','sort','copy'],
+      servers:['rack','rack','desk','rack'],
+      executive:['desk','files','sofa','plant'],
+      training:['class','class','class','class']
+    }[layout]||['desk','files','copy','plant']
+    const col=gap+span/2,row=.85+depth/2
+    for(let i=0;i<4;i++){
+      const sx=i%2?mirror:-mirror,sz=i<2?reverse:-reverse
+      const px=x+sx*col,pz=z+sz*row
+      const side=layout==='training'?reverse:sz,a=side<0?0:PI
+      const item=design[i],width=Math.min(span,2.31)
+      if(span<.51||depth<.51)continue
+      if(item==='rack'&&depth>=.96&&span>.68){
+        rack(px,pz,a,Math.min(3,Math.floor(span/.68)))
+      }else if(item==='shelf'&&span>.58){
+        archive(px,pz,a,Math.min(5,Math.floor((span-.09)/.49)))
+      }else if(item==='files'&&span>.52&&depth>.62){
+        files(px,pz,a,Math.min(5,Math.floor(span/.52)))
+      }else if((item==='desk'||item==='cube')&&span>=1.69&&depth>=1.58){
+        desk(px,pz+side*.347,a,item==='cube')
+        chair(px+rand(-.172,.172),pz-side*.465,a+rand(-.45,.45),style)
+      }else if(item==='sofa'&&span>=1.91&&depth>=1.49){
+        couch(px,pz+side*.32,a)
+        table(px,pz-side*.48,1.293,.46,.416)
+        papers(-.246,.416,0,2)
+        mug(.316,.416,.016)
+      }else if(item==='coffee'&&span>1.3&&depth>.63){
+        coffee(px,pz,a)
+      }else if(item==='copy'&&span>1.11&&depth>.7){
+        copier(px,pz,a)
+      }else if(item!=='plant'&&span>=1.18&&depth>=1.36){
+        const deskZ=pz-side*.312
+        table(px,deskZ,width,.674)
+        const seats=width>1.57?2:1
+        for(let j=0;j<seats;j++){
+          const u=(j-(seats-1)*.5)*width/seats
+          frame(px+u,deskZ,a+PI)
+          papers(-.11,.761,0,item==='sort'?9:2)
+          if(item==='meet'&&j===0)phone(.227,.761,.023)
+          else mug(.204,.761,-.033)
+          chair(px+u,pz+side*.394,a+PI+rand(-.25,.25),style)
+        }
+      }else plant(px,pz,rand(.84,1.41))
+    }
+    frame(x,z)
+    if(rand()<.65){
+      const count=Math.floor(rand(2,8))
+      for(let i=0;i<count;i++)
+        print(i===2?2:0,mirror*rand(.25,col),.006+i*.001,rand(-.78,.78),.216,.28,-quarter,rand(-PI,PI))
+    }
+  }
+
   const surface=new T.MeshLambertMaterial()
   const color=new T.Color()
-  for(const {shape,cast,items} of groups.values()){
-    const mesh=new T.InstancedMesh(shape,surface,items.length)
-    for(let i=0;i<items.length;i++){
-      mesh.setMatrixAt(i,items[i][0])
-      mesh.setColorAt(i,color.setHex(items[i][1]))
-    }
-    mesh.castShadow=cast
-    mesh.receiveShadow=true
-    mesh.computeBoundingSphere()
-    mesh.matrixAutoUpdate=false
-    scene.add(mesh)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(decals.pos,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(decals.uv,2))
-  geo.setIndex(decals.idx)
-  geo.computeVertexNormals()
   const map=new T.CanvasTexture(sheet)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=2
-  const pages=new T.Mesh(geo,new T.MeshLambertMaterial({map}))
-  pages.receiveShadow=true
-  scene.add(pages)
-  return {boxes,update(){}}
+  const printed=new T.MeshLambertMaterial({map})
+  for(const area of sectors){
+    const {node,groups,decals}=area
+    for(const {shape,cast,items} of groups.values()){
+      const mesh=new T.InstancedMesh(shape,surface,items.length)
+      for(let i=0;i<items.length;i++){
+        mesh.setMatrixAt(i,items[i][0])
+        mesh.setColorAt(i,color.setHex(items[i][1]))
+      }
+      mesh.castShadow=cast
+      mesh.receiveShadow=true
+      mesh.computeBoundingSphere()
+      mesh.matrixAutoUpdate=false
+      node.add(mesh)
+    }
+    if(decals.idx.length){
+      const geo=new T.BufferGeometry()
+      geo.setAttribute('position',new T.Float32BufferAttribute(decals.pos,3))
+      geo.setAttribute('uv',new T.Float32BufferAttribute(decals.uv,2))
+      geo.setIndex(decals.idx)
+      geo.computeVertexNormals()
+      const pages=new T.Mesh(geo,printed)
+      pages.receiveShadow=true
+      pages.matrixAutoUpdate=false
+      node.add(pages)
+    }
+    area.groups=area.decals=null
+  }
+  // Hide whole departments before both the main pass and flashlight shadows.
+  function update(){
+    if(!camera)return
+    const {x,z}=camera.position
+    for(const area of sectors)area.node.visible=(x-area.x)**2+(z-area.z)**2<=area.limit
+  }
+  update()
+  return {boxes,update}
 }

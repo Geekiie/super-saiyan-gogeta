@@ -1,13 +1,17 @@
 // Floor 9. The same partition schedule defines the visible architecture,
 // pedestrian collisions and the occlusion tests used by the creature.
-export function createOffice(T,scene) {
+export function createOffice(T,scene,walls=[]) {
   const boxes=[], batches=new Map(), {PI}=Math
+  const camera=scene.children.find(child=>child.isPerspectiveCamera), localMeshes=[]
   const cube=new T.BoxGeometry(), tmp=new T.Object3D()
   let seed=75304
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const put=(mat,x,y,z,w,h,d,color=0xffffff,rotation=0,shadow=false,tilt=0)=>{
-    const key=mat.uuid+shadow
-    if(!batches.has(key))batches.set(key,{mat,shadow,items:[]})
+    // Batch the many slats, door fittings and ceiling details in 12 m sections.
+    // Keep the room shell continuous for long sight lines and flashlight shadows.
+    const local=mat===plain||mat===metal
+    const key=mat.uuid+shadow+(local?Math.floor(x/12)+','+Math.floor(z/12):'')
+    if(!batches.has(key))batches.set(key,{mat,shadow,local,items:[]})
     tmp.position.set(x,y,z)
     tmp.scale.set(w,h,d)
     tmp.rotation.set(tilt,rotation,0,'YXZ')
@@ -56,7 +60,7 @@ export function createOffice(T,scene) {
       c.restore()
     }
     grain(c,w,h,40)
-  },10,10)
+  })
   const ceiling=texture(512,512,(c,w,h)=>{
     c.fillStyle='#b9b8aa'; c.fillRect(0,0,w,h)
     for(let i=0;i<4;i++)for(let j=0;j<4;j++){
@@ -75,7 +79,7 @@ export function createOffice(T,scene) {
     c.fillStyle='#24242277'
     for(let n=0;n<10700;n++)c.fillRect(rand()*w,rand()*h,1,rand()*2.7)
     grain(c,w,h,19)
-  },10,10)
+  })
   const wallpaper=texture(256,512,(c,w,h)=>{
     c.fillStyle='#dad5c1';c.fillRect(0,0,w,h)
     for(let i=0;i<w;i+=3){
@@ -100,22 +104,44 @@ export function createOffice(T,scene) {
     }
     grain(c,w,h,11)
   }),specular:0x333027,shininess:18})
-  function slab(map,y,up) {
-    const mesh=new T.Mesh(new T.PlaneGeometry(24.4,24.4),
-      new T.MeshLambertMaterial({map}))
-    mesh.position.y=y
+  const concrete=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#787975';c.fillRect(0,0,w,h)
+    for(let i=0;i<350;i++){
+      c.fillStyle=rand()<.45?'#00000005':'#e0ddc206'
+      c.beginPath();c.arc(w*rand(),h*rand(),rand()*64,0,2*PI);c.fill()
+    }
+    c.strokeStyle='#3e4442';c.lineWidth=3;c.strokeRect(0,0,w,h)
+    c.fillStyle='#353734'
+    for(let i=0;i<900;i++)c.fillRect(rand()*w,rand()*h,rand()*1.8,rand()*3)
+    grain(c,w,h,26)
+  })
+  // World-aligned UVs keep tiles continuous across changes in ceiling height.
+  function slab(map,y,up,x0,x1,z0,z1,tile=2.44) {
+    const geo=new T.PlaneGeometry(x1-x0,z1-z0), uv=geo.attributes.uv
+    for(let i=0;i<uv.count;i++){
+      uv.setXY(i,(x0+uv.getX(i)*(x1-x0))/tile,(up?-z1:z0)/tile+uv.getY(i)*(z1-z0)/tile)
+    }
+    const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map}))
+    mesh.position.set((x0+x1)/2,y,(z0+z1)/2)
     mesh.rotation.x=up?-PI/2:PI/2
     mesh.receiveShadow=true
     scene.add(mesh)
   }
-  slab(carpet,0,true)
-  slab(ceiling,3.15,false)
+  slab(carpet,0,true,-12,36,-24,24)
+  slab(carpet,0,true,-36,-12,-1.5,24)
+  slab(concrete,0,true,-36,-12,-24,-1.5,3)
+  slab(ceiling,3.15,false,-36,-12,-1.5,24)
+  slab(ceiling,3.15,false,-12,12,-24,24)
+  slab(ceiling,3.15,false,12,36,-12,24)
+  slab(concrete,8.8,false,-36,-12,-24,-1.5,3)
+  slab(ceiling,6.3,false,12,36,-24,-12)
   // Dark recessed troffers, prismatic diffusers and air returns.
   const bulb=new T.MeshLambertMaterial({emissive:0xb1e7d5,emissiveIntensity:.008})
   bulb.name='tube'
-  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+  for(let i=-11;i<=11;i++)for(let j=-7;j<=7;j++){
     const x=i*3.05,z=j*3.05+.305
-    if((i===-2&&j===1)||(i===1&&j===-3)||(!i&&j===-1)){
+    if((x-.61<-12&&z-.31<-1.5)||(x+.61>12&&z-.31<-12))continue
+    if((i===-2&&j===1)||(i===1&&j===-3)||(!i&&j===-1)||((Math.abs(i)>3||Math.abs(j)>3)&&(i+4*j)%13===0)){
       put(plain,x,3.12,z,.6,.036,.6,dark)
       for(let n=-7;n<=7;n++)put(plain,x,3.082,z+n*.037,.574,.015,.02,0x999992,0,false,.35)
     } else {
@@ -181,11 +207,57 @@ export function createOffice(T,scene) {
       for(const s of [-1,1])part(plain,trim,offset+s*w*.124,2.65-.0305*count,.12*inside,.007,count*.061,.008)
     }
   }
-  for(const side of [-1,1]) {
-    for(let i=-12;i<12;i+=6)windowBay(true,12*side,i,i+6,side)
-    windowBay(false,12*side,-12,-5,-side)
-    windowBay(false,12*side,5,12,-side)
+  // Upper walls sit on the ground-floor partitions, including above the doors.
+  // The warehouse has high strip windows and a solid concrete lower perimeter.
+  function upperWalls(x0,x1,z1,roof,warehouse){
+    const tint=warehouse?0x8c8e88:0xe3d7bc
+    for(const [v,fixed,a,b,inside,exterior] of [
+      [true,x0,-24,z1,-1,warehouse],[true,x1,-24,z1,1,!warehouse],
+      [false,-24,x0,x1,1,true],[false,z1,x0,x1,-1,false]
+    ]){
+      const {part,solid,w}=span(v,fixed,a,b)
+      const low=warehouse&&exterior?0:3.15
+      if(!low)solid()
+      const top=exterior?roof-2.25:roof
+      part(plaster,tint,0,(top+low)/2,0,w,top-low,.16)
+      part(metal,trim,0,3.18,inside*.09,w,.13,.11)
+      if(!exterior)continue
+      part(plaster,tint,0,roof-.25,0,w,.5,.16)
+      const n=Math.ceil(w/6)
+      for(let i=0;i<n;i++){
+        const u=w*((i+.5)/n-.5)
+        part(city,0xa0aecc,u,roof-1.375,0,w/n,1.75,.024)
+        part(rain,0xffffff,u,roof-1.375,inside*.025,w/n,1.75,.01)
+      }
+      for(let i=0;i<=n*4;i++)part(metal,dark,w*(i/(n*4)-.5),roof-1.375,inside*.05,.067,1.75,.17)
+      for(const y of [roof-.5,roof-2.25])part(metal,trim,0,y,inside*.05,w,.09,.22)
+    }
   }
+  upperWalls(-36,-12,-1.5,8.8,true)
+  upperWalls(12,36,-12,6.3,false)
+  for(let i=0;i<5;i++)windowBay(true,-36,-1.5+i*5.1,-1.5+(i+1)*5.1,-1)
+  for(let i=-24;i<24;i+=6)windowBay(true,36,i,i+6,1)
+  for(let i=-12;i<36;i+=6)windowBay(false,-24,i,i+6,1)
+  for(let i=-36;i<36;i+=6)windowBay(false,24,i,i+6,-1)
+  // Steel I-joists and purlins above the loading aisles.
+  for(let i=0;i<=5;i++){
+    const z=-23.78+i*4.41
+    put(metal,-24,8.39,z,24,.7,.08,0x565955)
+    for(const y of [8.04,8.74])put(metal,-24,y,z,24,.07,.32,0x474f50)
+  }
+  for(let x=-35.25;x<-12;x+=1.5)put(metal,x,8.725,-12.75,.11,.145,22.5,trim)
+  // Deep stone coffers around a smoked glass roof in the atrium.
+  const skylight=new T.MeshPhongMaterial({color:0x293647,emissive:0x081120,specular:0x91aabd,shininess:70})
+  put(skylight,24,6.26,-18,18,.064,7.5)
+  for(const z of [-21.75,-14.25]){
+    put(plain,24,6.055,z,24,.48,.31,0xc2baa5)
+    put(metal,24,5.81,z,24,.035,.345,brass)
+  }
+  for(let x=15;x<=33;x+=1.5){
+    put(metal,x,6.133,-18,.069,.195,7.5,dark)
+    if(x%3===0)put(plain,x,6.055,-18,.19,.455,12,0xc2baa5)
+  }
+  for(let z=-20.25;z<-14.25;z+=1.5)put(metal,24,6.15,z,18,.128,.065,dark)
   // A single directory atlas keeps the room names and their reverses cheap.
   const legends=[]
   function sign(v,w,u,y,side,label,width=1.84,height=.29,offset=.12) {
@@ -195,6 +267,7 @@ export function createOffice(T,scene) {
     put(plain,a-Math.sin(angle)*.017,y,b-Math.cos(angle)*.017,width+.044,height+.04,.028,dark,angle)
   }
   function wall(v,w,a,b,window=false) {
+    if(b-a<.005)return
     const {solid,part,w:len}=span(v,w,a,b)
     solid()
     const glass=window && len>1.25
@@ -244,8 +317,7 @@ export function createOffice(T,scene) {
     }
     wall(v,w,lo,b,windowed)
   }
-  wall(false,-12,-5,5)
-  wall(false,12,-5,5)
+  for(const args of walls)partition(...args)
   partition(false,-1.5,-12,-1.65,[[-4.5,'ACCOUNTING','RECEPTION']],true)
   partition(false,-1.5,1.65,12,[[4.5,'OPEN OFFICE','RECEPTION']],true)
   partition(false,1.5,-12,-1.65,[[-4.5,'ACCOUNTING','BREAK ROOM']])
@@ -267,9 +339,13 @@ export function createOffice(T,scene) {
   }
   sign(true,-1.65,4.43,1.6,-1,'←  IT SERVICES',1.883,.276)
   sign(true,1.65,4.43,1.6,1,'SECURITY  →',1.883,.276)
-  const signs=texture(1024,2048,c=>{
+  const cols=Math.ceil(Math.sqrt(legends.length*96/512))
+  const atlasWidth=cols*512, atlasHeight=Math.ceil(legends.length/cols)*96
+  const scale=Math.min(1,3072/Math.max(atlasWidth,atlasHeight))
+  const signs=texture(Math.ceil(atlasWidth*scale),Math.ceil(atlasHeight*scale),(c,w,h)=>{
+    c.scale(w/atlasWidth,h/atlasHeight)
     legends.forEach(({label},i)=>{
-      const x=i%2*512,y=Math.floor(i/2)*96
+      const x=i%cols*512,y=Math.floor(i/cols)*96
       c.fillStyle='#152c31';c.fillRect(x,y,512,96)
       c.strokeStyle='#b2b49d';c.lineWidth=2;c.strokeRect(x+6,y+6,500,84)
       c.fillStyle='#d4bd7f';c.fillRect(x+18,y+19,6,57)
@@ -282,7 +358,7 @@ export function createOffice(T,scene) {
     const co=Math.cos(angle),si=Math.sin(angle)
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       positions.push(x+(a-.5)*width*co,y+(b-.5)*height,z-(a-.5)*width*si)
-      uv.push((i%2*512+2+508*a)/1024,1-(Math.floor(i/2)*96+94-92*b)/2048)
+      uv.push((i%cols*512+2+508*a)/atlasWidth,1-(Math.floor(i/cols)*96+94-92*b)/atlasHeight)
     }
   })
   signGeo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -292,17 +368,22 @@ export function createOffice(T,scene) {
   scene.add(directory)
   const exit=new T.MeshLambertMaterial({color:0x4e0803,emissive:0xb41712,emissiveIntensity:.09})
   for(const x of [-1.48,1.48])put(exit,x,2.42,-11.856,.055,.096,.148)
-  for(const {mat,shadow,items} of batches.values()){
+  for(const {mat,shadow,local,items} of batches.values()){
     const mesh=new T.InstancedMesh(cube,mat,items.length),tint=new T.Color()
     items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.setHex(c))})
     mesh.castShadow=shadow
     mesh.receiveShadow=!mat.transparent
     mesh.matrixAutoUpdate=false
     mesh.computeBoundingSphere()
+    if(local)localMeshes.push(mesh)
     scene.add(mesh)
   }
   batches.clear()
   return {boxes,update(dt,t,stage) {
+    if(camera)for(const mesh of localMeshes){
+      const {center,radius}=mesh.boundingSphere
+      mesh.visible=center.distanceToSquared(camera.position)<(radius+20)**2
+    }
     rainMap.offset.y=(t*.86)%1
     exit.emissiveIntensity=stage>=5?.17:.059+.025*Math.sin(3.25*t)
   }}
