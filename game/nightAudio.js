@@ -9,6 +9,13 @@ export function createNightAudio(state, sfx) {
   let stageBefore, webBefore, lightBefore, downBefore, lastSteps, spiderX, spiderZ
   let nextCreak = 10, nextBrush = 0, quietUntil = 0, time = 0, reviewing = false
   let disposed = false
+  function silenceHidden() {
+    if (!document.hidden) return
+    bank.stop('window', .06)
+    bank.stop('monitor', .06)
+    reviewing = false
+  }
+  document.addEventListener('visibilitychange', silenceHidden)
 
   function direction(self, dx, dz) {
     return Math.max(-1, Math.min(1,
@@ -140,6 +147,7 @@ export function createNightAudio(state, sfx) {
     dispose() {
       if (disposed) return
       disposed = true
+      document.removeEventListener('visibilitychange', silenceHidden)
       bank.dispose()
     }
   }

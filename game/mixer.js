@@ -19,7 +19,8 @@ export function createMixer({state,sources}) {
         compressor.attack.value=.003
         compressor.release.value=.17
         master=ctx.createGain()
-        master.gain.value=.8
+        muted=isMuted() || document.hidden
+        master.gain.value=muted?0:.8
         master.connect(compressor).connect(ctx.destination)
         for(const b of banks)b.prepare()
       } catch (e) { console.warn('Sound output unavailable',e);dispose();return }
@@ -127,12 +128,20 @@ export function createMixer({state,sources}) {
     ui.play(button.classList.contains('action')?'enter':'click',{gain:.29})
   },options)
   let previous
+  function volume() {
+    const next=isMuted() || document.hidden
+    if(master && muted!==next) {
+      muted=next
+      // Gain automation can stall while every source is idle. Set the
+      // actual volume even in a silent room or a background browser tab.
+      master.gain.value=muted?0:.8
+    }
+  }
+  document.addEventListener('visibilitychange',volume,options)
+  document.addEventListener('change',volume,{signal:events.signal})
   function update() {
     if(!ctx && navigator.userActivation?.hasBeenActive && !isMuted())enable()
-    if(master && muted!==isMuted()) {
-      muted=isMuted()
-      master.gain.setTargetAtTime(muted?0:.8,ctx.currentTime,.012)
-    }
+    volume()
     const menu=!!(state.inRoom && (state.paused || state.picker || state.settingsOpen ||
       (!state.locked && !state.gamepad)))
     const now={menu,room:state.inRoom,peer:!!state.channel?.peer,world:state.world,move:state.selected}
