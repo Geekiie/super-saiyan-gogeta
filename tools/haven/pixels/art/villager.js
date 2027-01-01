@@ -1,16 +1,16 @@
-// Mile • Walnut plaits tied in saffron. Primrose picked at the mill.
-// Eye line (16,20). Warm corner, dark lash and one colored iris pixel.
+// Mile. Walnut plaits tied in saffron. A fresh primrose from the mill.
 const palette = {
-  i:'#190e24',n:'#38182f',a:'#602137',b:'#973335',c:'#ce5038',
-  d:'#fe9365',s:'#be5b43',f:'#e89465',p:'#913c46',m:'#77243e',
-  r:'#b41e47',t:'#fa4052',l:'#ff9990',g:'#ffb434',e:'#fff298',
-  J:'#8250da',W:'#fff1d0'
+  i:'#190e24',n:'#38182f',a:'#602137',b:'#973335',c:'#ce5038',d:'#fe9365',
+  s:'#be5b43',f:'#e89465',p:'#913c46',m:'#77243e',r:'#88313c',t:'#fa4052',l:'#ff9990',g:'#ffb434',e:'#fff298',j:'#8250da',h:'#fff1d0',k:'#411946',u:'#d88660',v:'#f1ae80'
 }
-const row=s=>s.padEnd(32,'.')
-const cel=(hat,lines)=>Array.from({length:32},(_,i)=>row(hat[i]??lines[i-hat.length]??''))
-const blink=(face,lids)=>[...face.slice(0,19),...lids.map(row),...face.slice(22)]
-const crown=Array(6).fill('')
-const front=cel(crown,[
+const pad=row=>row.padEnd(32,'.')
+function cel(y,rows) {
+  return Array.from({length:32},(_,i)=>pad(rows[i-y]??''))
+}
+function expression(base,y,rows) {
+  return [...base.slice(0,y),...rows.map(pad),...base.slice(y+rows.length)]
+}
+const front=cel(6,[
   '.............nnnnn',
   '..........nnnbcccannn',
   '.........nbcddccbbbbbn',
@@ -20,25 +20,25 @@ const front=cel(crown,[
   '......inltlbddcbbbabani',
   '......nletlbbbcbcbbabai',
   '......nltgrbbcbccabbabi',
-  '.......nrrrabcbcbaaaabi',
-  '........nnnbcbbanaanabi',
-  '........nabannsffpnaabi',
-  '........nabnasfffffasai',
-  '........inaniiffffiifni',
-  '.......insnfWiffffiWsni',
-  '.......innpssJffffJssni',
-  '......inabnpsfffffffani',
-  '.....icbaanisffmffsnabbi',
-  '.....iaaaani.npsffsinabni',
-  '....ibcbban...nsfsn.inaabi',
-  '....inaabni...innni..ncbbi',
-  '.....icbbni..........iaani',
-  '.....inaai............nabi',
+  '.......nrrrabccbaabcabi',
+  '........nnnabcbanaasabi',
+  '........iaabansuvupabi',
+  '........iabnastuuuubai',
+  '........iabniiivviiibai',
+  '.......insnbuhkvvkhvasi',
+  '.......inbsbahjvvjhvabi',
+  '......inabniasvvvvvuaai',
+  '.....icbaaniistuvvvuinabi',
+  '.....inabani.irtvvri.iaabi',
+  '....ibcbani...irrri..iaabi',
+  '....inaabni..........ibcbi',
+  '.....icbbai..........iaani',
+  '.....inaai............inbi',
   '......nabi............igi',
   '......igi..............i',
-  '.......i',
+  '.......i'
 ])
-const quarter=cel(crown,[
+const quarter=cel(6,[
   '..............nnnnn',
   '...........nnnbcccannn',
   '..........nbcddccbbbbbn',
@@ -48,26 +48,25 @@ const quarter=cel(crown,[
   '.......ncbbltlnbdcbbbabi',
   '.......nbanetltbbcbccbbi',
   '.......nbantgrrbbbcaabbi',
-  '.......naaanrnabccbbaaai',
-  '.......nabannabcbanpaabi',
-  '.......naababbbansfffpsi',
-  '.......inabbaaanssffani',
-  '.......inanssiiffffiifi',
-  '.......inabsnWiffffiWfi',
-  '.......iabpsssJffffJsfi',
-  '......inabcannpsfffffn',
-  '.....inacbni..npsffmfn',
-  '.....inaaabi...npsffn',
-  '....inabban.....nsfsnni',
-  '....inacbbi......nnnibi',
-  '.....inaani.........inbi',
-  '......icbni...........igi',
-  '......inani............i',
+  '.......naaabrabccbbabbi',
+  '.......iabannabcbanpabi',
+  '.......ibbaabbansuvubi',
+  '.......iabbbaaastuvvai',
+  '.......inasnbaiiivviii',
+  '.......inabsnavhkvvkhi',
+  '.......iabpsbavhjvvjvini',
+  '......inabcaiasvvvvuinbi',
+  '.....inabcbiiistuvuiabbi',
+  '.....inabbi....irtvrinbai',
+  '....inabani....irriinabi',
+  '....inacbbi........inbi',
+  '.....inaani.........igi',
+  '......icbni',
+  '......inani',
   '.......igi',
-  '........i',
+  '........i'
 ])
-const turned=Array(6).fill('')
-const side=cel(turned,[
+const side=cel(6,[
   '.............nnnnn',
   '..........nnnbccbbann',
   '.........nbcdddccbbbbn',
@@ -77,25 +76,25 @@ const side=cel(turned,[
   '.......ncbbgnltlnddcbbni',
   '.......nbanletltbbcbcbbi',
   '.......nbantgrrbbbcaabi',
-  '.......naaanrnabccbbaai',
-  '.......nabannabcbanpnn',
-  '.......naababbbabanfsn',
-  '.......inabbbabaaaafsn',
-  '.......inabanssanfiiffn',
-  '.......inabanfsnafWiffn',
-  '.......iabaansfnassJffsm',
-  '......inacbaannpsffffn',
-  '.....ibbbabni..npsffmn',
-  '.....inaabni.....npsfn',
-  '.....inbcbi.......nsfn',
-  '.....inaani........nn',
+  '.......naaanrabccbaabi',
+  '.......nabannabcbanbi',
+  '.......naababbbapvubi',
+  '.......iabbbabaatvvbi',
+  '.......iabansbaniiiui',
+  '.......iabansuabvhkvi',
+  '.......iabaamanavhjvr',
+  '......inacbaiautvvvui',
+  '.....ibbbcbi.istvvui',
+  '.....inaabni...itvri',
+  '.....inbcbi....irri',
+  '.....inaani',
   '.....incbbi',
   '......iaani',
   '......inabi',
   '.......igi',
-  '........i',
+  '........i'
 ])
-const turn=cel(turned,[
+const turn=cel(6,[
   '.............nnnnn',
   '..........nnnbccbbann',
   '.........nbcdddccbbbbn',
@@ -107,23 +106,23 @@ const turn=cel(turned,[
   '.......nbaabbrlettbbbai',
   '.......nabbbalgrrbabaai',
   '.......nababbanrrbaaai',
-  '.......naababbbabanpai',
-  '.......inabbbabaaaffni',
-  '.......inabaanaaapssni',
-  '.......inabanaabanpni',
+  '.......iaababbbabanbai',
+  '.......iabbbabaaaubai',
+  '.......iabaanaabasvbi',
+  '.......iabanaabanpsi',
   '.......iabaanaabbnii',
   '......inacbaainacbni',
-  '.....ibbbabniiabbbani',
-  '.....inaabni..inaabbi',
-  '.....inbcbi...iaabani',
-  '.....inaani...inabcbi',
-  '.....incbbi...inaani',
-  '......iaani......inbi',
-  '......inabi.......igi',
+  '.....ibbbabniiabbani',
+  '.....inaabni.inaabbi',
+  '.....inbcbi...iaabni',
+  '.....inaani...inabbi',
+  '.....incbbi....inabi',
+  '......iaani......igi',
+  '......inabi.......i',
   '.......igi',
-  '........i',
+  '........i'
 ])
-const back=cel(turned,[
+const back=cel(6,[
   '.............nnnnnn',
   '..........nnnbccbbann',
   '.........nbcdddccbbbbn',
@@ -139,30 +138,30 @@ const back=cel(turned,[
   '........inaaaanabaaabni',
   '.......inaabaanaaabaani',
   '.......inabaniaaainaabni',
-  '......inbcbni.iiiinacbbi',
+  '......inbcbniiaaiinacbbi',
   '......iaaaai..ippiinaabi',
   '.....icbbani.......nbcbi',
   '.....inaabni.......iaani',
   '.....inbcbi........inabi',
   '.....inaani.........nabi',
-  '......icbi..........igi',
-  '......inbi............i',
-  '......igi',
-  '.......i',
+  '......icbbi..........igi',
+  '......inabi...........i',
+  '.......igi',
+  '........i'
 ])
-const blinkFront=blink(front,[
-  '........inanssffffssfni',
-  '.......insnfiiffffiisni',
-  '.......innpssfffffsfsni',
+const blinkFront=expression(front,19,[
+  '........iabntuuvvuutbai',
+  '.......insnbuiivviivasi',
+  '.......inbsbauvvvvuvabi'
 ])
-const blinkQuarter=blink(quarter,[
-  '.......inanssssffffssfi',
-  '.......inabsniiffffiifi',
-  '.......iabpsssfffffsffi',
+const blinkQuarter=expression(quarter,19,[
+  '.......inasnbatuuvvuti',
+  '.......inabsnaviivviui',
+  '.......iabpsbavuvvvvuini'
 ])
-const blinkSide=blink(side,[
-  '.......inabanssanfssffn',
-  '.......inabanfsnafiiffn',
-  '.......iabaansfnassfffsm',
+const blinkSide=expression(side,19,[
+  '.......iabansbantuvui',
+  '.......iabansuabviivi',
+  '.......iabaamanavvuvr'
 ])
 export default {palette,frames:{front,quarter,side,turn,back,blinkFront,blinkQuarter,blinkSide}}
