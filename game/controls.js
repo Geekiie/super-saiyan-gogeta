@@ -20,6 +20,7 @@ export function createControls(ctx, movement, combat, sound) {
   function gamepad(on) {
     if (state.gamepad === on) return
     state.gamepad = on
+    if (state.world==='haven') {refresh();return}
     state.paused = false
     combat.cancel()
     refresh()

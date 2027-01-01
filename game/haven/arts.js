@@ -134,5 +134,5 @@ export function createArts(ctx,root,s,claims,bell){
     const {ghosts,bonus}=s.judge.artsAt(s.until)
     return {names:casts.map(c=>names[c.slot]),ghosts,bonus}
   }
-  return {open,book,reset,key,pad,frame,report,dispose(){book.dispose();hud.dispose()}}
+  return {open,book,reset,key,pad,releasePad(){padHeld=false},frame,report,dispose(){book.dispose();hud.dispose()}}
 }

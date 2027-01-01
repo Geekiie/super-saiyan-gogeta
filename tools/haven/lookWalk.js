@@ -181,6 +181,19 @@ async function stancePad(p){
     const width=()=>p.locator(dialog+' canvas').evaluate(c=>c.width)
     await press(11)
     assert.equal(await width(),128)
+    assert.equal(await p.getAttribute('#rh-stance','data-key'),'R3')
+    assert.equal(await p.getAttribute('#rh-portrait','data-key'),'L3')
+    const prev=p.viewportSize()
+    for(const [w,h] of [[960,540],[800,600],[720,1280], [prev.width,prev.height]]){
+      await p.setViewportSize({width:w,height:h})
+      const fit=await p.locator(dialog).evaluate(d=>{
+        const box=s=>d.querySelector(s).getBoundingClientRect()
+        const {left,right}=box('.rt-scene')
+        return box('#rh-portrait').right<box('#rh-stance').left &&
+          box('#rh-turn-left').left>=left && box('#rh-turn-right').right<=right
+      })
+      assert.ok(fit,'Preview shortcuts collide at '+w+' × '+h)
+    }
     await press(2)
     assert.equal(await p.innerText('#rh-pace'),'Hammer')
     await press(10)
@@ -216,6 +229,8 @@ try {
   await a.keyboard.press('z')
   assert.equal(await a.locator(dialog+' canvas').evaluate(c=>c.width),112)
   await choose(a,'137711')
+  assert.equal(await a.getAttribute('#rh-stance','data-key'),'F')
+  assert.equal(await a.getAttribute('#rh-portrait','data-key'),'Z')
   await shot(a,'chestnut')
   await a.keyboard.press('f')
   const width=()=>a.locator(dialog+' canvas').evaluate(c=>c.width)

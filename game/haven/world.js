@@ -581,6 +581,14 @@ export function createHaven(ctx) {
     state.controls.pause()
     pause(state.paused)
   }
+  // Finish any held pad button before switching the controller poller off.
+  function keyboardMode(event){
+    if(!current()||state.paused||state.settingsOpen||!state.gamepad||event.repeat||
+      state.padInput?.previous?.some(Boolean))return
+    state.controls.gamepad(false)
+  }
+  for(const name of ['keydown','pointerdown'])
+    window.addEventListener(name,keyboardMode,{capture:true,signal})
   function key(event) {
     if (!current()||state.settingsOpen||state.havenModal()||event.isComposing) return
     const down=event.type==='keydown'
@@ -707,8 +715,14 @@ export function createHaven(ctx) {
     const songMs=active()?audio.position()-settings.audioOffset:s.phase==='results'?s.until:0
     root.hidden=!!state.paused
     if (previousPad!==state.gamepad) {
-      release()
-      explore.release()
+      if(!state.gamepad){
+        // A disconnect can strand numeric button sources. The keyboard
+        // can still be holding the same lane, so preserve its edges.
+        for(const [source,lane] of holds)if(typeof source==='number')
+          press(lane,false,performance.now(),source)
+        arts.releasePad()
+        explore.releasePad()
+      }
       previousPad=state.gamepad
       if (tailor.isOpen)tailor.hints()
       if (s.phase==='ready')hud.select(s.tracks,s.index,settings,padKeys(s.selected.keys),s.selected)

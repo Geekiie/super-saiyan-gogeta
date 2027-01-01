@@ -145,7 +145,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   function profile(){release();hud.close();onAction('profile')}
   function arts(){release();hud.close();onAction('arts')}
   function shortcut(){onAction(canWatch?'watch':'return',{id:canWatch?watchId:site?.id})}
-  const release=()=>{keys.clear();padX=padY=0;run=false}
+  const releasePad=()=>{padX=padY=0;run=false}
+  const release=()=>{keys.clear();releasePad()}
   function goto(zone,pos) {
     quayFocus=0
     boarding=null
@@ -480,7 +481,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     echo.dispose()
     hud.dispose()
   }
-  return {show,receive,key:keyEvent,pad,release,frame,dispose,actors,observed,
+  return {show,receive,key:keyEvent,pad,release,releasePad,frame,dispose,actors,observed,
     bindKeeper,encounter:result=>books.encounter(result.chart?.id==='windray'?coast:result.chart?.id==='dredger'?lock:town,result),get chapterOwner(){return books.owner},
     get drumOpen(){return !!dry.snapshot().answer},
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
