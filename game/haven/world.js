@@ -710,6 +710,7 @@ export function createHaven(ctx) {
       release()
       explore.release()
       previousPad=state.gamepad
+      if (tailor.isOpen)tailor.hints()
       if (s.phase==='ready')hud.select(s.tracks,s.index,settings,padKeys(s.selected.keys),s.selected)
     }
     audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)

@@ -17,6 +17,22 @@
   border-color:#c99e655c;padding:.43em .85em;font-size:.95em}
 .rh-tailor #rh-stance:hover{background:#233350}
 #rh-portrait[aria-pressed=true] .rt-plus{display:none}
+.rh-tailor [data-key]:after,.rh-tailor[data-controller] .rt-spin button:before{
+  display:inline-grid;place-items:center;min-width:1.6em;height:1.55em;padding:0 .24em;
+  color:#fae6bb;font:600 .8em/1 Barlow,sans-serif;letter-spacing:.02em;border:1px solid #eac48480;border-radius:.28em
+}
+.rh-tailor [data-key]:after{content:attr(data-key)}
+.rh-tailor #rh-stance:after{margin-left:.65em}
+.rh-tailor[data-controller] .rt-spin{width:87%}
+.rh-tailor[data-controller] .rt-spin button:before{margin-right:.45em;vertical-align:middle}
+.rh-tailor[data-controller] #rh-pace:before{content:'X'}
+.rh-tailor[data-controller] #rh-turn-left:before{content:'LB';font-size:.36em}
+.rh-tailor[data-controller] #rh-turn-right:before{content:'RB';font-size:.36em}
+@media(max-width:900px){
+  .rh-tailor #rh-portrait svg{display:none}
+  .rh-tailor[data-controller] .rt-spin{width:98%;gap:0}
+  .rh-tailor[data-controller] .rt-spin button{padding-inline:.13em}
+}
 .rt-spin,.rt-end,.rt-picks header,.rt-picks div>div,.rt-name{display:flex;align-items:center;justify-content:space-between;gap:.5em}
 .rt-spin{width:70%;margin:.6em 0}
 .rh-tailor button{font:inherit;padding:.3em .5em;color:#f0d49e;line-height:1.3;border:1px solid transparent}
@@ -56,6 +72,7 @@
   .rt-scene canvas{width:min(28vh,100%)}
   .rh-tailor #rh-portrait{top:.5em;left:.5em}
   #rh-portrait span{display:none}
+  .rh-tailor #rh-portrait svg{display:block}
   .rt-spin{margin:.1em 0;width:65%}
   .rh-town nav #rh-style kbd{display:none}
 }

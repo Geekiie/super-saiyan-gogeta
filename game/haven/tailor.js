@@ -256,6 +256,7 @@ export function createTailor(ctx,root,s) {
   function open(look,write,options={}){
     if(d.open)return
     draft=validLook(look)?look:defaultLook
+    hints()
     clearInterval(timer)
     start=performance.now()
     dir=1;running=false;save=write
@@ -290,6 +291,11 @@ export function createTailor(ctx,root,s) {
       groups[i].buttons[draft[i]].scrollIntoView({block:'nearest'})
     }
   }
+  function hints(){
+    d.toggleAttribute('data-controller',!!ctx.state.gamepad)
+    lens.dataset.key=ctx.state.gamepad?'L3':'Z'
+    stance.dataset.key=ctx.state.gamepad?'R3':'F'
+  }
   function dispose(){clearInterval(timer);sheet?.texture.dispose();battle?.texture.dispose();d.remove();style.remove()}
-  return {open,pad,dispose,get isOpen(){return d.open}}
+  return {open,pad,hints,dispose,get isOpen(){return d.open}}
 }
