@@ -139,7 +139,7 @@ export class Battle extends DurableObject {
     }
     const packet = racePacket(race)
     for (const { ws, p } of players.filter(Boolean)) {
-      ws.serializeAttachment({ ...p, race, kartAt: 0 })
+      ws.serializeAttachment({ ...p, race, kartAt: 0, extrasAt: 0 })
       send(ws, packet)
     }
   }
@@ -153,8 +153,23 @@ export class Battle extends DurableObject {
       return this.race(next)
     }
     if (!race.start || now < race.start || race.winner !== null) return
-    if (msg.type === 'kartFinish' && msg.start === race.start) {
-      return this.race({ ...race, winner: p.slot })
+    if (msg.type !== 'kart' && msg.start !== race.start) return
+    const host = p.slot === 0 || !peer
+    if (msg.type === 'kartFinish') {
+      const winner = msg.winner === undefined ? p.slot : msg.winner
+      if (winner !== p.slot && !(host && Number.isInteger(winner) && winner >= 2 && winner <= 5)) return
+      return this.race({ ...race, winner })
+    }
+    if (msg.type === 'kartUse' && !host) {
+      return send(peer, { type: 'kartUse', start: race.start })
+    }
+    if (msg.type === 'kartExtras') {
+      if (!host || !peer || !msg.data || typeof msg.data !== 'object' || Array.isArray(msg.data) ||
+          p.extrasAt > now + 200) return
+      // CPU and pickup updates have a separate 15 Hz budget from driver telemetry.
+      p.extrasAt = Math.max(now, p.extrasAt || 0) + 1000 / 15
+      socket.serializeAttachment(p)
+      return send(peer, { type: 'kartExtras', start: race.start, data: msg.data })
     }
     if (msg.type !== 'kart' || !peer || p.kartAt > now + 450) return
     const data = readKart(msg.data)
@@ -305,7 +320,9 @@ export class Battle extends DurableObject {
       socket.serializeAttachment(p)
       return send(peer, { type: 'rtc', data: msg.data })
     }
-    if (text.length > 512) return socket.close(4000, 'Invalid packet')
+    if (msg.type === 'kartExtras') {
+      if (p.world !== 'kart' || text.length > 4600 || encoder.encode(text).length > 4600) return
+    } else if (text.length > 512) return socket.close(4000, 'Invalid packet')
     if (msg.type === 'world') {
       if (['night', 'arena', 'kart'].includes(msg.world) && msg.world !== (p.world || 'arena')) {
         this.changeWorld(msg.world)
