@@ -102,7 +102,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     refresh()
   }
   function begin(kind,side,p,remote) {
-    sound.play(beam(kind)?'charge':kind,remote)
+    sound.play(beam(kind)?'charge':kind,remote,kind,1)
     const a = {kind,side,age:0,firing:false,next:0,end:at(ray(p),48)}
     if (beam(kind)) Object.assign(a,{started:performance.now(),level:1,charge:0,fireAge:0})
     if (kind === 'ki') v.balls.push({...ray(p),age:0,slot:remote?1-self.slot:self.slot,remote})
@@ -130,7 +130,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
           v.remote.charge = (v.remote.level - 1)/9
           v.remote.fireAge = 0
           v.remote.firing = true
-          sound.play('fire',true)
+          sound.play('fire',true,v.remote.kind,v.remote.level)
         }
         break
       case 'stop': v.remote = null; break
@@ -199,7 +199,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       a.firing = true
       a.fireAge = 0
       send({type:'fire',level:a.level})
-      sound.play('fire')
+      sound.play('fire',false,a.kind,a.level)
     }
     a.fireAge = (a.fireAge || 0) + dt
     const level = a.level || 1
