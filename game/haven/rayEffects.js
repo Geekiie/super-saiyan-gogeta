@@ -217,20 +217,44 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     hide(prop)
     school(0,false)
   }
-  function update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming}){
+  // On subsequent visits the family rides the updraft above the net loft.
+  // Only replaying the encounter brings back the tether.
+  function follow(phase,reduced,quiet){
+    shoal??=hatch()
+    for(const [i,{fish,light,frames}] of shoal.entries()){
+      if(i>=3){fish.visible=light.visible=false;continue}
+      const p=phase-.64*i
+      const d=reduced?.06:1
+      const x=1.3+i*1.16+d*.85*cos(p*.56)
+      const y=2.66+.36*i+d*(.58*sin(p*.83)+.10*cos(3*p))
+      const z=-3.55-.63*i+d*1.15*cos(p*.83)
+      fish.visible=light.visible=true
+      fish.material.map=frames[Math.floor((2*phase+3*i)*2.3)%frames.length]
+      fish.material.opacity=1
+      fish.position.set(x,y,z)
+      fish.quaternion.copy(camera.quaternion)
+      fish.scale.setScalar(.94)
+      light.material.opacity=quiet?.12:.26
+      light.position.set(x,y,z-.04)
+      light.quaternion.copy(camera.quaternion)
+      light.scale.setScalar(.84)
+    }
+  }
+  function update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming,liberated,brood}){
     time+=dt
     const won=ending==='rescue',retreat=ending==='retreat'
     const t=won?finishAge:0
-    const cutNow=t>=.18
+    const cutNow=!!liberated || t>=.18
     // Supersede the pose cadence on the exact cut, even at 240 Hz.
     // The three floats must leave the net on the frame they start falling.
     if(cutNow!==detached){
       detached=cutNow
       foe.frame=prop.frame=-1
     }
-    if(cutNow)freeLine(t,reduced,quiet)
+    if(cutNow&&!liberated)freeLine(t,reduced,quiet)
     else hide(prop)
-    school(t,won&&fullCombo,reduced,quiet)
+    if(liberated&&brood)follow(time*(reduced?.28:1.12),reduced,quiet)
+    else school(t,won&&fullCombo,reduced,quiet)
     unbraid(t,linked,reduced,quiet)
     if(t>3.2||retreat&&finishAge>2.45){hide(foe);return}
     const lead=!ending&&upcoming?.defense&&upcoming.inMs>=-120?1-ease(upcoming.inMs/300):0
@@ -252,9 +276,10 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     const bank=(turn*.19-.05+thrust*.54-hurt*.37)*strength
     // The rising tips lead the body. The stern curls up as the nose
     // dives toward the keeper, then rebounds above the taut line.
-    const x=2+.16*rest+(.124*cos(phase*.51)-thrust*1.52+.19*hurt)*strength
-    const y=.19+strength*(wind+.21*ready)+.16*hit+.2*beat-reach*.18
-    const z=-.06+strength*(.125*turn+.18*reach)
+    const soar=liberated?strength:0
+    const x=2+.16*rest+(.124*cos(phase*.51)-thrust*1.52+.19*hurt)*strength+soar*.94*cos(time*.62)
+    const y=.19+strength*(wind+.21*ready)+.16*hit+.2*beat-reach*.18+soar*(.45+.31*sin(time*.93))
+    const z=-.06+strength*(.125*turn+.18*reach)-soar*(1.4+.69*sin(time*.62))
     const gather=won?ease(t/.18):0
     const snap=ease((t-.19)/.31)
     const lift=ease((t-.89)/2.1)
@@ -284,7 +309,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     const tilt=mix((.07*sin(phase)+.81*thrust-.36*hurt-.27*beat)*strength,
       (.44*bow-.39*kick-.71*arc)*strength,gather)
     const pose={t:time,time,reduced,wing:swim,tilt,bank:roll,attack:reach,hurt:hit,
-      free:snap,bind:1-snap,run:escape,freed:cutNow,blink:bow>.69||(time+1.4)%5.7<.096}
+      free:liberated?1:snap,bind:liberated?0:1-snap,run:escape,freed:cutNow,blink:bow>.69||(time+1.4)%5.7<.096}
     const old=foe.x
     foe.z=depth
     const motion=(reach>.22||lift>0)&&old?max(-.14,min(.14,center-old)):0

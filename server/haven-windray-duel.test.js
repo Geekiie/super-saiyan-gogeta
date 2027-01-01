@@ -62,6 +62,27 @@ function deck(t,options={}){
   return {actors,step,view,scene,near,far,net,mother,tips,distance}
 }
 
+test('A returning family stays free until a new encounter begins',t=>{
+  const {step,view,scene,mother,tips,net}=deck(t,{phase:'town',idle:true,liberated:true,brood:true})
+  const young=()=>Array.from({length:7},
+    (_,i)=>scene.getObjectByName('Lantern ray '+(i+1))).filter(o=>o.visible).length
+  for(let i=0;i<360;i++){
+    step(i/30,1/30)
+    assert.equal(tips.freed,true)
+    assert.equal(net.visible,false)
+    assert.equal(mother.visible,true)
+    assert.equal(young(),3)
+  }
+  view.brood=false
+  step(12)
+  assert.equal(young(),0)
+  assert.equal(tips.freed,true)
+  Object.assign(view,{liberated:false,phase:'intro',idle:false})
+  step(13)
+  assert.equal(tips.freed,false)
+  assert.equal(young(),0)
+})
+
 test('Both keepers are visible on separate marks while they draw their weapons',t=>{
   const {near,far,step,view}=deck(t,{phase:'intro',stance:0})
   for(let i=0;i<=12;i++){

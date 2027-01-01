@@ -213,6 +213,8 @@ export function createLatchQuest({saved,onSave,onAction,qualify}={}){
   return {npcs,talk,choose,close,snapshot,encounter,
     get dialogue(){return current?.dialogue??null},
     get objective(){return objective(s,low)},
+    get liberated(){return released(s)},
+    get brood(){return s.crossing},
     updateTide(tide){low=Number.isFinite(tide)&&tide<=.43},
     visual:()=>({trailVisible:low||s.east||s.heard,pennant:s.pennant}),
     journal:()=>journal(s),

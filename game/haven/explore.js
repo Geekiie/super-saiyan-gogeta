@@ -343,6 +343,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})
     duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
       look:s.look,partnerLook:s.partnerLook,
+      liberated:!acting && coast.liberated,brood:!acting && coast.brood,
       phase:spectator?'watching':view.phase,visible:acting||(site.id==='windray'?player.z<-5&&player.x>10:player.x>=23),
       weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
       stance:spectator?clamp((spectator.age-.11)/.72):aim?.stance??0,

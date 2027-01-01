@@ -715,7 +715,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     nextFrame=Math.floor(t*(reduced?20:48))
     count=0
     if(flight) {
-      flight.update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming:view.upcoming})
+      flight.update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming:view.upcoming,
+        liberated:view.liberated,brood:view.brood})
       lastHit+=dt
       dive+=dt
     }

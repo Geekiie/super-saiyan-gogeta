@@ -116,7 +116,7 @@ async function journal(page,record) {
   await page.click('#rh-journal')
   const book=page.locator('.rh-journal')
   await book.waitFor()
-  assert.match(await book.locator('.rh-entries').textContent(),/✓\s*All Hands · Hunter rank F\b/)
+  assert.equal(await book.locator('.rh-entries h4').filter({hasText:/^✓\s*All Hands · Hunter rank F$/}).count(),1)
   const seal=book.locator('.rh-items article').filter({hasText:/Hunter’s brass · F/})
   assert.equal(await seal.count(),1)
   assert.ok((await seal.textContent()).includes((100*record.accuracy).toFixed(2)+'%'))
@@ -152,6 +152,7 @@ async function perform(page,part,n,shot) {
     await shot(name+'-'+label)
   }
   await page.locator(result+'retry').waitFor()
+  await page.waitForTimeout(460)
   await shot(name+'-result')
   const field=id=>page.textContent(result+id)
   assert.equal(await field('title'),chart.title)
