@@ -2,7 +2,7 @@
 
 [Play in your browser](https://geekiie.github.io/super-saiyan-gogeta/) · [Download the game](https://github.com/Geekiie/super-saiyan-gogeta/releases/download/play/Super-Saiyan-Gogeta.html)
 
-Two friends, one lobby and two worlds. Fight in **Gogeta** or take the late shift together at **Relay 09**. Open the pause menu and pick a world to move both players together.
+Two friends, one lobby and three worlds. Fight in **Gogeta**, take the late shift together at **Relay 09** or race go-karts at **Sunbreak GP**. Open the pause menu and pick a world to move both players together.
 
 ## Play together
 
@@ -53,6 +53,22 @@ Open **Esc → Night Shift**. Clock in at Arrivals, check the security camera an
 | Run | Shift | LT / L2 |
 
 Use the interact button on the shift report to play again, or select **Gogeta** from the pause menu to return to the courtyard.
+
+## Go Karts
+
+Select **Esc → Go Karts**. Hold the accelerator to ready up. When both players are ready, the three-second countdown starts. You can also drive solo. First across the line after three laps wins.
+
+| Action | Keyboard | Standard controller |
+| --- | --- | --- |
+| Ready and accelerate | W or ↑ | RT / R2 |
+| Steer | A and D or ← and → | Left stick |
+| Brake | S or ↓ | LT / L2 |
+| Drift while turning | Space | A / Cross |
+| Nitro | Shift | X / Square |
+| Reset to the middle of the track | R | Y / Triangle |
+| Rematch | Enter | A / Cross |
+
+Hold a drift through the bend and release for a burst of speed. Draft behind the other kart to recharge nitro faster. Four boost strips on each lap let you reach 259 km/h.
 
 ## Connections
 
