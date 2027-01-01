@@ -16,7 +16,8 @@ A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim 
 | Switch between first and third person | V | Left stick click (L3) |
 | Lock onto your opponent or release | R | Right stick click (R3) |
 | Pick a move | Hold Q and click, or 1–5 | Y / Triangle, D-pad, A / Cross |
-| Punch, shoot or sustain a beam | Left mouse button | RT / R2 |
+| Punch or shoot ki blasts | Left mouse button | RT / R2 |
+| Charge and fire a beam | Hold left click, release to fire | Hold RT / R2, release to fire |
 | Toggle flight | F | B / Circle |
 | Jump or rise | Space | A / Cross |
 | Descend | C | X / Square |
@@ -24,7 +25,9 @@ A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim 
 | Win a beam struggle | Alternate A and D | Alternate LB and RB / L1 and R1 |
 | Open lobby controls | Esc | Start / Options |
 
-The five moves in order are Punch, Ki Blast, Kamehameha, Galick Gun and Masenko. Hold attack to sustain a beam. In a struggle, build a 12-tap lead or lead when five seconds run out.
+The five moves in order are Punch, Ki Blast, Kamehameha, Galick Gun and Masenko. Each beam starts at level 1 and gains a level every half second. At 4.5 seconds you reach level 10, a massive beam with a three-metre hit radius. Hold as long as you like, then release to fire. Opening the move picker cancels a charge.
+
+Release opposing beams so they meet to start a struggle. Build a 12-tap lead or lead when five seconds run out.
 
 Room codes are the only access check. Share yours privately. The lobby relay carries display names and movement. A separate battle relay handles flight, combat, health and screen sharing signals. If a connection drops, the lobby reserves that player's slot for up to 90 seconds.
 
