@@ -1,4 +1,4 @@
-// npm run haven, then node tools/haven/questWalk.js [--small] [--video].
+// npm run haven, then node tools/haven/questWalk.js [--small] [--video] [--skip-letter].
 // Follow both banks on foot. Only the visible HUD and Web Audio output
 // are observed. No jumps, direct story calls, fixture saves or time skips.
 import assert from 'node:assert/strict'
@@ -6,8 +6,9 @@ import { mkdir,writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const small=process.argv.includes('--small')
+const letter=!process.argv.includes('--skip-letter')
 const viewport=small?{width:960,height:540}:{width:1440,height:900}
-const dir='output/playwright/haven/quest'+(small?'-small':'')
+const dir='output/playwright/haven/quest'+(small?'-small':'')+(letter?'':'-pie')
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const faults=[],visited=[]
 await mkdir(dir,{recursive:true})
@@ -94,6 +95,12 @@ async function interact(id) {
   if (id==='exit') return zone('dunlin')
   await speech.waitFor()
   assert.ok(await speech.locator('p').textContent())
+  await checkPanel(speech)
+}
+async function checkPanel(el) {
+  const {x,y,width,height}=await el.boundingBox()
+  assert.ok(x>=0 && y>=0 && x+width<=viewport.width && y+height<=viewport.height)
+  assert.ok(await el.evaluate(e=>e.scrollWidth<=e.clientWidth),'Panel text truncated')
 }
 async function close(el=speech) {
   await press('Escape')
@@ -112,8 +119,10 @@ async function frozen() {
 }
 async function visit(id,choice) {
   await interact(id)
+  if (id==='eyrie') assert.equal(await select('bread').count(),Number(letter))
   await select(choice).click()
   await select('go').waitFor()
+  await checkPanel(speech)
   await shot(choice)
   await select('go').click()
   await waitClosed(speech)
@@ -128,11 +137,13 @@ async function enter() {
 async function reward(label) {
   await press('j')
   await journal.waitFor()
+  await checkPanel(journal)
   const entries=journal.locator('.rh-entries h4')
   assert.ok((await entries.allTextContents()).some(t=>/✓\s*A place at the fire/i.test(t)))
   const items=journal.locator('.rh-items article').filter({hasText:/Kiln token/i})
   assert.equal(await items.count(),1)
-  assert.match(await items.textContent(),/salt bread/i)
+  assert.match(await items.textContent(),letter?/salt bread/i:/winter pear pie/i)
+  assert.equal(await journal.locator('.rh-items article').filter({hasText:/blue letter/i}).count(),Number(letter))
   await items.scrollIntoViewIfNeeded()
   await shot(label)
   await close(journal)
@@ -159,6 +170,15 @@ async function puzzle() {
   await select('go').waitFor()
   assert.match(await speech.locator('p').textContent(),/grate drops.*Stone\s*·\s*Spark\s*·\s*Spark\s*·\s*Water/i)
   assert.equal(await select('clear').count(),0)
+  const lines=await speech.locator('p').evaluate(el=>{
+    const text=el.firstChild
+    const phrase=document.createRange()
+    phrase.setStart(text,text.data.indexOf('⟨'))
+    phrase.setEnd(text,text.data.indexOf('⟩')+1)
+    return phrase.getClientRects().length
+  })
+  assert.equal(lines,1,'The bell sequence should stay on a single line')
+  await checkPanel(speech)
   const rates=await p.evaluate(()=>window.chimes)
   assert.equal(rates.length,4)
   assert.ok(rates[0]<rates[3] && rates[3]<rates[1] && rates[1]===rates[2])
@@ -183,14 +203,16 @@ try {
   await walk('z',11.25)
   await walk('x',-19.6)
   await visit('kiln','brush')
-  // The old kiln and shed leave only a narrow passage between them.
-  await walk('x',-23.67)
-  await walk('z',-2.8)
-  await walk('x',-25)
-  await walk('z',-12.2)
-  await shot('chalk')
-  await visit('seam','read')
-  await walk('z',-2.8)
+  if (letter) {
+    // The old kiln and shed leave only a narrow passage between them.
+    await walk('x',-23.67)
+    await walk('z',-2.8)
+    await walk('x',-25)
+    await walk('z',-12.2)
+    await shot('chalk')
+    await visit('seam','read')
+    await walk('z',-2.8)
+  }
   await walk('x',-9.45)
   await walk('z',13.45)
   await walk('x',12)
@@ -198,6 +220,8 @@ try {
   await press('j')
   await journal.waitFor()
   await frozen()
+  const hints=await journal.locator('.rh-entries').textContent()
+  assert.match(hints,/Stone, then Spark.*Spark, then Water/)
   await shot('clues')
   await close(journal)
   await walk('x',10.3)
@@ -211,7 +235,7 @@ try {
   await walk('x',20)
   await walk('z',-27.2)
   await shot('lookout')
-  await visit('eyrie','bread')
+  await visit('eyrie',letter?'bread':'pie')
   await walk('z',-24)
   await walk('x',16)
   await walk('z',-21)
@@ -236,9 +260,9 @@ try {
   await open()
   await reward('restored')
   assert.deepEqual(faults,[])
-  const summary={visited,dunlin,alder,rates,viewport}
+  const summary={visited,dunlin,alder,rates,viewport,letter}
   await writeFile(dir+'/walk.json',JSON.stringify(summary,null,2))
-  console.log('Alder Run, puzzle, optional letter, reward, return and new room passed.',{dunlin,alder,rates})
+  console.log('Alder Run, puzzle, reward, return and new room passed.',{dunlin,alder,rates,letter})
 } catch (error) {
   console.error({faults,at:await town.evaluateAll(nodes=>nodes.map(el=>({...el.dataset}))),
     dialogue:await speech.allTextContents(),audio:await p.evaluate(()=>[window.tunes,window.chimes])})

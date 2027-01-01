@@ -8,7 +8,7 @@ At dusk a white hart comes down to the abandoned landing. Its antlers carry the 
 
 This is the visual premise of Reedwake. Give each region a different relationship between its landscape, its livelihood and its music. Let the player recognize the sound of a place from a single still frame.
 
-**Current scope.** The opening encounter establishes a battle view for the Bellhart. Its distant village is scenery. The explorable town, moving weather, changing time of day and the journey between floors are future production work. This guide sets review criteria for those additions.
+**Current scope.** The market, bridges, two building interiors, western kiln road and causeway are explorable. The distant skyline beyond Vey remains scenery. Walk under different conditions including night, rain and late afternoon.
 
 ## Shape, color and light
 
@@ -28,20 +28,22 @@ The HD-2D study informs two choices. [Acquire's production interview](https://ww
 
 ## Compose the encounter
 
-[Causeway](../../game/haven/causeway.js) supplies the Three.js scene and camera. [World](../../game/haven/world.js) updates the stage and [duellists](../../game/haven/duellists.js), renders them together, then draws the [highway](../../game/haven/highway.js). The highway reads the encounter clock. Camera or shader time must never affect judgements.
+[Dunlin](../../game/haven/dunlin.js) supplies the live Three.js scene. [Field camera](../../game/haven/fieldCamera.js) adjusts its existing lens and position during the fight. [World](../../game/haven/world.js) updates the stage and [duellists](../../game/haven/duellists.js), renders them together, then draws the [highway](../../game/haven/highway.js). The highway reads the encounter clock. Camera or shader time must never affect judgements.
 
 | Constraint | Reedwake reference |
 | --- | --- |
-| Space | One world unit is a metre. Y points up. The camera looks along negative Z. The crossing runs along X, with a flat fighting surface just below Y = 0. Water is at Y = −1.13. |
-| Camera | Perspective, 37° vertical field of view, pitched 9.4° down, near (0, 3.68, 12.03). The off-axis projection centers the crossing at 66.5% of the screen width. This keeps the two sprite planes parallel and equally scaled. |
-| Rest pose at 16∶9 | Foot anchors near (−2, 0, 0) and (2, 0, 0) project to about 53% and 80% across, 70% down. A 1.95 m vertical reference projects to about 23% of the screen height. |
-| Play space | Keep the space between the actors open through the full lunge. The second keeper stands farther upstage. Reserve the central channel for the ending, with open water near (0, −1.13, −16). |
-| UI clearance | The default highway covers the left 35%. Its size and horizontal position can extend into the left 44%. Keep eyes, weapon contacts and narrative clues clear of that area. Check the upper vitals and lower song strip with the UI enabled. |
-| Camera movement | The stage responds to `view.zoom` and `view.shake` in the range 0–1. Zoom adds up to 12% magnification. The horizontal framing holds on narrow screens by reducing magnification. Portrait views reveal stars and lilies and give actors less vertical screen space. |
+| Space | Y points up. A unit is a metre. The stable combat mark sits at (43, 0, 6) on the eastern crossing. Canal water is at Y = −1.2. |
+| Camera | Perspective, vertical FOV 38°, pitch 0.214 radians and base distance 12.9 m. Shift the projected center to 66.5% across for one keeper, 68.35% for two. |
+| Rest pose | The keeper arrives near (41, 0, 6.06) and faces the hart. Test the sprite cutouts, bell and both weapon tips at rest, in a lunge and in recovery. |
+| Play space | Keep the space between the actors open through a lunge. Place the second keeper farther upstage. Reserve the channel beneath the arch for the ending. |
+| UI clearance | The default highway covers 28.35% with the left edge at 3.91%. Its size and horizontal position can extend into the left 44%. Keep eyes, weapon contacts and narrative clues clear of that area. Check the upper vitals and lower song strip with the UI enabled. |
+| Camera movement | Zoom contributes up to 9.3% magnification at full strength. Reduce magnification on narrow screens. Reduced motion skips camera travel and shake. |
 
 To frame another battle, block in feet, eye lines, the largest weapon arc and a second player before building distant scenery. Project those points with the final camera after its projection matrix has been updated. If the viewport changes, refresh both the projection and its inverse. Keep the horizon and hard architectural edges away from the eyes. Check the composition again during the fastest attack and the widest camera move.
 
 ## Authoring scale and movement
+
+Draw faces in the indexed [pixel sources](../../tools/haven/pixels/art). Each cel is 32 × 32 with eyes at row 20, a compact jaw, clustered bangs and sparse dark upper lids. Keep colors discrete and edges clean. Use [the headless editor workflow](../../tools/haven/pixels/README.md) to export, paint in an indexed PNG editor, import and verify the palette. The [runtime](../../game/haven/headAtlas.js) copies opaque runs exactly, preserving the face through walking, bracing and blinking. Check all directions at native size and 3× via `node tools/haven/dunlinViews.js --portraits`. Give the two keepers separate silhouettes, skin ramps, jewelry and hair masses. Keep all illustrations original and grid-authored.
 
 - **Actors.** Work at 36 source pixels per metre in [spriteRaster](../../game/haven/spriteRaster.js). The foot pivot is the origin and drawing Y increases downward. A 1.95 m silhouette occupies roughly 70 source pixels. Leave additional transparent space for attacks, antlers, loose cloth and extreme poses. Draw the rear limbs, torso, front limbs and carried objects in their intended occlusion order. Check every joint at maximum reach.
 - **Pixels in motion.** Pose the parts and rasterize them back onto the same grid. The sRGB data texture uses nearest filtering without mipmaps. Current pose drawing targets 48 Hz, or 20 Hz in reduced motion, with an immediate redraw for a new strike. Body travel, shadows and trails can update on render frames. Note feedback must remain immediate during a chord.
@@ -55,9 +57,15 @@ The [keeper](../../game/haven/spriteKeeper.js) carries the action through the sh
 
 ## Rendering contract
 
+`createDunlin(ctx)` owns the town scene, camera, terrain, landmarks, sky, planting, lights, weather and [canal](../../game/haven/dunlinRiver.js). An 18-minute day and shared rain cycle modulate the sun, hemisphere, fog and water. The 1408 × 1088 town reflection atlas captures architecture. Separate shaders animate ripples and lantern light. A shared actor design carries through [interiors](../../game/haven/interiors.js) and the [Alder Run](../../game/haven/alder.js) trails. These stages allocate on first visit and release when leaving the world.
+
+## Earlier standalone lighting study
+
+The measurements and render features below describe the isolated [causeway study](../../game/haven/causeway.js). For the live scene use the [Dunlin evidence](DEVELOPMENT_LOG.md#dunlin-evidence).
+
 `createCauseway(ctx)` returns `{scene, camera, update(dt, t, view), dispose()}`. Time is in seconds. Build static geometry and paint textures at mount. Animate uniforms, transforms and dynamic buffers during play. Use the game's supplied `THREE` and renderer. Restore any previous render target, leave the renderer's global color and lighting state intact, and release only the resources owned by the stage.
 
-| Technique in the current encounter | Where the approximation ends |
+| Technique in the study | Where the approximation ends |
 | --- | --- |
 | The warm directional light comes from (−6, 11, −9) with color `#FFDDA6` and intensity 2.75. The hemisphere adds cream sky and muted rose ground at 1.85. Sprites combine Lambert shading with their own emissive color and a painted rim. | The masonry uses authored vertex colors, directional value changes, grain and distance haze. It does not receive lights like a physically based material. Review actor and stone together when changing the lighting. |
 | A soft contact patch and the animated cutout projected onto the lane follow each actor. | Projection assumes a flat lane. Steps, slopes and bridges with openings need a receiver that clips and follows the terrain. |

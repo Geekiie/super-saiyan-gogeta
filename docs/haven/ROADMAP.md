@@ -6,9 +6,9 @@ Read [the complete master](../../RHYTHM_HAVEN_MASTER_SPEC.md) first. The [live c
 | --- | --- | --- |
 | 0 · Engine investigation | Inspect, build, launch and capture an existing room | Baseline recorded. Hardware profiling continues. |
 | 1 · Combat | One artistically reviewed encounter that experienced players want to repeat | Playable Bellhart, original music, guided lesson, local replays, private imports and two-player verification. Human review open. |
-| 2 · Visual and world standard | One place worth exploring, with tavern, interiors, wilderness, weather, music, light, residents and seamless fights | Dunlin in production. |
-| 3 · First region | Complete Dunlin through the Dry Bell, player progression, original bosses and equipment | Opening story and setting designed. |
-| 4 · Multiplayer and social | Persistent characters, shared world, accounts, authoritative trading, teams, guilds, ratings | Existing two-seat room under test. Infrastructure and persistence work required. |
+| 2 · Visual and world standard | One place worth exploring, with tavern, interiors, wilderness, weather, music, light, residents and seamless fights | Playable Dunlin, two interiors, Alder Run, day and rain cycle, two exploration scores, animated cast and causeway combat. Visual review and onboarding continue. |
+| 3 · First region | Complete Dunlin through the Dry Bell, player progression, original bosses and equipment | Opening letter and kiln quests playable. One musical enemy and a personal codex. No completed region yet. |
+| 4 · Multiplayer and social | Persistent characters, shared world, accounts, authoritative trading, teams, guilds, ratings | Two-seat movement, visual observation, verified duets and a local passkey keeper with replay-backed progression. Shared services remain open. |
 | 5 · Advanced play | New instruments of combat, lane counts, Quantum Notes, SP abilities and PvP | Arrangement and validation tools started. |
 | 6 · Production | Measured quality and scalable authoring of connected floors and distinct songs | Score editor available. World, narrative and economic tools remain. |
 | 7 · Raids | Verified smaller groups, then measured scaling toward hundreds | Open. Distinguish actual devices from simulated load. |

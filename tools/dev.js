@@ -19,7 +19,7 @@ function latest() {
 }
 
 latest()
-createServer(async (req, res) => {
+export const server=createServer(async (req, res) => {
   const send = (status, type, body) => {
     res.writeHead(status, {
       'Content-Type': type + '; charset=utf-8',
@@ -28,11 +28,15 @@ createServer(async (req, res) => {
     })
     res.end(body)
   }
+  let accountRequest=false
   try {
-    const path = new URL(req.url, 'http://localhost').pathname
-    if (globalThis.havenDevHost && path.startsWith('/haven/')) {
+    const {pathname:path,search} = new URL(req.url, 'http://localhost')
+    accountRequest=!!globalThis.havenDevHost && path.startsWith('/haven/')
+    if (accountRequest) {
+      res.setHeader('Referrer-Policy','no-referrer')
+      res.setHeader('Cross-Origin-Resource-Policy','same-origin')
       const host='localhost:'+port
-      if (req.headers.host!==host || req.headers.origin!=='http://'+host || req.method!=='POST')
+      if (search || req.headers.host!==host || req.headers.origin!=='http://'+host || req.method!=='POST')
         return send(403,'application/json','{"error":"forbidden"}')
       const chunks=[]
       let size=0
@@ -46,6 +50,7 @@ createServer(async (req, res) => {
       }))
       const cookies=response.headers.getSetCookie()
       if (cookies.length) res.setHeader('Set-Cookie',cookies)
+      if (response.headers.has('Retry-After')) res.setHeader('Retry-After',response.headers.get('Retry-After'))
       return send(response.status,'application/json',await response.text())
     }
     if (path === '/' || path === '/index.html') {
@@ -61,6 +66,7 @@ createServer(async (req, res) => {
     }
     send(404, 'text/plain', 'Not found')
   } catch (error) {
+    if (accountRequest) return send(503,'application/json','{"error":"unavailable"}')
     console.error(error)
     send(500, 'text/plain', 'Build failed. Check the terminal for details.')
   }

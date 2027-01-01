@@ -131,11 +131,12 @@ function stream(t,{THREE:T,world,keep,uniforms}) {
           mix(hash(uv+vec2(0.,1.)),hash(uv+vec2(1.,1.)),f.x),f.y);
       }
       float shadow(){
+        float light=1.;
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           if(max(abs(projected.x-.5),abs(projected.y-.5))<.498)
-            return step(projected.z-.0002,unpackRGBAToDepth(texture2D(directionalShadowMap[0],projected.xy)));
+            light=step(projected.z-.0002,unpackRGBAToDepth(texture2D(directionalShadowMap[0],projected.xy)));
         #endif
-        return 1.;
+        return light;
       }
       // Intersect the reflected eye ray with the faces of the footbridges
       // and the Vey gallery. Unlike a planar reflection pass these work on

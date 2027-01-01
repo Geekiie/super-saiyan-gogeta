@@ -204,9 +204,9 @@ export function createAlder(ctx) {
     camera.zoom=min(1,max(.65,camera.aspect/1.2))
     const crest=band(-19,-28,z)*band(12,18,x)*band(29,22,x)
     const channel=band(8,0,z)*band(-7,-1,z)*band(15,7,abs(x))
-    const pitch=view.reduceMotion?.555:.704-.3*crest-.12*channel
+    const pitch=view.reduceMotion?.493:.704-.3*crest-.12*channel
     camera.position.set(x,y+23.8*sin(pitch),z+23.8*cos(pitch))
-    camera.rotation.x=-pitch+(view.reduceMotion?.102:.076+.09*channel+.064*crest)
+    camera.rotation.x=-pitch+(view.reduceMotion?.12:.076+.09*channel+.064*crest)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     scale.value=camera.projectionMatrix.elements[5]*dims.y

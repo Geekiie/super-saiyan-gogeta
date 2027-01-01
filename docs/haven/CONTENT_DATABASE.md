@@ -1,17 +1,51 @@
 # Rhythm Haven · Content inventory
 
-Track assets, authored encounters and complete places separately. One seed, chart, weapon variation, tempo change, rehearsal excerpt or player import never adds a song or enemy.
+The local development build contains **one playable enemy, one original enemy song and two original exploration themes**. Floor 01 has a playable opening. No floor is complete. There are **zero artistically approved or release-ready floors, enemies, tracks or quests**. See [scope and counting rules](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1922-L1976).
 
-| ID | State | Evidence | Remaining review |
-| --- | --- | --- | --- |
-| bellhart · The Bellhart | One playable enemy identity | [Stag](../../game/haven/spriteBellhart.js), [duellists](../../game/haven/duellists.js) | Retreat, rescue and FC consistency in all modes, human play |
-| bellhart · A Bell Beneath the Reeds | One original 66 s mix in game | [Music record](MUSIC_AND_BEATMAPPING.md) | Human review, master archive, mix checks on hardware |
-| bellhart v1 · Prelude | Four keys, 90 heads, six releases, ten authored phrases | [Chart](../../game/haven/bellhart.js), [tests](../../server/haven-chart.test.js) | Difficulty, independent musical review |
-| bellhart v1 · Anvil and Quickstep | Two additional four-key interpretations plus alternate longsword fingerings | [Quantum Notes](../../game/haven/quantum.js) | Unranked. Requires sustained player trials and more weapon behavior |
-| bellhart · First steps | Guided opening excerpt for four lanes | [Tutor](../../game/haven/tutor.js) | First-time user test |
-| reedwake-causeway | One playable sunset combat location | [Scene](../../game/haven/causeway.js) | Integrated world and exploration transitions |
-| dunlin | In development | [Opening design](GAME_DESIGN.md) | Integrated exploration, quest and traversal tests |
-| halfpenny | Story apparition on a winning full combo | [Ferry art](../../game/haven/spriteFerry.js) | Narrative handoff to town |
-| dry-bell · The Dredger | Planned dungeon and first regional boss | [World bible](WORLD_BIBLE.md) | Production not started |
+Count an enemy once across all encounters, charts, seeds, rehearsals and weapons. Keep draft recordings, sound effects, exploration loops and private player imports separate from the 1,000 enemy compositions. No licensed osu! catalog has been delivered. The [private songbook](../../game/haven/setlist.js) accepts supplied material on the player’s device.
 
-There are **zero release-approved floors, enemies, tracks or quests**. No licensed osu! catalog has been delivered. The current library can use supplied maps privately. No claims about hours of unique content, active players or production concurrency have been established.
+## Playable encounter and audio
+
+| ID | In the build | Verification and remaining work |
+| --- | --- | --- |
+| `bellhart` | [The Bellhart](../../game/haven/spriteBellhart.js) meets the keepers on the paved east crossing. The [duel](../../game/haven/duellists.js) has retreat, defeat and rescue endings. A winning full combo reveals the [Halfpenny](../../game/haven/spriteFerry.js). | [Solo and duet runner](../../tools/haven/play.js), [observer](../../tools/haven/observe.js). Review clarity and enjoyment with players. |
+| `bellhart` v1 | *A Bell Beneath the Reeds* runs 66 seconds. [Prelude](../../game/haven/bellhart.js) has ten phrases, 90 note heads and six releases. [First steps](../../game/haven/tutor.js) teaches an excerpt. | [Chart tests](../../server/haven-chart.test.js). Check the learning curve and mix on player hardware. |
+| `longsword`, `hammer`, `daggers` | Three four-key parts. [Quantum Notes](../../game/haven/quantum.js) offers alternate Prelude fingerings, Anvil with 142 heads and Quickstep with 141. | [Arrangement tests](../../server/haven-quantum.test.js) cover 512 phrase paths per weapon. Seeded arrangements remain unranked. |
+| `dunlin/canal`, `alder/kilns` | *Paper Boats at Dunlin* and *The Kilns at Wick End* play as 87 s and 94 s exploration loops. | [District walkthrough](../../tools/haven/questWalk.js) checks playback and the return to Dunlin. [Provenance and master archive](MUSIC_AND_BEATMAPPING.md). |
+| `haven/shipbell` | One bell effect serves the finisher and the three pitches of the siphon. | [Playback](../../game/haven/explore.js) uses rates 0.68, 1 and 1.4. The puzzle also presents each strike in text. |
+
+## Places and cast
+
+| Zone | Live landmarks, including doors and occupants | Evidence |
+| --- | --- | --- |
+| [Dunlin](../../game/haven/dunlin.js) | 12, from the fish steps and two banks of the canal to the fare board on Latch road. Reedwake Causeway is part of this zone. The [camera](../../game/haven/fieldCamera.js) shifts for battle on the existing street. | [Traversal](../../server/haven-travel.test.js), [routes to the causeway](../../server/haven-wayfinding.test.js), [two-player tour](../../tools/haven/explore.js) |
+| [The Knotted Oar](../../game/haven/insideOar.js) | 5, including Hob, the copper pans, the name slab, the Hunter board and the exit. | [Interior plans](../../game/haven/interiors.js), [lessons and routes](../../server/haven-story.test.js) |
+| [Saffron Mill](../../game/haven/insideMill.js) | 3, including Mile, the Saffron wheel and the exit. | [Interior plans](../../game/haven/interiors.js), [tour](../../tools/haven/explore.js) |
+| [Alder Run](../../game/haven/alder.js) | 7, including the road back to Dunlin, Eda, the cold kiln, listening alder, chalk seam, bell siphon and Vey lookout. | [Road and collision tests](../../server/haven-alder.test.js), [quest walk](../../tools/haven/questWalk.js) |
+
+Eleven human NPCs have dialogue. Tavi, Dessa, Inga, Bram, Sella, Linn, Perrin and Orro follow outdoor routes. Hob works in the tavern, Mile in the mill and Eda in the kiln yard. Kettle, the [spaniel](../../game/haven/citizenSpaniel.js), follows a ninth outdoor route in Dunlin. Nera, Iven and the children at the watch appear in the story without additional walkable NPCs.
+
+The [indexed sheets](../../art/haven/heads) contain 106 head cels. Eleven townsfolk have eight each. The two keeper roles have nine each. The [pixel press](../../tools/haven/pixels/README.md) builds and imports the editable PNGs. [Round-trip checks](../../server/haven-pixels.test.js) and [in-game pose captures](../../tools/haven/portraitViews.js) cover different stages of the process.
+
+## Journal and keepsakes
+
+[Dunlin](../../game/haven/dunlinQuest.js) and [Alder Run](../../game/haven/alderQuest.js) share one journal. The entries below describe playable steps. The four chapters of the ferry story form a single chain. Each player’s progress is stored locally by nickname and district when storage is available. These items have no trade or inventory value.
+
+| Journal ID | Title | Recorded outcome |
+| --- | --- | --- |
+| `fare` | A fare for the dead | Tavi gives half of ticket 24. A keeper can bypass this stage. |
+| `ticket` | The twenty-fourth ticket | Free the chain by winning or by surviving an escape and finishing the last phrase with Dessa’s help. A full combo victory also earns the crossing print. |
+| `flour` | An answer in flour | Collect the barley letters, share them with Tavi and choose public or private news with Dessa. |
+| `ledger` | The widow’s ledger | Sella or Bram pledges wages. Inga signs. Dessa awards the first watch seal. Sailing still requires consent. |
+| `hooks` | Supper on four hooks | Survive each of four standard practice phrases at 70% accuracy or better for the Low Table cup. |
+| `spoons` | The spoons at Wick End | Inspect the orchard handles and trace the intake with Perrin to receive a whistling spoon. |
+| `ash-yard` | A place at the fire | Send one supper order from Vey and return to Eda for a kiln token. The token records one of three dishes. |
+| `burners`, `chalk-gong`, `customs` | The burners’ call, Half a loaf, Things worth remembering | The siphon puzzle, the optional blue letter unlocking salt bread, and local discoveries. These supporting entries add no separate quests. |
+
+[Dunlin tests](../../server/haven-story.test.js) cover the wage branches, the assisted ending, schedules and save restoration. [Alder tests](../../server/haven-alder-story.test.js) check all 81 four-strike sequences, clue order, the optional letter and the single token. The full narrative still needs independent human review.
+
+The [Bellhart codex](../../game/haven/codex.js) has a hidden silhouette and eight illustrated leaves from F to SS+. The [mastery rules](../../game/haven/mastery.js) grant the deepest leaf for a perfect clear. A first personal clear yields one skill point across all weapons. Guests keep a local record. The [keeper service](../../server/haven-character.js) rejudges registered attempts. [Codex](../../server/haven-codex.test.js) and [character](../../server/haven-character.test.js) tests cover discovery, point ownership and retries.
+
+## Planned
+
+Latch beyond the fare board, the hidden practice chamber, the Dry Bell dungeon, the Dredger boss, the voyage to the second shore and later terraces remain [design work](WORLD_BIBLE.md). No unique-hour estimate or production concurrency claim follows from this inventory.

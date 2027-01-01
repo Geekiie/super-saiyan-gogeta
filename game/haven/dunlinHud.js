@@ -89,14 +89,14 @@ export function createDunlinHud(ctx,root,story,actions) {
     choices.children[selected].focus()
   }
   function choose(i=selected) { choices.children[i]?.click() }
-  function frame({player,partner,zone,near,invited,watch,pad,watching}) {
+  function frame({player,partner,zone,near,invited,watch,pad,watching,canWatch}) {
     const data=ui.dataset
     for (const [k,v] of Object.entries({x:player.x.toFixed(3),z:player.z.toFixed(3),zone,
       partner:partner?'yes':'no',near:near?.id??''})) if(data[k]!==v) data[k]=v
     if (data.watching!==String(watching)) data.watching=String(watching)
     text(place,zone==='dunlin'&&player.x>32?'Reedwake Causeway':names[zone])
     text(district,(zone==='dunlin'?'Floor 01':'Dunlin')+'  ·  '+watch)
-    text(go,invited?'Duet invitation ↗':'The Bellhart ↗')
+    text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':'The Bellhart ↗')
     go.classList.toggle('rh-invite',invited)
     text(guide,watching?'Your partner is dueling on the east causeway.':story.objective)
     text(hint,pad?'A':'E')

@@ -2,7 +2,7 @@
 
 The [master specification](../../RHYTHM_HAVEN_MASTER_SPEC.md) is authoritative. Source links map the charter and all 37 sections to the checks below. Read a list with its heading. For a prohibition, check that the defect is absent. For a proposed example or experiment, record the trial and decision. A required outcome stays open until verified in its full stated scope.
 
-[Current soundtrack request](#soundtrack-request) · [Development phases](#33-development-phases) · [Quality review](#34-quality-control) · [Release criteria](#36-definition-of-completion)
+[Current soundtrack request](#soundtrack-request) · [Dunlin review](#dunlin-review) · [Development phases](#33-development-phases) · [Quality review](#34-quality-control) · [Release criteria](#36-definition-of-completion)
 
 ## How to update
 
@@ -18,6 +18,44 @@ Master SHA-256 (UTF-8 with LF) `01ac5012c5a20d60a97d719ffdfb7034f6adee3a35fd196b
 The subsequent music request supplements §§13, 28, 29 and 36. Record it separately from the master.
 
 - [ ] MUSIC-1 · Prioritize iconic songs familiar to osu! players for most of the soundtrack. Use user-supplied files or an authorized connected or local library. Record track identity, source, permitted uses and redistribution rights before including tracks in a public build. Never fetch or reconstruct protected recordings. Report actual coverage and any missing permissions. Preserve the target of at least 1,000 distinct original enemy compositions and track imported songs separately.
+
+## Dunlin review
+
+The independent checklist review compared `ebddba4` with `3544a75` and reran checks during integration. The [development log](DEVELOPMENT_LOG.md#dunlin-evidence) records the milestone. Checked mechanics apply to the playable content in the [inventory](CONTENT_DATABASE.md). Recheck them when the roster or player count grows. The first region, player acceptance and release gates remain open.
+
+### Later player directions
+
+| Direction | What to verify on each build |
+| --- | --- |
+| Keep the encounter in the overworld | Follow the keeper over the bridge to the marked paving. The camera turns to frame the actors on the right. Both take their stances before the notes appear. A nearby player can walk around the fight without joining. Compare [camera](../../game/haven/fieldCamera.js), [encounter](../../game/haven/world.js) and [observer captures](../../tools/haven/observe.js). |
+| Inset the lanes and show more notes | The later direction supersedes the original default width in §8. Preserve that linked source check for traceability. [Layout v2](../../game/haven/settings.js) defaults to 28.35% width, a 3.91% left gap, 80% note size and a 2.22 s approach. Camera distance is 12.9. [Browser checks](../../tools/haven/play.js) measured 408 px at x = 56 on a 1440 px screen and 299 px at x = 41 on a 1056 px screen. [Migration checks](../../server/haven-settings.test.js) preserve calibration and custom layout values. Review dense charts with players. |
+| Author genuine pixel art | The [pixel workflow](../../tools/haven/pixels/README.md) uses editable indexed PNGs and per-pixel source. All 106 head frames across 13 people passed [round-trip checks](../../server/haven-pixels.test.js). Open and closed eyes held the same silhouette in each of three face directions. [Full-body previews](../../tools/haven/portraitViews.js) allow assessment on the live rigs. Character appeal, all other assets and Aseprite application testing remain open. |
+
+### Reproduction and limits
+
+- **Town and wilderness.** The [two-client tour](../../tools/haven/explore.js) entered the Knotted Oar and Saffron Mill. Its presence report showed separation and reunion, with one player visiting the mill. The [Alder walk](../../tools/haven/questWalk.js) recorded 87 s and 94 s themes, the bell sequence and a local keepsake across a return and reload. [Alder tests](../../server/haven-alder.test.js) covered roads in both directions at 30 and 144 Hz. Ground height ranges from 0.28 at the entrance to 13.12 at Vey lookout. All 81 possible four-strike calls were exercised in [story tests](../../server/haven-alder-story.test.js). The [tavern tests](../../server/haven-story.test.js) exercised the board rumor, four lessons and independent decisions. Rank trials, parties and guild recruitment remain open.
+- **Rendering.** The independent [scene run](../../tools/haven/dunlinViews.js) compared the market and ferry at 1152 × 720 in clear daylight and rainy darkness. Lanterns, shadows, fog and water reflections changed visibly. Sampling [the sky clock](../../game/haven/explore.js) once per second for 1,080 seconds yielded dawn, day, dusk, night and rain, with daylight spanning 0.08 to 1. The simulated bridge approach reached its mark within 0.066 m over 655 frames in Chrome on an RTX 3060 Ti. Geometry and texture counts returned to baseline. The scene harness uses a simulated companion and excludes rhythm UI.
+- **Live observation.** In a separate full [two-client run](../../tools/haven/observe.js) at 1280 × 800, the performer received scripted input. The other Chrome context moved freely, opened its journal, received all 96 strike and release events through the ferry ending, started zero battle songs and sent zero scoring packets. The visitor can overlap the performer as a translucent silhouette. The observer sees the world action only. Rhythm-lane spectating, public encounters and four-person parties remain open.
+- **Accounts and codex.** The first targeted run passed 87 of 88 tests. The [passport fixture](../../server/haven-passport.test.js) lacked the new head atlas. After adding it, all 88 passed with the four browser flags below. A [virtual passkey and local Worker](IDENTITY.md#verification) exercised restart, expiry and sign-out. A [timed claim](../../server/haven-claims.test.js) survived remount and reload. [Concurrent retries](../../server/haven-character.test.js) awarded one first-clear point. [Codex tests](../../server/haven-codex.test.js) covered the silhouette, all eight Bellhart grades and the final SS+ sketch. The [book](../../game/haven/codex.js) has one creature. Full-roster balance, book completion rewards, account recovery and authenticated shared-world identity remain open.
+- **Music.** The [recording inventory](MUSIC_AND_BEATMAPPING.md#recordings-and-provenance) separates the Bellhart score from the two exploration loops. Browser playback checks confirm source starts and stops. Judging transition quality and beat clarity still requires listening. The [private songbook](../../game/haven/setlist.js) supplies no public osu! catalog.
+
+Reproduce the focused review from the repository root in PowerShell. For the last three commands run `npm run haven` in a second terminal. Captures are local under `output/playwright/haven`.
+
+```powershell
+node tools/haven/pixels/press.js --check
+$env:HAVEN_BROWSER_ACCOUNTS = '1'
+$env:HAVEN_BROWSER_PASSPORT = '1'
+$env:HAVEN_BROWSER_CLAIMS = '1'
+$env:HAVEN_BROWSER_RECORDS = '1'
+$suites = 'account','alder','alder-story','character','claims','codex','observe','passport','pixels','presence','settings','story','travel','wayfinding'
+$paths = $suites | ForEach-Object { "server/haven-$_.test.js" }
+node --test @paths
+node tools/haven/dunlinViews.js --cast --name=checklist --walk --audit --peer --rain=.68 --daylight=.11 --size=1152,720 spawn ferry
+node tools/haven/dunlinViews.js --cast --name=checklist-day --audit --peer --rain=0 --daylight=1 --size=1152,720 spawn ferry
+node tools/haven/observe.js
+node tools/haven/explore.js --tour --pad
+node tools/haven/questWalk.js
+```
 
 ## Index
 
@@ -203,26 +241,26 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 - [ ] Beautifully detailed pixel art characters · [L226](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L226)
 - [ ] High-quality 3D environments · [L227](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L227)
 - [ ] Pixel-art environmental textures · [L228](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L228)
-- [ ] A slightly angled top-down camera · [L229](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L229)
+- [x] A slightly angled top-down camera · [L229](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L229) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Strong perspective and environmental depth · [L230](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L230)
 - [ ] Cinematic lighting · [L231](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L231)
-- [ ] Dynamic shadows · [L232](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L232)
+- [x] Dynamic shadows · [L232](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L232) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Volumetric light · [L233](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L233)
 - [ ] Atmospheric perspective · [L234](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L234)
 - [ ] Selective depth of field · [L235](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L235)
 - [ ] Bloom · [L236](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L236)
-- [ ] Environmental reflections · [L237](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L237)
+- [x] Environmental reflections · [L237](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L237) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Beautiful water rendering · [L238](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L238)
 - [ ] Physically convincing material responses · [L239](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L239)
 - [ ] Subtle ambient occlusion · [L240](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L240)
 - [ ] Moving foliage · [L241](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L241)
 - [ ] Dynamic grass · [L242](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L242)
 - [ ] Layered environmental particles · [L243](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L243)
-- [ ] Weather · [L244](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L244)
+- [x] Weather · [L244](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L244) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Wind · [L245](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L245)
-- [ ] Fog · [L246](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L246)
+- [x] Fog · [L246](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L246) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Clouds · [L247](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L247)
-- [ ] Day and night cycles · [L248](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L248)
+- [x] Day and night cycles · [L248](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L248) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Detailed architecture · [L249](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L249)
 - [ ] Dramatic elevation changes · [L250](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L250)
 - [ ] Beautiful color grading · [L251](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L251)
@@ -441,16 +479,18 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 
 **Related** · [§4](#04-art-direction) · [§7](#07-the-rhythm-engine) · [§9](#09-blue-and-red-note-combat-system) · [§15](#15-stamina-full-combos-and-finishing-blows) · [§30](#30-user-interface) · [§31](#31-accessibility-and-onboarding)
 
+The player subsequently requested a narrower, inset field. The [new layout](#dunlin-review) governs development. The original percentage below remains open for traceability. Do not restore it as a default.
+
 - [ ] Transition into cinematic combat with a left highway near 35–40% by default and battle action on the right. · [L541-L547](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L541-L547)
 - [ ] Test proportions for readability and spectacle. · [L549](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L549)
 
 **Show in battle** · [L551](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L551)
 
-- [ ] The player's character · [L553](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L553)
+- [x] The player's character · [L553](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L553) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Party members · [L554](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L554)
-- [ ] The enemy or enemies · [L555](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L555)
-- [ ] The surrounding environment · [L556](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L556)
-- [ ] Weapon attacks · [L557](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L557)
+- [x] The enemy or enemies · [L555](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L555) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] The surrounding environment · [L556](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L556) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Weapon attacks · [L557](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L557) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Dodges · [L558](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L558)
 - [ ] Parries · [L559](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L559)
 - [ ] Blocks · [L560](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L560)
@@ -458,7 +498,7 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 - [ ] Magic · [L562](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L562)
 - [ ] Projectiles · [L563](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L563)
 - [ ] Environmental destruction · [L564](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L564)
-- [ ] Dynamic camera movement · [L565](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L565)
+- [x] Dynamic camera movement · [L565](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L565) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Damage reactions · [L566](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L566)
 - [ ] Powerful finishing moves · [L567](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L567)
 - [ ] Spectacular boss attacks · [L568](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L568)
@@ -945,23 +985,25 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 
 **Related** · [§13](#13-enemy-encounters) · [§17](#17-skill-based-progression) · [§19](#19-armor-equipment-and-skill-trees) · [§30](#30-user-interface)
 
+The [Bellhart plates](../../game/haven/codex.js) reveal a map at D, antler and hoof studies at C, the charge and its four-beat call at B, and the fare register at SS. Only SS+ reveals Nera’s sketch. [Mastery](../../game/haven/mastery.js) uses the highest personal grade earned. Repeat the threshold and presentation tests on every new entry.
+
 - [ ] Give every player an illustrated collectible book covering all discoverable enemies. · [L1410-L1411](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1410-L1411)
-- [ ] Show undiscovered silhouettes, then identity and current performance rating after encounter. · [L1413-L1416](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1413-L1416)
+- [x] Show undiscovered silhouettes, then identity and current performance rating after encounter. · [L1413-L1416](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1413-L1416) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 
 **Unlock details with mastery** · [L1418](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1418)
 
-- [ ] Additional illustrations · [L1420](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1420)
-- [ ] Biological information · [L1421](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1421)
-- [ ] Behavior · [L1422](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1422)
+- [x] Additional illustrations · [L1420](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1420) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Biological information · [L1421](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1421) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Behavior · [L1422](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1422) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Weaknesses · [L1423](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1423)
-- [ ] Habitat · [L1424](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1424)
-- [ ] Musical information · [L1425](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1425)
-- [ ] Historical records · [L1426](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1426)
-- [ ] Hidden lore · [L1427](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1427)
+- [x] Habitat · [L1424](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1424) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Musical information · [L1425](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1425) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Historical records · [L1426](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1426) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Hidden lore · [L1427](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1427) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Related quests · [L1428](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1428)
 - [ ] Rare drops · [L1429](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1429)
 
-- [ ] Reserve deepest information for SS+. · [L1431](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1431)
+- [x] Reserve deepest information for SS+. · [L1431](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1431) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Reward full completion with behind-the-scenes material, development artwork, concept art and meaningful mementos. · [L1433-L1435](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1433-L1435)
 - [ ] Review the book as a desirable and enjoyable collectible. · [L1437-L1438](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1437-L1438)
 
@@ -975,10 +1017,12 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 
 **Verify each shared-world capability** · [L1451](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1451)
 
+The [local account checks](IDENTITY.md#verification) cover a passkey and persistent character on a development Worker. The room still uses a separate guest identity. [Presence and spectating](#dunlin-review) were verified with one partner on loopback. Party scale and production persistence remain open.
+
 - [ ] Persistent player accounts · [L1453](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1453)
 - [ ] Persistent characters · [L1454](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1454)
-- [ ] Shared world presence · [L1455](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1455)
-- [ ] Player movement synchronization · [L1456](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1456)
+- [x] Shared world presence · [L1455](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1455) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Player movement synchronization · [L1456](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1456) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Friends · [L1457](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1457)
 - [ ] Direct messaging · [L1458](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1458)
 - [ ] Local chat · [L1459](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1459)
@@ -989,7 +1033,7 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 - [ ] Parties · [L1464](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1464)
 - [ ] Guilds · [L1465](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1465)
 - [ ] Matchmaking · [L1466](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1466)
-- [ ] Spectating · [L1467](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1467)
+- [x] Spectating · [L1467](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1467) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Cooperative encounters · [L1468](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1468)
 - [ ] Public encounters · [L1469](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1469)
 - [ ] Competitive encounters · [L1470](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1470)
@@ -1142,8 +1186,8 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 - [ ] Accept bounties · [L1686](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1686)
 - [ ] Learn about nearby discoveries · [L1687](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1687)
 - [ ] Schedule expeditions · [L1688](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1688)
-- [ ] Discover rumors · [L1689](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1689)
-- [ ] Access appropriate training facilities · [L1690](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1690)
+- [x] Discover rumors · [L1689](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1689) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Access appropriate training facilities · [L1690](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1690) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 
 - [ ] Give each tavern distinctive atmosphere, people, architecture, music and culture. · [L1692-L1693](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1692-L1693)
 
@@ -1531,21 +1575,21 @@ The subsequent music request supplements §§13, 28, 29 and 36. Record it separa
 
 **Demonstrate together** · [L2191](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2191)
 
-- [ ] A detailed hub town · [L2193](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2193)
-- [ ] A Hunter Tavern · [L2194](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2194)
-- [ ] Multiple enterable buildings · [L2195](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2195)
-- [ ] NPCs · [L2196](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2196)
-- [ ] Dynamic lighting · [L2197](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2197)
-- [ ] Environmental animations · [L2198](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2198)
+- [x] A detailed hub town · [L2193](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2193) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] A Hunter Tavern · [L2194](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2194) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Multiple enterable buildings · [L2195](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2195) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] NPCs · [L2196](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2196) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Dynamic lighting · [L2197](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2197) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Environmental animations · [L2198](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2198) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Beautiful water · [L2199](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2199)
-- [ ] Roads · [L2200](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2200)
-- [ ] Forests · [L2201](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2201)
-- [ ] Elevation · [L2202](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2202)
+- [x] Roads · [L2200](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2200) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Forests · [L2201](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2201) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Elevation · [L2202](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2202) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Hidden locations · [L2203](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2203)
-- [ ] Weather · [L2204](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2204)
-- [ ] Day and night · [L2205](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2205)
+- [x] Weather · [L2204](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2204) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
+- [x] Day and night · [L2205](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2205) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Ambient audio · [L2206](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2206)
-- [ ] Exploration music · [L2207](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2207)
+- [x] Exploration music · [L2207](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2207) · [evidence](DEVELOPMENT_LOG.md#dunlin-evidence)
 - [ ] Seamless encounters · [L2208](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2208)
 
 - [ ] Test whether screenshots alone attract players and establish the environmental art standard. · [L2210-L2213](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2210-L2213)

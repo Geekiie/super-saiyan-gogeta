@@ -12,17 +12,29 @@ function paint(kit,t) {
       c.fillStyle=color
       c.fillRect(floor(a),floor(b),round(w),round(h))
     }
-    function blot(x,z,r,tint) {
+    function blot(x,z,r,tint,ctx=c) {
       const a=X(x),b=Z(z),d=r*scale
-      const g=c.createRadialGradient(a,b,d*.26,a,b,d)
+      const g=ctx.createRadialGradient(a,b,d*.26,a,b,d)
       g.addColorStop(0,tint)
       g.addColorStop(1,tint.slice(0,7)+'00')
-      c.fillStyle=g
-      c.fillRect(a-d,b-d,d*2,d*2)
+      ctx.fillStyle=g
+      ctx.fillRect(a-d,b-d,d*2,d*2)
     }
-    rect(0,0,w,h,'#577555')
+    // The base wash only contains colour transitions wider than a metre.
+    // Paint them on a small canvas before adding the crisp, single pixel
+    // grit, ruts, leaves and edge highlights at their full resolution.
+    const wash=document.createElement('canvas')
+    wash.width=Math.ceil(w/5)
+    wash.height=Math.ceil(h/5)
+    const under=wash.getContext('2d',{willReadFrequently:true})
+    under.scale(.2,.2)
+    under.fillStyle='#577555'
+    under.fillRect(0,0,w,h)
     for(let i=0;i<900;i++)blot(rr(-45,45),rr(-34,40),rr(1,6),
-      pick(['#82a4558d','#94b1417b','#274953ad','#38735891','#95a6389a','#2a697696']))
+      pick(['#82a4558d','#94b1417b','#274953ad','#38735891','#95a6389a','#2a697696']),under)
+    c.imageSmoothingEnabled=true
+    c.drawImage(wash,0,0,w,h)
+    c.imageSmoothingEnabled=false
     for(const {x,z,size} of t.trees) blot(x,z,size*.48,'#16373f70')
     for(const [x,z,r] of [[-19,7,11],[-27,6,8],[-15,10,6],[-26,-14,8]]) {
       blot(x,z,r,'#624744fb')
@@ -120,9 +132,19 @@ export function buildEarth(kit,t) {
   const map=paint(kit,t)
   // Facing +Y, the diagonal runs from southwest to northeast. The
   // half-metre samples match the undersides of the mineral formations.
-  const point=(x,z)=>[x,t.profile(x,z),z]
-  for (let z=north;z<south;z+=.5) for(let x=-half;x<half;x+=.5) {
-    kit.quad(point(x,z+.5),point(x+.5,z+.5),point(x+.5,z),point(x,z),'#ffffff',map,
-      [(x+half)/(2*half),(south-z-.5)/(south-north),(x+half+.5)/(2*half),(south-z)/(south-north)])
+  const row=(x,z)=>Array.from({length:45},(_,i)=>[x+i*.5,t.profile(x+i*.5,z),z])
+  for (let west=-half;west<half;west+=22) for(let first=north;first<south;first+=18.5) {
+    kit.island('Alder marl · '+west+', '+first,()=>{
+      let a=row(west,first)
+      for(let z=first;z<first+18.5;z+=.5) {
+        const b=row(west,z+.5)
+        for(let i=0;i<44;i++) {
+          const x=west+i*.5
+          kit.quad(b[i],b[i+1],a[i+1],a[i],'#ffffff',map,
+            [(x+half)/(2*half),(south-z-.5)/(south-north),(x+half+.5)/(2*half),(south-z)/(south-north)])
+        }
+        a=b
+      }
+    })
   }
 }

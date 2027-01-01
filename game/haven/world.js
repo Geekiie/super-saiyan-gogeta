@@ -106,6 +106,18 @@ export function createHaven(ctx) {
   function journeyAction(action,{phrase=0}={}) {
     if (!current() || s.phase!=='town') return
     if (action==='alder') return explore.enterAlder()
+    if (action==='watch') {
+      const token=s.request={}
+      s.selecting=true
+      phase('approach')
+      return explore.walkToHart(true).then(arrived=>{
+        if (!current() || s.request!==token) return
+        s.selecting=false
+        s.request=null
+        phase('town')
+        if (!arrived) ctx.toast('The path is blocked. Follow the road east.')
+      })
+    }
     phase('ready')
     if (action==='return' && (!ensemble.invited || ensemble.privateInvite)) return
     select(0)
@@ -397,7 +409,6 @@ export function createHaven(ctx) {
       if (buttons[1]&&!prev[1]) {back();phase('town')}
       return
     }
-    if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (tuning.isOpen) return tuning.pad(buttons,prev,dir)
     if (hud.modal) {
       if (buttons[1]&&!prev[1]) root.querySelector('.rh-dialog').close()
@@ -409,6 +420,7 @@ export function createHaven(ctx) {
       }
       return
     }
+    if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (active()) {
       padButtons(s.plan.chart.keys).forEach((i,lane)=>{
         if (!!buttons[i]!==!!prev[i]) press(lane,!!buttons[i],performance.now(),i)

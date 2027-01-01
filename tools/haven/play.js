@@ -6,25 +6,53 @@ import assert from 'node:assert/strict'
 import { chart } from '../../game/haven/bellhart.js'
 import { arrange } from '../../game/haven/quantum.js'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { snapshot } from '../build.js'
+const account=process.argv.includes('--account')
+const hot=process.argv.includes('--hot')
 const duet=process.argv.includes('--duet')
 const quick=process.argv.includes('--quick')
 const imported=process.argv.includes('--import')
 const holds=process.argv.includes('--holds')
 const movie=process.argv.includes('--video')
 const mixed=duet && !imported && process.argv.includes('--mixed')
-const path='output/playwright/haven/'+(holds?'holds':imported?'import':quick?'quick':'bellhart')+(duet?'-duet':'')
+const path='output/playwright/haven/'+(account?'account':holds?'holds':imported?'import':quick?'quick':'bellhart')+(duet?'-duet':'')
 await mkdir(path,{recursive:true})
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows']})
 const errors=[]
 const selections=new WeakMap()
-const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
+const url=account?'http://localhost:5317/?localRooms':'http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
+let server,host,patched,downloads=0,submitted=false
+const digest=text=>createHash('sha256').update(text).digest('hex')
+async function usePatch(page) {
+  // The server under test stays pristine. Serve one changed module to
+  // this browser only and assert that the updater never requests the rest.
+  const game=snapshot(true),file='haven/spriteKeeper.js'
+  const next=game.sources[file]+'\n/* test mount */\n'
+  const hash=digest(next)
+  await page.route('**/manifest.json*',route=>route.fulfill({json:patched??game.manifest}))
+  await page.route('**/files/*',route=>{
+    assert.equal(new URL(route.request().url()).pathname,'/files/'+hash)
+    downloads++
+    return route.fulfill({body:next})
+  })
+  return ()=>{
+    const files={...game.manifest.files,[file]:hash}
+    patched={...game.manifest,files,builtAt:Date.now(),revision:digest(JSON.stringify(files))}
+  }
+}
+let publish
 const shot=(page,id)=>page.screenshot({path:path+'/'+id+'.png'})
 async function open(code) {
   const viewport=duet?{width:1056,height:660}:{width:1440,height:900}
   const page=await browser.newPage({viewport,...movie&&{recordVideo:{dir:path,size:viewport}}})
   page.setDefaultTimeout(18000)
+  await page.routeWebSocket(/^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/,ws=>{
+    errors.push('Unexpected socket outside test workers')
+    ws.close()
+  })
   page.on('pageerror',e=>{if(errors.length<3) console.error(e); errors.push(e.message)})
   page.on('websocket',socket=>{
     if (!socket.url().startsWith('ws://127.0.0.1:')) errors.push('Unexpected external socket')
@@ -34,7 +62,22 @@ async function open(code) {
       if (m.type==='haven' && m.op==='ready' && m.chart) selections.set(page,m.chart)
     })
   })
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(url).origin?
+    route.continue():route.abort())
+  if (account) {
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('WebAuthn.enable')
+    await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
+      hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}})
+    page.on('response',response=>{
+      const name=new URL(response.url()).pathname
+      if (!name.startsWith('/haven/')) return
+      console.log(name,response.status())
+      if(!response.ok()) errors.push(name+' rejected')
+      if(name==='/haven/character/finish' && response.ok()) submitted=true
+    })
+  }
+  if (hot) publish=await usePatch(page)
   // Observe the scheduled source time, not internal judge state. Synthetic
   // timing is a regression fixture. It says nothing about human play feel.
   await page.addInitScript(()=>{
@@ -164,6 +207,15 @@ async function play(p,number){
   return stats
 }
 try {
+  if (account) {
+    assert.ok(!quick&&!duet&&!holds&&!imported)
+    // Temporary isolated accounts, on top of the existing loopback room worker.
+    process.env.PORT='5317'
+    const {createAccountHost}=await import('./accountHost.js')
+    globalThis.havenDevHost=host=await createAccountHost(5317,{persist:false})
+    ;({server}=await import('../dev.js'))
+  }
+  if (hot) assert.ok(holds&&!duet)
   const p=await open()
   const code=await p.locator('#copy strong').textContent()
   const q=duet?await open(code):null
@@ -175,6 +227,17 @@ try {
   await Promise.all(pages.map(x=>x.click('#rh-return')))
   await Promise.all(pages.map(x=>x.waitForSelector('#rh-start')))
   await p.waitForTimeout(1100)
+  if (account) {
+    await p.click('#rh-passport')
+    await p.click('#rh-register')
+    await p.fill('#rh-account-name','Cedar')
+    await p.click('#rh-enroll')
+    await p.fill('#rh-keeper-name','Rowan')
+    await p.click('#rh-create-keeper')
+    await p.waitForSelector('[data-rp=keeper]')
+    await shot(p,'keeper')
+    await p.click('.rp-close')
+  }
   if (imported) for (const x of pages) await loadSong(x)
   if (mixed) {
     await p.click('[data-weapon=daggers]')
@@ -198,6 +261,15 @@ try {
     await p.waitForTimeout(100)
     await p.keyboard.press('Escape')
     await p.keyboard.up('f')
+    if (hot) {
+      const root=await p.locator('.rh-root').elementHandle()
+      publish()
+      await p.click('#apply')
+      await p.waitForFunction(old=>!old.isConnected,root)
+      assert.equal(downloads,1)
+      assert.equal(await p.locator('#copy strong').textContent(),code)
+      await root.dispose()
+    }
     await p.click('#resume')
     await p.waitForSelector('.rh-hint')
     assert.match(await p.locator('.rh-hint').textContent(),/Hold F to resume/)
@@ -233,6 +305,20 @@ try {
   } else for(const x of pages) await x.click(imported&&duet?'#rh-duet':'#rh-start')
   await Promise.all(pages.map(play))
   await Promise.all(pages.map(x=>x.locator('.rh-root #back').click()))
+  if (account) {
+    assert.ok(submitted,'Character journal did not reach the worker')
+    await p.click('#rh-codex')
+    await p.waitForSelector('.rh-codex[open]')
+    await shot(p,'codex')
+    assert.match(await p.locator('.rc-owner').textContent(),/Rowan/)
+    await p.click('.rc-close')
+    await p.click('#rh-passport')
+    await p.waitForFunction(()=>/1 skill point/i.test(document.querySelector('.rp-details').textContent))
+    await shot(p,'cleared')
+    await p.click('#rh-signout')
+    await p.waitForSelector('#rh-signin')
+    await p.click('.rp-close')
+  }
   if (!quick && !imported && !mixed) await p.waitForSelector('#rh-best')
   if (!duet) {
     if (!quick && !imported) await p.click('#rh-best')
@@ -259,4 +345,6 @@ try {
 } finally {
   for (const context of browser.contexts()) await context.close()
   await browser.close()
+  server?.close()
+  await host?.dispose()
 }

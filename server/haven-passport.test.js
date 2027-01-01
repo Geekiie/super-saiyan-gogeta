@@ -50,8 +50,10 @@ test('Chrome registers a virtual passkey, creates a keeper and signs in across t
     import * as citizenFigure from './game/haven/citizenFigure.js'
     import * as citizenPortrait from './game/haven/citizenPortrait.js'
     import * as citizenProps from './game/haven/citizenProps.js'
+    import * as headAtlas from './game/haven/headAtlas.js'
+    import heads from './game/haven/heads.json'
     const modules={}
-    for(const [key,value] of Object.entries({spriteRaster,spriteKeeper,citizenFigure,citizenPortrait,citizenProps}))
+    for(const [key,value] of Object.entries({spriteRaster,spriteKeeper,citizenFigure,citizenPortrait,citizenProps,headAtlas}))
       modules['haven/'+key+'.js']=value
     const root=document.querySelector('.rh-root')
     window.changes=[]
@@ -59,7 +61,8 @@ test('Chrome registers a virtual passkey, creates a keeper and signs in across t
     inactive.open()
     if (inactive.isOpen || root.querySelector('dialog')) throw Error('static build showed a passport')
     inactive.dispose()
-    window.passport=createPassport({THREE,modules,localRooms:true,sources:{'haven/passport.css':${JSON.stringify(files[2])}}},
+    window.passport=createPassport({THREE,modules,localRooms:true,sources:{
+      'haven/heads.json':JSON.stringify(heads),'haven/passport.css':${JSON.stringify(files[2])}}},
       root,{changed:(a,c)=>window.changes.push([a,c])})
     document.querySelector('button').onclick=passport.open
   `},bundle:true,write:false,format:'iife'})

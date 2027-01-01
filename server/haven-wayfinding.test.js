@@ -4,6 +4,7 @@ import {createRoute} from '../game/haven/wayfinding.js'
 import {createTravel} from '../game/haven/dunlinTravel.js'
 import {createDunlinTerrain} from '../game/haven/dunlin.js'
 import {createInteriorTerrain} from '../game/haven/interiors.js'
+import {createAlderTerrain} from '../game/haven/alder.js'
 
 const duel={x:41,z:6.06}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -73,6 +74,17 @@ test('Off-grid starting positions, mixed frame times and autowalk in both interi
       } while (!terrain.walkable(spawn.x,spawn.z))
       walk(terrain,spawn,town?duel:terrain.landmarks[n%terrain.landmarks.length],dt)
     }
+  }
+})
+
+test('Every district lets players walk through the actual exit and watch beside the duel',()=>{
+  const town=createDunlinTerrain(),seat={x:40.75,z:8.25}
+  for (const rate of [12,60,144]) {
+    for (const stage of [createAlderTerrain(),createInteriorTerrain('mill'),createInteriorTerrain('tavern')]) {
+      const exit=stage.landmarks.find(p=>p.id==='exit')
+      for(const start of stage.landmarks) walk(stage,start,exit,()=>1/rate)
+    }
+    for(const start of town.landmarks) walk(town,start,seat,()=>1/rate)
   }
 })
 

@@ -40,17 +40,19 @@ function journal(s) {
   const rows=[]
   if (s.ash||s.kiln||s.alder||s.tried||s.siphon) {
     rows.push({id:'ash-yard',title:'A place at the fire',complete:s.served,
-      text:s.served?'We sent '+dishes[s.order][0]+' up the line. The knocking came from a supper bell on the Vey watch.':
-        (s.order?'The watch wants '+dishes[s.order][0]+'. ':s.siphon?'A line pulled taut on the ridge. ':
-          'Four knocks rattle the cold kiln. ')+objective(s)})
+      text:s.served?'We sent '+dishes[s.order][0]+' up the line. The basket came back with a spoon for me.':
+        s.order?'Two children on the far watch are waiting for '+dishes[s.order][0]+'. Eda tends the last kiln.':
+        s.siphon?'Opening the grate pulled a wire taut. I can follow it to the lookout on Vey ridge.':
+        s.ash?'The burners found work on the docks. Who’s still knocking for supper under Eda’s empty kiln?':
+          'Four knocks travel through the ground between the kiln yard and the listening alder.'})
     if (s.kiln||s.alder||s.tried) rows.push({id:'burners',title:'The burners’ call',complete:s.siphon,
       text:s.siphon?'Stone, Spark, Spark, Water. The wheel turned and the grate opened.':[
         s.kiln?'First pair on the kiln sill. Stone, then Spark.':'The first pair is hidden under the kiln soot.',
         s.alder?'Last pair on the spoon. Spark, then Water.':'The listening alder holds the last pair.'
       ].join(' ')})
   }
-  if (s.letter) rows.push({id:'chalk-gong',title:'The uncounted passenger',complete:true,
-    text:'Iven tied a note to the gong in the western seam. The paper is the same blue as the birds under the little upturned boat.'})
+  if (s.letter) rows.push({id:'chalk-gong',title:'Half a loaf',complete:true,
+    text:'Iven tied a note to the gong in the western seam. Someone has folded birds from the same blue paper and tucked them under an upturned boat.'})
   return rows
 }
 
@@ -71,7 +73,7 @@ function conversation(id,step,s) {
     if (step==='sieve') return page('Four knocks. See how the dust stands up? Our old supper call. Half the marks are under soot on that kiln to the west. The rest are across the brook on the spoon tree.')
     if (step==='serve') return page('I sent two helpings. When the basket came back there were three clean spoons in it. Here, take a kiln token. The third place is yours.')
     if (step==='father') return page('Iven was my father. He ferried the burners home. We buried him with both oars, for fear he’d get halfway across and have to turn back.'+
-      (s.served?' I’ll split a loaf for the next basket.':' Mother always cut our bread down the middle.'))
+      (s.served?' I’ll split a loaf for the next basket.':' Mother always split the bread for the watch.'))
     const father=s.letter&&option('father','Who was Iven?','father')
     if (s.served) return page('The baskets used to come down full of ash. Now every time I turn my back there’s another sprig of something green in one.',father)
     if (s.order) return page('Two of them up there? Then we’d best grease the pulley. What shall I put in the basket?',
@@ -111,13 +113,15 @@ function conversation(id,step,s) {
 // Every key stays in the same slot so a double tap always hits the same bell.
 function siphonPage(s,strokes,opened) {
   const names=strokes.map(n=>bells[n-1])
-  const marks=names.concat(Array(4-names.length).fill('—')).join('  ·  ')
+  // Keep all four slots together as the feedback paragraph reflows.
+  const marks=names.concat(Array(4-names.length).fill('—')).join('\u00a0·\u00a0')
   const hint=s.kiln&&s.alder?'Stone, Spark, Spark, Water.':s.kiln?'Stone, Spark, then the spoon marks.':
     s.alder?'Kiln marks first, then Spark, Water.':'Look for marks on the cold kiln and the listening alder.'
   const feedback=s.siphon?opened?'The grate drops. A taut wire hums all the way up to Vey lookout.':'The wheel holds. Water runs through the open grate.':
     strokes.length===4?'The wheel slips. '+hint:'Four strikes, at your own pace. '+hint
-  return page(feedback+'   ⟨ '+marks+' ⟩',...bells.map((label,i)=>({id:label.toLowerCase(),label,bell:i+1})),
-    !s.siphon&&strokes.length&&option('clear','Clear'))
+  const node=page(feedback+' ⟨\u00a0'+marks+'\u00a0⟩',...bells.map((label,i)=>({id:label.toLowerCase(),label,bell:i+1})))
+  if (!s.siphon&&strokes.length) node.choices.push(option('clear','Clear'))
+  return node
 }
 
 export function createAlderQuest({saved,onSave,ring}={}) {
@@ -132,11 +136,11 @@ export function createAlderQuest({saved,onSave,ring}={}) {
     eda.x=base.x
     eda.z=base.z
     eda.y=stage.ground(base.x,base.z)
-    const talking=current?.dialogue.id==='eda'
-    const showing=s.order&&!s.served||time%18>=13
+    const talking=current?.id==='eda'
+    const showing=(s.order&&!s.served)||time%18>=13
     eda.action=talking?'talk':showing?'offer':'work'
     eda.yaw=talking&&Number.isFinite(player?.x+player?.z)?
-      Math.atan2(player.x-base.x,player.z-base.z):showing?.65:-.45
+      Math.atan2(player.x-base.x,player.z-base.z):showing ? .65 : -.45
     return cast
   }
   function close() {
@@ -148,7 +152,7 @@ export function createAlderQuest({saved,onSave,ring}={}) {
     const [speaker,role]=sites[id]
     const node=id==='sluice'?siphonPage(s,strokes,step==='opened'):conversation(id,step,s)
     const dialogue={id,speaker,role,text:node.text,choices:node.choices.map(({id,label})=>({id,label}))}
-    current={dialogue,node}
+    current={id,dialogue,node}
     return dialogue
   }
   function talk(id) {
@@ -158,7 +162,7 @@ export function createAlderQuest({saved,onSave,ring}={}) {
   function choose(choiceId) {
     const choice=current?.node.choices.find(c=>c.id===choiceId)
     if (!choice) return current?.dialogue??null
-    const {id}=current.dialogue
+    const {id}=current
     if (choice.id==='go') return close()
     let {next,changes}=choice
     if (choice.bell) {
@@ -179,5 +183,7 @@ export function createAlderQuest({saved,onSave,ring}={}) {
     get dialogue(){return current?.dialogue??null},
     get objective(){return objective(s)},
     get siphon(){return s.siphon},
+    get order(){return s.order},
+    get served(){return s.served},
     journal:()=>journal(s),inventory:()=>inventory(s)}
 }

@@ -328,7 +328,7 @@ function tree(kit,map,terrain,{x,z,size,seed,type}) {
     const crownKind=hero?7:rr()<.27?5:floor(rr(0,5))
     // Prune back the canopies over the pointer and the listening tree.
     // Leave Eda a clear line of sight to all fourteen spoons.
-    const offset=x===-13.7&&z===19.8?-.17:x===17.9&&z===16.8?.095:0
+    const offset=x===-13.7&&z===20.7?-.17:x===17.9&&z===16.8?.095:0
     const canopy=(a,b,c,s,under,key)=>{
       card('leaf'+key,a,b,c,s,s*.74,rr(.43,.75),rr(-.45,.45),.015,under?'#a4baba':'#faf8d8')
       card('leaf'+(hero?7:(key+1)%7),a-s*.15,b+s*.052,c+s*.044,

@@ -155,6 +155,13 @@ function spurs(k,t,plants) {
     const pt=(i,u,d)=>[x+r*sin(a+i*TAU/7)*u,y+h*d+r*slope*cos(a+i*TAU/7),z+r*cos(a+i*TAU/7)*u]
     const hue=pick(greens)
     for(let j=0;j<7;j++){
+      if(z< -34) {
+        const deep=i=>{
+          const [u,v,w]=pt(i,1,0)
+          return [u,v-26,w]
+        }
+        quad(deep(j),deep(j+1),pt(j+1,1,0),pt(j,1,0),'#687887',limestone,[r*.25,4])
+      }
       quad(pt(j,1,0),pt(j+1,1,0),pt(j+1,taper,.89),pt(j,taper,.89),pick(['#89a1b5','#9198a8','#8d8396']),limestone,[r*.25,h*.21])
       quad(pt(j,taper,.89),pt(j+1,taper,.89),pt(j+1,taper*.83,.99),pt(j,taper*.83,.99),'#cbcee2',moss)
       tri(pt(j,taper*.83,.99),pt(j+1,taper*.83,.99),[x,y+h,z],'#eef1d2',moss)

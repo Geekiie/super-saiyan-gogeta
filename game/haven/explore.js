@@ -50,11 +50,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const stages=new Map(),keys=new Set()
   const camera=mod('fieldCamera')
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
-  let duellists,route,returnAge=99
+  let duellists,route,returnAge=99,canWatch=false
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
-    interact,journal,return:()=>onAction('return'),saving:()=>!unsaved.size})
+    interact,journal,return:shortcut,saving:()=>!unsaved.size})
+  function shortcut(){onAction(canWatch?'watch':'return')}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
     release()
@@ -77,14 +78,21 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const savedRoom=journey.zone,savedPosition=journey.pos
   goto('dunlin',savedRoom==='dunlin'?savedPosition:journey.outside)
   if (savedRoom!=='dunlin') goto(savedRoom,savedPosition)
-  function walkToHart() {
-    if (journey.zone!=='dunlin') goto('dunlin',journey.outside)
-    release()
-    hud.close()
-    const path=mod('wayfinding').createRoute(stage,travel.player,camera.home)
+  function walkTo(goal) {
+    const path=mod('wayfinding').createRoute(stage,travel.player,goal)
     if (path.failed) return Promise.resolve(false)
     if (!path.input(travel.player)) return Promise.resolve(true)
     return new Promise(done=>{route={path,done}})
+  }
+  async function walkToHart(watch=false) {
+    release()
+    hud.close()
+    if (journey.zone!=='dunlin') {
+      const door=stage.landmarks.find(p=>p.id==='exit')
+      if (!door || !await walkTo(door)) return false
+      goto('dunlin',journey.outside)
+    }
+    return walkTo(watch?{x:40.75,z:8.25}:camera.home)
   }
   function cancelWalk() {
     route?.done(false)
@@ -158,12 +166,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
       else if (!hud.reading && /^Digit[1-9]$/.test(code)) hud.choose(+code.slice(5)-1)
       else if (!hud.reading && ['Enter','Space','KeyE'].includes(code)) hud.choose()
     } else if (['Enter','Space','KeyE'].includes(code)) interact()
-    else if (code==='KeyC') onAction('return')
+    else if (code==='KeyC') shortcut()
     return true
   }
   function pad(b,prev,dir,x,y) {
     const fresh=i=>b[i]&&!prev[i]
-    if (fresh(1)) return hud.modal?hud.close():onAction('return')
+    if (fresh(1)) return hud.modal?hud.close():shortcut()
     if (fresh(3)) return journal()
     if (hud.modal) {
       if (dir) hud.navigate(dir)
@@ -221,9 +229,11 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const aim=journey.zone==='dunlin'&&(playing||returnAge<.71)?
       camera.frameCamera(view,playing?view.elapsed:returnAge,t):null
     const spectator=!playing&&watching
+    canWatch=!!spectator&&!ensemble.invited&&(journey.zone!=='dunlin'||Math.hypot(player.x-43,player.z-6)>5)
     if (spectator && near?.id==='causeway') near=null
     const acting=playing||spectator
-    const bell=journey.zone==='alder'?{siphon:wood.siphon,signal:performance.now()-signalAt<650?signal:0,signalAt}:null
+    const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
+      signal:performance.now()-signalAt<650?signal:0,signalAt}:null
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,shake:view.shake})
     people.update(dt,t,{player:playing?null:player,
       partner:spectator||view.peer?null:partner,npcs,reduceMotion,ground:stage.ground,
@@ -237,7 +247,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     renderer.render(stage.scene,stage.camera)
     sound(player,sky,dt,playing)
     hud.frame({player,partner,zone:journey.zone,near,invited:ensemble.invited,
-      watch:sky.watch,pad:state.gamepad,watching:!!spectator})
+      watch:sky.watch,pad:state.gamepad,watching:!!spectator,canWatch})
   }
   function dispose() {
     cancelWalk()

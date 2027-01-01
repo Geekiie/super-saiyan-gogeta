@@ -2,7 +2,9 @@
 
 ## Demonstrated today
 
-The local record is a replay of the strongest standard Prelude performance for an exact chart and rules version. The score sorts first, then accuracy. Practice, variations and recordings imported by the player cannot replace the standard best. A score measures that play. It grants no account level, rank, gold or skill point.
+The local record is a replay of the strongest standard Prelude performance for an exact chart and rules version. The score sorts first, then accuracy. Practice, variations and recordings imported by the player cannot replace the standard best. A score measures that play. It grants no account level, rank or gold.
+
+A first personal Bellhart clear unlocks one skill point across all three weapons. The illustrated codex records encounters and the highest personal grade. The final leaf requires SS+. A guest has a local record per nickname. A registered keeper uses [server-verified journals](IDENTITY.md) and a separate persistent store. Retried submissions and seeded variants cannot grant another first-clear point. Party rescue, imported maps, rehearsal, lessons and replay viewing grant no clear credit on their own. Points cannot be spent yet. The field journal and its keepsakes are separate browser records.
 
 ## Direction for persistent play
 

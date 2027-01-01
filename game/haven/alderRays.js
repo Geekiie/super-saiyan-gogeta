@@ -31,7 +31,7 @@ export function buildRays(k,t,{THREE:T,world,keep,uniforms}) {
   geo.setIndex(idx)
   const mat=keep(new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
-    uniforms:{...uniforms,quiet:{value:1}},
+    uniforms:{...uniforms,drift:{value:0}},
     vertexShader:`
       varying vec2 loc;
       varying vec3 world;
@@ -48,13 +48,12 @@ export function buildRays(k,t,{THREE:T,world,keep,uniforms}) {
       varying vec3 world;
       varying float seed;
       uniform vec3 player;
-      uniform float clock,daylight,rain,quiet;
+      uniform float daylight,rain,drift;
       void main() {
         float x=loc.x,y=loc.y;
         float depth=length(world.xz-player.xz);
         vec3 d=world-player;
         float beam=exp(-5.*x*x)*(1.-smoothstep(.62,.96,y))*smoothstep(.0,.23,y);
-        float drift=quiet*clock;
         float pattern=.62+.16*sin(18.*x+seed+drift*.58)+.14*cos(45.*x-seed*.9-drift*.21)+
           .08*sin(53.*x+seed*.37+drift*.74);
         float core=1.-smoothstep(.025,.113,abs(x+.31+.018*sin(seed+drift*.47)));
@@ -72,6 +71,6 @@ export function buildRays(k,t,{THREE:T,world,keep,uniforms}) {
   rays.renderOrder=2
   world.add(rays)
   return (time,view)=>{
-    mat.uniforms.quiet.value=view.reduceMotion||view.reduceFlashes?0:1
+    if (!view.reduceMotion&&!view.reduceFlashes)mat.uniforms.drift.value=time
   }
 }

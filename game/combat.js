@@ -43,7 +43,9 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   const {net,state,modules,toast} = ctx
   const {profiles,kiCost,recharge}=modules['blasts.js']
   const self = state.self
-  const localServer = location.hostname === '127.0.0.1' && location.search.includes('localRooms')
+  // Both room sockets must use the same development mode. Passkeys require
+  // the localhost origin even when the room workers bind to 127.0.0.1.
+  const localServer = ctx.localRooms ?? (location.hostname === '127.0.0.1' && location.search.includes('localRooms'))
   const channel = state.channel ??= modules['channel.js'].createChannel(localServer
     ? 'ws://127.0.0.1:8788' : 'wss://super-saiyan-gogeta-battle.ratom-us.workers.dev')
   const v = state.battle ??= {self,other:null,local:null,remote:null,balls:[],hurt:Infinity,

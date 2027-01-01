@@ -9,7 +9,7 @@ const css = document.createElement('style')
 document.head.append(css)
 const embedded = window.__GAME__
 delete window.__GAME__
-const local = embedded.dev && location.search.includes('localRooms')
+const local = embedded.dev && new URLSearchParams(location.search).has('localRooms')
 const host = local ? 'ws://127.0.0.1:8787' : 'wss://super-saiyan-gogeta-rooms.ratom-us.workers.dev'
 const prefs = 'ssg:player-v1'
 let saved = {}

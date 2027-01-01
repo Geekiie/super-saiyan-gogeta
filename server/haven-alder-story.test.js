@@ -85,7 +85,7 @@ test('Alder Run • only the right call opens the grate across all 81 possible f
     for (let i=0;i<4;i++) {
       const n=Math.floor(phrase/3**i)%3
       assert.equal(q.siphon,false)
-      assert.deepEqual(ids(q.dialogue.choices).slice(0,3),keys)
+      assert.deepEqual(ids(q.dialogue.choices).slice(0,4),[...keys,'go'])
       assert.match(q.choose(keys[n]).text,new RegExp(keys[n],'i'))
       assert.equal(taps[i],n+1)
     }
@@ -113,10 +113,13 @@ test('Alder Run • interrupted strikes cannot carry into a different interactio
   visit(q,'sluice',...call.slice(0,3),'clear','water')
   assert.equal(q.siphon,false)
   assert.deepEqual(taps,[1,3,3,2])
-  for (const stop of [q=>q.close(),q=>q.talk('eyrie'),q=>{q=restore(q);return q}]) {
+  for (const stop of ['close','switch','reload']) {
     visit(q,'sluice',...call.slice(0,3))
-    const result=stop(q)
-    if (result?.snapshot) q=result
+    if (stop==='close') q.close()
+    if (stop==='switch') q.talk('eyrie')
+    if (stop==='reload') q=restore(q)
+    assert.equal(q.choose('water'),q.dialogue)
+    assert.equal(q.siphon,false)
     visit(q,'sluice','water')
     assert.equal(q.siphon,false)
   }
@@ -190,8 +193,8 @@ test('Alder Run • local saves reject invalid flags, future versions, stale UI 
   for (const order of ['bread','__proto__',true,null]) {
     const q=createAlderQuest({saved:{version:1,siphon:true,order,served:true}})
     assert.deepEqual(q.inventory(),[])
-    assert.equal(q.snapshot().order,null)
-    assert.equal(q.snapshot().served,false)
+    assert.equal(q.order,null)
+    assert.equal(q.served,false)
     const page=q.talk('kiln')
     page.choices.push({id:'serve',label:'Invalid reward'})
     q.choose('serve')

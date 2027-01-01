@@ -1,12 +1,12 @@
 # Rhythm Haven · World bible
 
-**Story design, with spoilers.** Reedwake Causeway, its keeper, the Bellhart and the piece *A Bell Beneath the Reeds* anchor the opening encounter. The locations, characters, history, quests and revelations below are directions for production. They count as zero implemented floors and zero playable quests. See [Game design](GAME_DESIGN.md) for how to introduce them through play.
+**Story spoilers.** The playable opening covers the lower town of Dunlin, the Bellhart at Reedwake Causeway and the kiln road through Alder Run. The first watch can earn a wage. The *Halfpenny* has yet to carry anyone home. The [content inventory](CONTENT_DATABASE.md) records what can be played and tested. The history of the terraces and the voyage to the top guide future production.
 
 > The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.
 
 ## Where the road goes
 
-The first thing a traveler learns in the marshes is to look at the **underside** of a bridge. The names there belong to people who have arrived. Nine years ago the pilot of the *Halfpenny* scratched twenty-three names into the underside of a bridge a world away. In Dunlin, the stonecutter has spent nine years putting the same names on graves.
+The first thing a traveler learns in the marshes is to look at the **underside** of a bridge. The names there belong to people who have arrived. Nine years ago the pilot of the *Halfpenny* scratched twenty-three names into the underside of a bridge a world away. In Dunlin, the stonecutter has cut the same names into the hull of a retired barge. Leave the second bridge for the travelers to find on the far shore.
 
 The player joins an ordinary trade. Bell keepers walk the roads between towns, test crossings by ear and take responsibility for whoever answers. Ivory coats show up in fog. A keeper's scarf hangs from the last sound mooring until the party is safely across. Scarf colors distinguish crews. Several keepers can be present at any turning point in the story.
 
@@ -33,15 +33,53 @@ Traditional reed funerals ask the water to keep carrying a name until somebody a
 
 Nine years ago, a miller on Floor 02 started a salvaged waterwheel as the *Halfpenny* sounded its boarding call. The two rhythms fitted together exactly. The lock opened once, took the ferry with it and jammed on a loose link. Twenty-two paying passengers and Nera made the crossing. Tavi's ticket is the twenty-fourth name on the manifest. Freeing the link lets a message through clearly. The whole mill must run in time with the lower gate before anyone can cross again.
 
-## Floor 01 · Reedwake
+## Floor 01 · Reedwake in play
+
+### The lower town
+
+Follow the paper boats inland from the fish steps. They gather where the grate catches the ferry chain. When a boat strikes the bars, it is already on the right road. On the west bank the lock, the stonecutter’s table and the fish steps connect three different accounts of the same accident.
+
+| Place | What a keeper can learn here |
+| --- | --- |
+| Fish steps | Tavi splits a dovetailed brass ticket for someone asking for work or a place for a loved one. He keeps its mate. Linn sends her husband a paper boat every year. |
+| The Knotted Oar | Hob teaches four phrases through the pans, kettle and tray. The Hunter board asks for the chain to be cut and the hart spared. The name slab ends after twenty-three names. Tavi’s growing height is pencilled against the empty space. |
+| Sounding tower and shuttered lock | Orro knows to read the names under the bridge in the water. Kettle, the spaniel, hears a wheel through the stone. After the chain breaks, flour dusts the dog’s nose. |
+| Latch road and Saffron Mill | A chalk rubbing of the fare board identifies the last passenger, with or without the brass. Mile, the mill hand, knows from an old survey how two wheels can lift a boat. Latch itself is farther along the road. |
+| Ferry landing and Reedwake Causeway | Inga remembers a white hart taking salt from a boy’s hand. Cross the low bridge and follow the road east. The fight takes place on that same stretch of paving. Keep the time of day and weather continuous. Dusk is the hour of the old sailing in the story. Keepers can meet the hart at any hour. |
+| Wick End and Halfpenny orchard | Two damp spoon handles point toward the buried intake from opposite banks. Perrin can trace it under the moss and gives the keeper a whistling spoon. The kiln road at Wick End leads to a second, separate mystery. |
+
+### The first watch
+
+In [Dunlin’s story](../../game/haven/dunlinQuest.js), a keeper can go straight to the hart. The missing fare can be investigated either side of the duel. If a keeper goes under, Tavi pulls them out by the scarf. If they survive the song while the hart escapes, a split link gives Dessa a way to help. She can brace the gate through the last phrase. Either assisted passage or victory lets the letters through. A winning full combo also leaves a print of the ferry in the keeper’s satchel.
+
+The first paper is a child’s coat measurement. Every sheet adds another inch. The last is dated today. Tavi recognizes the knot from his school lunches and takes a seat. His mother needs a measurement, so he takes the string off the bundle. Give him the first look at the letters before Dessa asks who else should hear the news.
+
+| Decision with Dessa | Who can afford to leave work | What pays the watch |
+| --- | --- | --- |
+| Ring the public bell | Volunteers come immediately. Linn walks to the ferry. The pensions stop that night. | Sella, the fishmonger, pledges a tenth of the market’s eel, bread and pears. |
+| Tell the families first | The fund stays open. Linn keeps working until there is a signature on the pay sheet. | Bram advances the autumn pear freight. The empty charcoal carts carry his pears uphill. |
+
+Inga signs for every hand, including those who stay ashore. Dessa witnesses the first watch and gives the keeper a seal. Tavi gets the job of catching the line. The story stops before the households consent to sail. Never use a paid watch as evidence that they agreed to a crossing.
+
+### Alder Run · A place at the fire
+
+Eda has let the last charcoal fire die. The other burners took jobs at the docks. Yet four knocks lift the dust in her sieve. The call comes from a supper bell on the far watch. In the [kiln yard story](../../game/haven/alderQuest.js), the cold kiln sill gives the first pair of signs, **Stone, Spark**. Across the brook, the wet spoon on a red string gives the second pair, **Spark, Water**. The bell siphon under the aqueduct turns the wheel, drops the grate and draws the wire taut. This is a local supper line. Dunlin’s ferry lock remains a separate mechanism.
+
+The western chalk seam holds a ferryman’s gong and a blue letter. Eda’s late father Iven asked Mara to send half a salt loaf to a boy hiding his little sister at the watch. He promised to leave the girl off the count. Iven was buried with both oars in case he had to turn around. The letter survives him. Keep it distinct from Nera’s fresh bundle at the lock.
+
+From the brass sight at Vey lookout a small hand asks for supper, then a second tugs at a sleeve. Smoked eel stew brings out two bowls. Winter pear pie brings out two tin plates. A keeper who copied the letter before placing the order can signal for a split salt loaf and see both children. The letter can still be read later. The first order stays on the back of the clay token.
+
+Eda sends two portions. Three clean spoons come back. The third place is for the keeper.
+
+## Floor 01 · Direction for the rest of the region
 
 Trace a walk from the inland roofs to the marsh. The aqueduct can be seen from each decision point. Have signs face the person coming home as well as the person going out.
 
-| Place | Landscape, livelihood and route | What the player can notice |
+| Place | Landscape, livelihood and route to develop | Additional details to stage |
 | --- | --- | --- |
 | Dunlin | Red roofs on piles rise in tiers to a square windlass tower. Fishmongers trade smoked eel, waxed line and chalk stove tiles on the lower steps. | Lines of fresh tar mark the old water level above the doors. A seller who moves her stall at noon uncovers the first stair down. |
 | The Knotted Oar | Dunlin's Hunter Tavern sits in a pair of retired barges. Cross the galley to reach the practice room inside a dry hull. The upper barge hosts rank trials and departing crews. | A cook competes with the frame drum by chopping greens in time. Every cup has a hole in its handle for a loop of boat string. |
-| Wick End | Follow the fork painted with a black rush to lime kilns and an alder wood on the western ridge. Charcoal wagons carry winter pears uphill in their empty baskets. | Kiln workers have tied wooden spoons to the trees. The ones over the old intake rattle on dry mornings. |
+| Wick End | Follow the fork painted with a black rush to the charcoal kilns and alder wood on the western ridge. Show winter pears going uphill in empty charcoal carts. | Follow the intake beyond Perrin’s discovery to a hidden practice chamber. |
 | Latch | The eastern road runs along the aqueduct to a fishing hamlet. Stilt houses have hinged stoops that become ladders in flood. A public skiff returns to Dunlin. | At low tide, reflections show lettering under a disused bridge. Follow the wet footprints above the line of weeds to a ledge. |
 | Reedwake Causeway | The roads meet under the last three arches before the marsh. Bronze bells and a broken ferry chain hang over the water. | At dusk a white hart walks out of the reeds into a pool exactly deep enough to hide the old dock. Its shadow stops where the deck once ended. |
 | The Dry Bell | A submerged maintenance house beneath the dock. Descend by a balanced lift, walk the inside of a bronze casting, and cross to the gatehouse on the exposed links of the chain. | A bright, dry strip along the ceiling of the lowest room records a second waterline. Turn the chamber upside down by filling its counterweight. |
@@ -49,6 +87,8 @@ Trace a walk from the inland roofs to the marsh. The aqueduct can be seen from e
 The music of the marshes began with frame drums for rowing, short fiddle bows to match a ferryman's stroke and little bronze bells for counting people aboard in fog. At the annual Low Table supper, diners take their chairs onto the mudflats. The first family forced to stand by the incoming tide gets to name the public ferry for a year.
 
 ### People with a stake in the crossing
+
+Tavi, Dessa and Orro can be met in town. Nera’s letters, the ferry records and other people’s memories introduce her. Her life on the far shore, Orro’s ascent and Minister Sel’s campaign remain author knowledge for later chapters.
 
 - **Tavi**, nineteen, ties and sells fishing nets. He stepped onto the dock to catch his mother's line just before the ferry went under. He has been taking fares for an imaginary crossing ever since, then spending the money on a rescue boat. He can splice a rope one-handed. He is terrified of getting aboard. “You can keep the fare. I need the other half of the ticket.”
 - **Nera**, pilot of the *Halfpenny*, got all twenty-three aboard safely to a barley landing on Floor 02. Her son was the one passenger still ashore. Nine years later she runs a mill, loves someone new and desperately wants to see him. Let the reunion be awkward. She has let out the sleeves of his old coat every year until the cuffs reach his knees.
@@ -60,7 +100,7 @@ The music of the marshes began with frame drums for rowing, short fiddle bows to
 
 The Bellhart used to follow the *Halfpenny* for the handful of salt Nera left on the dock. Each evening it rubs its antlers on the mooring post. A bell knocks against a length of chain and sends a boarding call up through the lock. Nera has spent nine years answering from the barley landing. All that comes through is a shiver in the reeds.
 
-On first sight, show the gold fork of the antler and a small hanging bell. After the fight, let the player notice the salt worn into the wood. Deeper codex illustrations expose matching chalk traces inside the bell and beneath the dock. At SS+ include Nera's sketches of the animal on the reverse of a fare sheet, with a tiny drawing of Tavi feeding it from his palm. Keep the information needed to continue in the world itself.
+What looks like gold on the antler is a thin skin of bronze. After the fight, salt has worn a hollow into the mooring. The [keeper’s book](../../game/haven/codex.js) reveals matching chalk traces inside the bell and beneath the dock. At SS+ the reverse of a fare sheet shows Tavi feeding the hart from his palm. Nera has added a line to that sketch nine years later. Keep the information needed to continue in the world itself.
 
 ## The long voyage
 

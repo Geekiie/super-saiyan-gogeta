@@ -210,6 +210,7 @@ export function createDuellists(ctx,scene,camera) {
     // Multiple notes in one chord add sparks without restarting a swing.
     const chord=o.elapsed<.068 && o.defense===!!event.defense && o.miss===miss
     if(!chord) {
+      o.ribbon.length=0
       o.attack=choose(o,event.lane)
       o.strike++
       o.dodge=!!event.defense && o.strike%3!==1

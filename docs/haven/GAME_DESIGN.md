@@ -4,7 +4,7 @@
 
 An adventurer hears a familiar enemy across the marsh, follows its call and takes a friend into the fight. The friend knows the drum part. The adventurer has spent a week learning the fiddle. On the last chord they cut a chain that has been holding a ferry gate shut for nine years.
 
-That is the experience to build toward. The active development target is the Bellhart encounter. The opening town, quests, skill progression, weapon choices, joint finisher and larger world described here are future work. The acceptance checklist and development log track verification.
+A keeper can now walk the canal district, meet its residents, explore the kiln road and take up one of three weapon parts against the Bellhart. Personal mastery opens eight codex leaves. A complete first region, skill trees, joint finishing choreography and larger communities are still ahead. Use the [inventory](CONTENT_DATABASE.md) to distinguish playable steps from the longer narrative below.
 
 ## What the player learns from a fight
 
@@ -16,7 +16,9 @@ That is the experience to build toward. The active development target is the Bel
 
 ## Opening encounter in development
 
-The introduction in [hud.js](../../game/haven/hud.js) places the player at Reedwake Causeway. It offers a four-key longsword duel, tuning, phrase rehearsal and a duet within an existing two-person room. The [chart](../../game/haven/bellhart.js) defines *A Bell Beneath the Reeds*, Prelude, version 1. Its ten phrases contain 90 note objects, including six holds, for 96 judgements. The opening has room to listen before the first input. The final pair lands at 55.034 seconds in a 66-second recording.
+The first playable location is Dunlin market. Use WASD or the stick to move, Shift or RB to run, E or A to interact and J or Y to open the field journal. Follow the road east or press C for [encounter choices](../../game/haven/hud.js). Selecting an encounter walks the keeper to the crossing. A movement key or B cancels the approach. The lens lowers on the same stage while the keeper draws a weapon and the hart sets its hooves. The first notes appear after the stance. A second traveler can watch, walk away or opt into a duet before the performance.
+
+The three weapon choices are longsword, hammer and daggers. The [chart](../../game/haven/bellhart.js) defines *A Bell Beneath the Reeds*, Prelude, version 1. Its ten phrases contain 90 note objects, including six holds, for 96 judgements. The opening has room to listen before the first input. The final pair lands at 55.034 seconds in a 66-second recording.
 
 | Passage | What to teach or check in playtests |
 | --- | --- |
@@ -54,7 +56,7 @@ Dessa catches a falling pan. Its red outline introduces a guard. A swinging kett
 
 The tavern wall lists twenty-three missing people. Tavi has a ticket numbered twenty-four. The player can ask Dessa about the missing name or learn it by rubbing the brass against the old fare board in Latch. A skiff from the tavern and a trail through the kilns reach the same meeting place. A friend who takes the other path can contribute a different clue.
 
-At the causeway, the first hoof lands in time with the frame drum. Keep the preview opt-in. Offer a rehearsal before combat and a way to gather the party. Dusk lighting belongs to the encounter so players never wait on a real-time clock. The existing Prelude is the first full performance.
+At the causeway, the first hoof lands in time with the frame drum. Keep the preview opt-in. Offer a rehearsal before combat and a way to gather the party. Daylight, rain and the location of the sun continue through the fight. The official encounter is available around the clock. The existing Prelude is the first full performance.
 
 | Outcome to author | World reaction | Next action |
 | --- | --- | --- |

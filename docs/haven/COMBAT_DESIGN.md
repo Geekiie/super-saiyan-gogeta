@@ -23,7 +23,7 @@ The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its
 
 ## Initiative and consequences
 
-[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. The highway uses 35% of the screen width by default. The keeper and the Bellhart anticipate movements on the right.
+[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. Following the player's layout adjustment, the default field is 28.35% of screen width with a 3.91% gap at the left, smaller gems and 2.22 s of lookahead. The camera eases down over 980 ms. The arms and hooves settle at 830 ms and the field appears at 850 ms. The keeper and the Bellhart anticipate movements on the right.
 
 | Action | Success | Miss |
 | --- | --- | --- |
@@ -68,7 +68,9 @@ The [editor](../../tools/haven/editor/) supports arranging and inspecting charts
 
 On a solo win the keeper cuts the binding, the bell falls, the stag bows and escapes. A winning full combo reveals the ferry *Halfpenny* and its reflection behind the causeway. The game waits past the last scoring window before resolving the action. The bell reaches the paving about 790 ms into the sequence. The full recording has room for the decay. The local outcome and its animation can precede a partner's result.
 
-**In integration** · [Duet client](../../game/haven/ensemble.js), [room](../../server/haven.js) and [shared verdict](../../server/haven-verdict.js). Seeded weapon arrangements share the song clock. Server verification reconstructs trusted arrangements and judges each player's edges. The current design gives equal weight to each player's force divided by their own target, capped at 1.25 per person. Both must survive and their average must reach one. When both succeed on the same target within 50 ms of each other, a chord counts as one synchronized accent. Pending or unverified results must remain distinguishable from a verified team victory. Replay validation alone cannot establish human input or justify ranked rewards. Private imported recordings remain a rehearsal path.
+**Two-person local rooms** · [Duet client](../../game/haven/ensemble.js), [room](../../server/haven.js) and [shared verdict](../../server/haven-verdict.js). Seeded weapon arrangements share the song clock. Server verification reconstructs trusted arrangements and judges each player's edges. The current design gives equal weight to each player's force divided by their own target, capped at 1.25 per person. Both must survive and their average must reach one. When both succeed on the same target within 50 ms of each other, a chord counts as one synchronized accent. Pending or unverified results must remain distinguishable from a verified team victory. Replay validation alone cannot establish human input or justify ranked rewards. Private imported recordings remain a rehearsal path.
+
+The same causeway in the town scene is also visible to a nearby traveler. [Observation](../../game/haven/observe.js) shares the current pose, elapsed time and visual actions of a full public solo run. A spectator controls their own movement and background music. A local file, lesson, practice or replay is private.
 
 ## Evidence and next decisions
 

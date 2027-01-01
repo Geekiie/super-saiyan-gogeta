@@ -22,5 +22,42 @@
     "caption": {
       "description": "A sound effects library recording of a single small antique bronze ship's bell struck once then dropping onto a flagstone. Isolated glassy metallic D resonance on the first contact with faint clank of loose chain, followed by a softer bounce and a long, lovely ringing decay into complete silence. Very clean studio foley, no music or ambient bed. The bell hits immediately."
     }
+  },
+  "dunlin": {
+    "seconds": 91,
+    "caption": {
+      "description": "Original instrumental orchestral folk theme for a warm medieval trading port built along a tidal canal, afternoon in the little town of Dunlin. A quiet rippling harp and pizzicato double bass suggest the stroke of oars. Distinct intimate lyrical melody on wooden flute, a leisurely 6/8 dance at 80 dotted quarter beats per minute, answered by a mellow viola and two small brass bells from the other bank. Middle section has lilting strings with hand percussion, carefree but slightly bittersweet. A tiny hush, then the same opening theme with low cello harmony. Toward the end a cadence on the opening harmony with the same sparse texture as the start. A seamless long loop suitable for exploring the market streets. Light, airy, close, exquisite acoustic instruments, delicate phrasing. No vocals or effects. No borrowed melodies.",
+      "genres": [
+        "orchestral",
+        "fantasy",
+        "chamber folk"
+      ],
+      "instruments": [
+        "harp",
+        "wooden flute",
+        "viola",
+        "cello",
+        "small bell",
+        "double bass"
+      ]
+    }
+  },
+  "alder": {
+    "seconds": 97,
+    "caption": {
+      "description": "Original fantasy chamber score, “The Kilns at Wick End”. A bell keeper walks amid cathedral-like alder roots in the smoky remains of a charcoal village, finding a hidden river. Hushed and deeply mysterious with a sense of wonder. Begin very quietly with three spaced wooden knocks and soft viola harmonics. Bass clarinet gently plays a striking sparse rising and falling melody in D Dorian, answered by a tiny echo from high plucked strings. A broken dance in 5/4, 3 + 2, begins after the first phrase, a whispered percussion figure on hollow wooden blocks under a slowly evolving pastoral theme. The harmony blossoms in the middle with sweeping chamber strings, a cor anglais counterline and luminous harp notes. Bring back the opening motif hinting at a secret, let it die away until only the hushed opening harmonics remain for a gentle loop. Always acoustic, intimate, wide expressive dynamics, spacious and clear. No voices, drums very quiet, no sound effects or borrowed tunes.",
+      "genres": [
+        "fantasy game score",
+        "chamber orchestra",
+        "pastoral"
+      ],
+      "instruments": [
+        "bass clarinet",
+        "woodblocks",
+        "viola",
+        "cor anglais",
+        "harp"
+      ]
+    }
   }
 }

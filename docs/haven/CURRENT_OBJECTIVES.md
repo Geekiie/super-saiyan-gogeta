@@ -1,9 +1,9 @@
 # Rhythm Haven · Current objectives
 
-Read the [master](../../RHYTHM_HAVEN_MASTER_SPEC.md), [latest development log](DEVELOPMENT_LOG.md), [known issues](KNOWN_ISSUES.md) and [checklist](ACCEPTANCE_CRITERIA.md). Use the local `rhythm-haven` branch. Keep the deployed worlds intact. Resume from the implemented encounter.
+Read the [master](../../RHYTHM_HAVEN_MASTER_SPEC.md), [latest development log](DEVELOPMENT_LOG.md), [known issues](KNOWN_ISSUES.md) and [checklist](ACCEPTANCE_CRITERIA.md). Use the local `rhythm-haven` branch. Keep the deployed worlds intact. Resume from the integrated Dunlin and Alder Run milestone.
 
-1. Preserve the standard longsword replay checksums and verified mixed-weapon session. Test hot installation during a held note and room exit from each phase. Review input, charge and timing behavior with actual players before signing off Phase 1.
-2. Integrate the Dunlin settlement, pixel-art walk cycles, resident behavior, interactions, letter journal, shared movement and encounter transitions. Verify the canal and both bridges from two independent browser contexts. Let players return to the exact place where they left the town.
-3. Complete the first hub with walkable interiors, roads, distinct wilderness, weather, day/night lighting, hidden places, the Hunter Tavern and rehearsal activities. Test changing light, occlusion, traversal and navigation without automatic quest markers.
-4. Build the persistence boundary before rewarding progression. Cover accounts, authoritative identity, idempotent codex claims, inventory history, quest state, migration and recovery. Keep practice local.
+1. Preserve the verified mixed duet, solo hot replacement, spectator, journal and keeper claim results. Exercise world switching in both directions through all three other worlds. Verify lane and actor framing at narrow and ultrawide sizes. Review human timing and challenge before accepting combat feel.
+2. Extend the indexed art workflow into the note field, tutorial and material library. Check pixel spacing, glyph recognition, motion and the ground contact of small characters. Preserve the requested 28.35% lane width, 3.91% left inset and 2.22 s approach as defaults.
+3. Keep rehearsal at the source of the lesson. Hob’s four pans should teach the actual bindings in the tavern. Add discovery-based navigation, the hidden practice chamber and the road east to Latch. Maintain shared sightlines and avoid automatic quest markers.
+4. Extend keeper persistence to verified story progression, migration, recovery and inventory before granting anything with trade value. Preserve local rehearsal and guests. Then separate content loading from the initial page and move encounter-specific rules into a validated catalog.
 5. Add the first region’s distinct musical enemies and boss only after the current encounter and environment withstand review. The complete long-term goals remain in the [roadmap](ROADMAP.md).

@@ -2,6 +2,7 @@
 // node tools/haven/alderViews.js spawn seam eyrie 4,5 --size=1440,900
 // node tools/haven/alderViews.js sluice --signal=2 --siphon --frames=30 --daylight=.12 --rain=.7
 // node tools/haven/alderViews.js spawn --survey --size=800,500
+// node tools/haven/alderViews.js eyrie --siphon --order=bread --served --frames=60
 import {chromium} from 'playwright'
 import {readdir,readFile,mkdir} from 'node:fs/promises'
 import {createAlderTerrain} from '../../game/haven/alder.js'
@@ -13,6 +14,7 @@ const daylight=Number(option('daylight','.94')),rain=Number(option('rain','0'))
 const id=option('name','review')
 const frames=Number(option('frames','2'))
 const reduceMotion=args.includes('--reduced'),siphon=args.includes('--siphon')
+const order=option('order',null),served=args.includes('--served')
 const signal=Number(option('signal','0'))
 const terrain=createAlderTerrain()
 const locations=[{...terrain.spawn,id:'spawn'},...terrain.landmarks]
@@ -84,12 +86,69 @@ try {
       const percentile=(a,p)=>a.toSorted((x,y)=>x-y)[Math.floor(a.length*p)].toFixed(1)
       return {calls,triangles,points,firstSubmitMs:Math.round(ts[0]),cpuMedianMs:percentile(ts,.5),
         ...intervals.length&&{rafMedianMs:percentile(intervals,.5),raf95Ms:percentile(intervals,.95)}}
-    },{view:{...view,daylight,rain,reduceMotion,siphon,signal,snap:true},frames})
+    },{view:{...view,daylight,rain,reduceMotion,siphon,signal,order,served,snap:true},frames})
     console.log(view.id,result)
     if(errors.length)throw Error(errors[0])
     await page.screenshot({path:dir+'/'+label.replace(/[^\w,-]/g,'')+'.png'})
   }
   if (args.includes('--survey')) {
+    const story=await page.evaluate(({reduceMotion})=>{
+      const {stage,quest,renderer,people}=window.demo
+      const {scene,camera}=stage
+      // Visit both the view and the siphon with the live dialogue model.
+      // An absent mesh or invalid state should fail, even if the landmarks
+      // are reachable and the camera still has an unobstructed view.
+      const visible=name=>scene.getObjectByName(name).visible
+      const pennants=scene.getObjectsByProperty('name','Vey · supper signal')
+      const answer=()=>({
+        slack:visible('Watch line • slack'),taut:visible('Watch line • taut'),
+        caller:visible('The caller'),sibling:visible('A second helping'),
+        lantern:visible('Watch lamps'),basket:visible('The supper basket'),
+        flags:pennants.filter(p=>p.visible).length,served:visible('Supper • bread')
+      })
+      const positions=Object.fromEntries(stage.landmarks.map(p=>[p.id,p]))
+      const frame=(id,signal)=>{
+        const {x,z}=positions[id]
+        const view={x,z,reduceMotion,signal,siphon:quest.siphon,order:quest.order,served:quest.served}
+        stage.update(.1,0,view)
+        people.update(.1,0,{...view,ground:stage.ground,player:{x,z,yaw:0,speed:0}})
+        renderer.render(scene,camera)
+      }
+      const tested=new Set()
+      scene.traverse(o=>{
+        const g=o.geometry
+        if(!g||tested.has(g))return
+        tested.add(g)
+        for(const a of Object.values(g.attributes)) if(!a.array.every(Number.isFinite))throw Error('invalid vertex '+o.name)
+        if(g.index&&!g.index.array.every(i=>i<g.attributes.position.count))throw Error('invalid index '+o.name)
+      })
+      quest.close()
+      frame('eyrie')
+      const closed=answer()
+      quest.talk('seam')
+      quest.choose('read')
+      quest.talk('sluice')
+      for(const [id,n] of [['stone',1],['spark',3],['spark',3],['water',2]]){
+        quest.choose(id)
+        frame('sluice',n)
+        if(!visible('Bell siphon • hammer'))throw Error('no visual clapper for '+id)
+      }
+      frame('eyrie')
+      const open=answer()
+      quest.talk('eyrie')
+      quest.choose('bread')
+      frame('eyrie')
+      const ordered=answer()
+      quest.talk('eda')
+      quest.choose('serve')
+      frame('eyrie')
+      return {geometries:tested.size,closed,open,ordered,meal:quest.served}
+    },{reduceMotion})
+    assert.deepEqual(story.closed,{slack:true,taut:false,caller:false,sibling:false,lantern:false,basket:false,flags:0,served:false})
+    assert.deepEqual(story.open,{slack:false,taut:true,caller:true,sibling:false,lantern:true,basket:true,flags:0,served:false})
+    assert.deepEqual(story.ordered,{...story.open,sibling:true,flags:2,served:true})
+    assert.ok(story.meal)
+    console.log('watch and siphon states verified',story.geometries,'geometries')
     const report=await page.evaluate(({width,height,reduceMotion})=>{
       // Replace the local figure's final colour, retaining sprite alpha and
       // depth. Compare visible pixels with the same frame painted on top.
@@ -146,7 +205,7 @@ try {
       return {poses:samples.length,worst:samples.slice(0,6)}
     },{width,height,reduceMotion})
     console.log('survey',report)
-    assert.ok(report.worst[0].visible>=75,'keeper obscured along a signed road')
+    assert.ok(report.worst[0].visible>=90,'keeper obscured along a signed road')
   }
   const released=await page.evaluate(()=>{
     const {stage,renderer,people}=window.demo

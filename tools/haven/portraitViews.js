@@ -26,7 +26,7 @@ export async function capturePortraits(page,dir,atlas) {
     }
     // Keep every silhouette, including isolated sparks and equipment. Derive
     // the foot anchor from the plane rather than reimplementing the rig.
-    function verifyFace(data,width,height,role,frame) {
+    function findFace({data,width,height},role,frame) {
       const {palette,frames}=atlas[role]
       const colors=Object.fromEntries(Object.entries(palette).map(([key,value])=>[key,parseInt(value.slice(1),16)]))
       // Match the central face to the exact atlas colors, allowing the rig's
@@ -41,16 +41,25 @@ export async function capturePortraits(page,dir,atlas) {
         if(pixels.every(([dx,dy,c])=>{
           const j=((y+dy)*width+x+dx)*4
           return data[j+3]===255&&((data[j]<<16)|(data[j+1]<<8)|data[j+2])===c
-        }))return
+        }))return {x,y}
       }
-      throw Error('Inspect face pixels for '+role+'/'+frame)
+      return null
+    }
+    function faceCell(name,role,frame) {
+      const {data,width,height}=scene.getObjectByName(name).material.map.image
+      const center=findFace({data,width,height},role,frame)
+      if(!center)return null
+      const g=surface(32,32)
+      const source=new Uint8ClampedArray(data.buffer,data.byteOffset,data.byteLength)
+      g.putImageData(new ImageData(source,width,height),16-center.x,20-center.y)
+      return {image:g.canvas,base:30}
     }
     function capture(name,role,frame) {
       const mesh=scene.getObjectByName(name)
       if(!mesh?.visible)throw Error('Missing live actor '+name)
       const texture=mesh.material.map
       const {data,width,height}=texture.image
-      if(role)verifyFace(data,width,height,role,frame)
+      if(role&&!findFace(texture.image,role,frame))throw Error('Inspect face pixels for '+role+'/'+frame)
       const plane=mesh.geometry
       plane.computeBoundingBox()
       const {min,max}=plane.boundingBox
@@ -67,6 +76,28 @@ export async function capturePortraits(page,dir,atlas) {
       g.putImageData(new ImageData(rgba,width,height),-l,-t)
       return {image:g.canvas,base:y-t}
     }
+    // Bitmap lettering keeps the same grid on every operating system.
+    const letters={
+      A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[14,17,16,16,16,17,14],
+      D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],
+      G:[14,17,16,23,17,17,14],H:[17,17,17,31,17,17,17],I:[14,4,4,4,4,4,14],
+      J:[7,2,2,2,2,18,12],K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],
+      M:[17,27,21,21,17,17,17],N:[17,25,25,21,19,19,17],O:[14,17,17,17,17,17,14],
+      P:[30,17,17,30,16,16,16],Q:[14,17,17,17,21,18,13],R:[30,17,17,30,20,18,17],
+      S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],U:[17,17,17,17,17,17,14],
+      V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,21,10],X:[17,17,10,4,10,17,17],
+      Y:[17,17,10,4,4,4,4],Z:[31,1,2,4,8,16,31]
+    }
+    function caption(g,text,x,y,color){
+      g.fillStyle=color
+      x=Math.round(x)-text.length*3
+      for(const key of text.toUpperCase()){
+        letters[key].forEach((row,j)=>{
+          for(let i=0;i<5;i++)if(row&(16>>i))g.fillRect(x+i,y+j,1,1)
+        })
+        x+=6
+      }
+    }
     const out={}
     function save(name,g) {
       const c=g.canvas
@@ -77,23 +108,19 @@ export async function capturePortraits(page,dir,atlas) {
     }
     function board(name,headers,rows) {
       const frames=rows.flatMap(r=>r.frames)
-      const cell=Math.max(64,...frames.map(f=>f.image.width+12))
+      const cell=Math.max(48,...frames.map(f=>f.image.width+12))
       const base=Math.max(...frames.map(f=>f.base))+7
       const stride=base+Math.max(...frames.map(f=>f.image.height-f.base))+7
       const left=68
       const g=surface(left+headers.length*cell,24+stride*rows.length)
       const w=g.canvas.width
       g.fillStyle='#282833';g.fillRect(0,0,w,g.canvas.height)
-      g.font='bold 10px Arial'
-      g.fillStyle='#f7d793'
-      g.textAlign='center'
-      headers.forEach((label,i)=>g.fillText(label,left+(i+.5)*cell,16))
-      g.textAlign='left'
+      headers.forEach((label,i)=>caption(g,label,left+(i+.5)*cell,9,'#f7d793'))
       rows.forEach(({label,frames},j)=>{
         const y=24+stride*j
         g.fillStyle=j%2?'#666475':'#726f7f'
         g.fillRect(left,y,w-left,stride)
-        g.fillStyle='#ece6db';g.fillText(label,9,y+stride*.5)
+        caption(g,label,left*.5,y+Math.floor(stride*.5)-4,'#ece6db')
         frames.forEach(({image,base:b},i)=>{
           g.drawImage(image,left+cell*i+Math.floor((cell-image.width)/2),y+base-b)
         })
@@ -101,6 +128,7 @@ export async function capturePortraits(page,dir,atlas) {
       save(name,g)
     }
     const rows=cast.map(([,label])=>({label,frames:[]}))
+    const blinks=cast.filter(([id])=>id!=='dog').map(([id,label])=>({id,label,frames:[]}))
     for(let dir=0;dir<6;dir++) {
       const acting=dir===5
       const batch=cast.map(([id,,action])=>({id,x:0,z:0,yaw:(acting?1:dir)*Math.PI/4,
@@ -110,6 +138,7 @@ export async function capturePortraits(page,dir,atlas) {
       batch.forEach(({id},i)=>{
         const role=acting||id==='dog'?null:id.replace('@','')
         rows[i].frames.push(capture('Dunlin · '+id,role,frame))
+        if(role&&dir<3)blinks[i].frames.push(faceCell('Dunlin · '+id,role,frame))
       })
     }
     for(let group=0;group<2;group++){
@@ -119,16 +148,34 @@ export async function capturePortraits(page,dir,atlas) {
     for(const [i,role] of cast.entries()) {
       if(rows[i].frames[0].image.height<50&&role[0]!=='dog')throw Error('Incomplete actor '+role[0])
     }
-    const roster=surface(7*74,2*100)
-    roster.fillStyle='#6b6878';roster.fillRect(0,0,518,200)
+    const roster=surface(7*74,2*104)
+    roster.fillStyle='#6b6878';roster.fillRect(0,0,518,208)
+    roster.fillStyle='#292739'
+    for(const y of [86,190])roster.fillRect(0,y,518,18)
     rows.forEach(({frames,label},i)=>{
       const {image,base}=frames[1]
-      const x=(i%7)*74+37,y=Math.floor(i/7)*100
+      const x=(i%7)*74+37,y=Math.floor(i/7)*104
       roster.drawImage(image,x-Math.floor(image.width/2),y+79-base)
-      roster.fillStyle='#fff1cb';roster.font='bold 10px Arial';roster.textAlign='center'
-      roster.fillText(label,x,y+96)
+      caption(roster,label,x,y+92,'#fff1cb')
     })
     save('roster',roster)
+    // Each actor has a different blink interval. Sample real updates until
+    // every character has blinked in each view with a visible eye.
+    for(const [dir,frame] of ['blinkFront','blinkQuarter','blinkSide'].entries()){
+      const batch=blinks.map(({id})=>({id,x:0,z:0,yaw:dir*Math.PI/4}))
+      const pending=new Set(blinks)
+      for(let i=0;i<135&&pending.size;i++){
+        people.update(.05,9+dir*7+i*.05,{player:batch[0],partner:batch[1],npcs:batch.slice(2)})
+        for(const row of pending) {
+          const cel=faceCell('Dunlin · '+row.id,row.id.replace('@',''),frame)
+          if(!cel)continue
+          row.frames.splice(dir*2+1,0,cel)
+          pending.delete(row)
+        }
+      }
+      if(pending.size)throw Error('Missing '+frame+' in '+[...pending].map(p=>p.id).join(', '))
+    }
+    board('blinks',['Front','Blink','Quarter','Blink','Profile','Blink'],blinks)
     const weapons=['longsword','hammer','daggers']
     const fighters=[],wild=[]
     for(const weapon of weapons) {
@@ -138,8 +185,9 @@ export async function capturePortraits(page,dir,atlas) {
       const tick=(n,pose={})=>{
         for(let i=0;i<n;i++)actors.update(1/60,(++clock)/60,{...view,...pose})
         for(const row of team){
-          const role=row.frames.length===1&&row.label!=='Bellhart'?row.label.toLowerCase():null
-          row.frames.push(capture(row.label,role,'side'))
+          const f=row.frames.length===1?'side':row.frames.length===3?'braced':null
+          const role=f&&row.label!=='Bellhart'?row.label.toLowerCase():null
+          row.frames.push(capture(row.label,role,f))
         }
       }
       let clock=0

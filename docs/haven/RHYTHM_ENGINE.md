@@ -33,7 +33,9 @@ Highway approach time is 350–3,500 ms, default 1,600. Reducing it increases vi
 
 The transport schedules a decoded buffer in Web Audio. It maps performance time onto the output clock using a recent `getOutputTimestamp()` pair when available. The fallback subtracts reported base and output latency from context time. The estimate smooths small changes over 240 ms and reacquires after a discontinuity above 35 ms. Late starts skip elapsed samples. Scheduled starts expose negative pre-roll.
 
-The world releases held keys on blur, pause and device changes. An early release can break a sustain. Hiding the document pauses solo play. An active duet keeps its timeline moving, so a player who leaves the game can miss notes. The active session retains its chart, transport and judge across view replacement. A new chart should take effect on the next run.
+On a solo pause during an active sustain, freeze the clock and preserve the judged head. Request the held lane again before resuming. A duet stays live while a menu is open. Hot replacement retains the running chart, transport and judge. New timing rules take effect on the next run.
+
+The current field is 28.35% of the viewport wide and starts at 3.9125% from the left. At an 80% hit line, the default 2.22 s approach shows about 39% more future time. The note height multiplier is 0.8. Neither playback rate nor timing windows change. The first load of layout version 2 migrates previous stock values, keeping other slider positions, custom bindings and calibration. Tested via [settings](../../server/haven-settings.test.js) and the [live play harness](../../tools/haven/play.js).
 
 All chart, live and replay APIs use milliseconds. The judge rounds to integer microseconds internally. A positive delta is late. A negative delta is early. The first inclusive threshold that contains the absolute error determines the grade.
 

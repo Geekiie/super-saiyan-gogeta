@@ -32,7 +32,7 @@ async function submit(action,body) {
   try {
     const response = await fetch('/haven/character/'+action,{
       method:'POST',mode:'same-origin',credentials:'same-origin',redirect:'error',
-      referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':'application/json'},
+      referrerPolicy:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),signal:timeout.signal
     })
     const data = await response.json()

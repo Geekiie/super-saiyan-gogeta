@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { chart } from '../../game/haven/bellhart.js'
 
 const quick=process.argv.includes('--quick')
-const dir='output/playwright/haven/observe'+(quick?'-quick':'')
+const auto=process.argv.includes('--walk')
+const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(auto?'-walk':'')
 await mkdir(dir,{recursive:true})
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
@@ -107,7 +108,7 @@ try {
   await both(page=>page.waitForSelector('#rh-solo'))
   await q.click('#rh-explore')
   await q.waitForSelector(town)
-  await walk(q,'z',5.8)
+  if (!auto) await walk(q,'z',5.8)
   // Run the approach concurrently. The observer should see the performer
   // walk up the same road, form a stance, and begin striking the Bellhart.
   await p.click('#rh-solo')
@@ -126,6 +127,16 @@ try {
       await shot(p,'stance')
     })(),
     (async()=>{
+      if (auto) {
+        await q.waitForSelector(town+'[data-watching=true]')
+        assert.match(await q.locator('#rh-return').textContent(),/Walk to watch/)
+        await q.click('#rh-return')
+        await q.waitForSelector('.rh-route')
+        await q.waitForSelector(town+'[data-watching=true]')
+        await notePositions('walk to watch')
+        await shot(q,'arrival')
+        return
+      }
       await walk(q,'x',41)
       await walk(q,'z',6.06)
       await q.waitForSelector(town+'[data-watching=true]')
@@ -136,7 +147,8 @@ try {
     })()
   ])
   await notePositions('watching')
-  assert.ok(positions[0].distance<.6)
+  if (auto) assert.ok(Math.hypot(positions[0].observer[0]-40.75,positions[0].observer[1]-8.25)<.18)
+  else assert.ok(positions[0].distance<.6)
   assert.ok(positions[1].distance>2)
   await p.waitForFunction(()=>window.elapsed()>2000)
   await Promise.all([shot(q,'watching'),shot(p,'performer')])

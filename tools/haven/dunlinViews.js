@@ -34,7 +34,7 @@ const views=args.filter(s=>!s.startsWith('--'))
 const dir='output/playwright/haven/dunlin/'+id.replace(/[^\w-]/g,'')
 await mkdir(dir,{recursive:true})
 const names=(await readdir('game/haven')).filter(name=>/^(dunlin|citizen|sprite|fieldCamera|duellists|wayfinding|headAtlas)\w*\.js$/.test(name))
-const sources=cast&&names.includes('headAtlas.js')
+const sources=cast
   ? {'haven/heads.json':await readFile(option('atlas','game/haven/heads.json'),'utf8')}
   : {}
 const files=['node_modules/three/build/three.module.js','node_modules/three/build/three.core.js',...names.map(n=>'game/haven/'+n)]
