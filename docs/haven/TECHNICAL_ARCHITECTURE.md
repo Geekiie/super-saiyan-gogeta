@@ -78,7 +78,7 @@ node tools/haven/observe.js --quick --walk
 node tools/haven/observe.js --five
 node tools/haven/observe.js --windray
 node tools/haven/observe.js --dredger
-node tools/haven/explore.js --tour --pad
+node tools/haven/explore.js --tour --pad --portraits
 node tools/haven/questWalk.js
 node tools/haven/vaultWalk.js
 node tools/haven/latchWalk.js
@@ -104,5 +104,7 @@ npm run haven:play -- --video
 npm run haven:play -- --import --duet
 npm run haven:play -- --duet --mixed
 ~~~
+
+For a published build, run `node tools/haven/explore.js --public=6058d95 --tour --pad --portraits` with the expected published commit prefix in place of `6058d95`. The tool checks the live manifest before creating its own room. It saves screenshots and a travel summary under `output/playwright/haven/explore` by revision. The hooks audio probe runs locally.
 
 The walkthroughs use fresh contexts and synthetic input. Account checks use virtual authenticators. Captures go under `output/playwright/haven`. Video records the page without sound. Frame intervals describe the test configuration only. See the [development log](DEVELOPMENT_LOG.md) and [known issues](KNOWN_ISSUES.md).

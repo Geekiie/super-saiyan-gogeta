@@ -1,4 +1,5 @@
-// Start npm run haven, then node tools/haven/explore.js [--tour] [--pad] [--hooks] [--video].
+// Start npm run haven, then node tools/haven/explore.js [--tour] [--pad] [--hooks] [--video] [--portraits].
+// --public=<revision prefix> uses two fresh guests in a new public room.
 // Keep two independent saves. Observe the HUD and room traffic, and walk
 // the routes with ordinary keypresses so blocked doors fail the test.
 import assert from 'node:assert/strict'
@@ -11,8 +12,21 @@ const tour=process.argv.includes('--tour'), video=process.argv.includes('--video
 const hooks=process.argv.includes('--hooks')
 const atlas='.rh-folio[open]'
 const survey=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('haven.map.1.Aster')))
-const dir='output/playwright/haven/explore'
-const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
+const release=process.argv.find(arg=>arg.startsWith('--public'))
+const base='https://geekiie.github.io/super-saiyan-gogeta/'
+let revision
+if(release){
+  assert.match(release,/^--public=[a-f0-9]{7,40}$/)
+  assert.ok(!hooks,'Keep audio instrumentation on local runs')
+  const response=await fetch(base+'manifest.json?v='+Date.now(),{redirect:'error',signal:AbortSignal.timeout(15000)})
+  assert.ok(response.ok,'Cannot read public game manifest')
+  revision=(await response.json()).revision
+  assert.ok(revision.startsWith(release.slice(9)),'Unexpected public revision '+revision)
+}
+const dir='output/playwright/haven/explore'+(release?'/'+revision.slice(0,10):'')
+const url=release?base+'?proof='+revision:'http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
+const outside=release?/^(?!wss:\/\/super-saiyan-gogeta-(?:rooms|battle)\.ratom-us\.workers\.dev\/)/:
+  /^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/
 const town='.rh-town:not([hidden])'
 const speech='.rh-speech', journal='.rh-journal'
 const faults=[], seats=[]
@@ -47,14 +61,15 @@ async function open(code) {
   page.on('pageerror',e=>{if (!faults.length) console.error(e);faults.push(e.message)})
   page.on('console',m=>{if (m.type()==='error' && /WebGL|shader/i.test(m.text())) faults.push(m.text())})
   page.on('websocket',socket=>{
-    if (!socket.url().startsWith('ws://127.0.0.1:')) faults.push('Unexpected external socket')
+    if (outside.test(socket.url())) faults.push('Unexpected external socket')
     socket.on('framereceived',({payload})=>{
       if (typeof payload!=='string'||!payload.startsWith('{')) return
       const m=JSON.parse(payload)
       if (m.type==='haven'&&m.op==='travel') received.push(m)
     })
   })
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
+  await page.routeWebSocket(outside,ws=>{faults.push('Unexpected destination');ws.close()})
+  if(!release)await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
   if (hooks && !code) await page.addInitScript(()=>{
     const real=AudioBufferSourceNode.prototype.start
     window.songs=[]
@@ -412,7 +427,7 @@ try {
     return {samples:received.length,moving:moving.length,zones:[...new Set(received.map(m=>m.zone))]}
   })
   assert.deepEqual(faults,[])
-  await writeFile(dir+'/presence.json',JSON.stringify({tour,summary},null,2))
+  await writeFile(dir+'/presence.json',JSON.stringify({revision,tour,summary},null,2))
   console.log('Invite, decline, same room and restored journal passed.',summary)
 } catch (e) {
   console.error('Script or WebGL errors',faults.slice(0,4))
