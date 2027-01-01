@@ -1,4 +1,117 @@
 {
+  "dredger": {
+    "seconds": 129,
+    "caption": {
+      "description": "Original orchestral fantasy boss battle music, The Dredger — When the River Held Its Breath. An immense, ancient bronze-armored sturgeon wakes under the locks of a submerged bell tower. Play the whole score in steady 4/4 at 144 BPM from the first note. Distinctive five-note ascending call on stopped French horns twists into its own descending answer. Start decisively with a great low drum and the hook. Warm, earthy, organic acoustic sound. Swelling trombones and horns, incisive string ostinato, ringing hammer strokes on bronze and distant frame drum. Massive dramatic swells break into a fragile middle section of solo cor anglais over dark water. Bring the basses rising back under it until the opening melody finally comes back as an exhilarating glorious major-key transformation over the full orchestra and galloping string sixteenths. Hooks and countermelodies, clean transients, huge groove. Fully instrumental with absolutely no voices. Crisp wide natural dynamics like an excellent high-budget symphonic concert recording. A clean grand final accented downbeat at 120 seconds followed by a long tail of reverberation, then silence.",
+      "genres": [
+        "symphonic fantasy",
+        "orchestral battle"
+      ],
+      "instruments": [
+        "French horns",
+        "large string orchestra",
+        "trombones",
+        "timpani",
+        "cor anglais",
+        "frame drums",
+        "tubular bells"
+      ],
+      "keywords": [
+        "intense",
+        "majestic",
+        "rhythmic",
+        "heroic",
+        "emotional"
+      ]
+    },
+    "sections": [
+      {
+        "start": 0,
+        "end": 13.3,
+        "label": "Under the lock",
+        "description": "Announce the recurring melody in a dark minor key with low horns and decisive accented timpani, spare but clear pulse."
+      },
+      {
+        "start": 13.3,
+        "end": 46.7,
+        "label": "The dam",
+        "description": "Rhythmic agile string ostinato against powerful brass melody. Accents grow closer as the drum orchestration intensifies, dramatic ascending wave."
+      },
+      {
+        "start": 46.7,
+        "end": 66.7,
+        "label": "The still",
+        "description": "Cut away on the downbeat. A plaintive lonely cor anglais sings the melody above sustained strings and distant low pizzicato clockwork. Spacious, still, almost silent."
+      },
+      {
+        "start": 66.7,
+        "end": 93.3,
+        "label": "A second shore",
+        "description": "Basses push up against the tune. Answering drum rhythms. Layer rising strings in sequences as the trombones build to a grand return."
+      },
+      {
+        "start": 93.3,
+        "end": 120,
+        "label": "The chain drum",
+        "description": "Powerful triumphant major transformation of the opening motif in full orchestra, strings racing, one last vertiginous scale and a massive final chord."
+      },
+      {
+        "start": 120,
+        "end": 129,
+        "label": "Release",
+        "description": "Hold the final triumphant chord, let it fade to silence."
+      }
+    ]
+  },
+  "dry": {
+    "seconds": 99,
+    "caption": {
+      "description": "An entirely original instrumental chamber fantasy soundtrack for exploring a sunken bronze bell tower, a subterranean sanctuary under the turquoise sea. Intimate solo viola, the sound of one wavering harmonic over deep bowed bass and soft breathy alto flute. A plucked harp gently starts a slow rocking triple meter and a hesitant lyrical viola phrase rises, steps down, and waits for a distant flute to sing the answer. Long silences between phrases with warm low strings breathing, distant glass resonance, afternoon light rippling through ancient water. A hopeful swell in the middle reveals a glimpse of sun above the water. Return to the same harmonics at the end. Acoustic, hushed, spacious, poignant, luminous, mysterious. Clean high fidelity stereo recording. No percussion, no sound effects, no bells, no voices, no bombast.",
+      "genres": [
+        "orchestral fantasy",
+        "chamber"
+      ],
+      "instruments": [
+        "viola",
+        "alto flute",
+        "harp",
+        "double bass",
+        "glass harmonica"
+      ],
+      "keywords": [
+        "submerged",
+        "ancient",
+        "longing",
+        "luminous"
+      ]
+    },
+    "sections": [
+      {
+        "label": "Waterline",
+        "start": 0,
+        "end": 16,
+        "description": "A suspended note from glass and bowed bass, a solitary viola voice sings."
+      },
+      {
+        "label": "Sealed gate",
+        "start": 16,
+        "end": 50,
+        "description": "Soft harp, a long lyrical solo melodic line passes between viola and alto flute separated by breath and rests. Underwater echoes."
+      },
+      {
+        "label": "Barley landing",
+        "start": 50,
+        "end": 81,
+        "description": "A shaft of sun as string harmonies blossom slowly to a warm, rich cadence, the same theme gently transformed."
+      },
+      {
+        "label": "Undertow",
+        "start": 81,
+        "end": 99,
+        "description": "Dissolve into a held glass harmonic with deep suspended strings underneath. Leave space and match the opening as closely as possible."
+      }
+    ]
+  },
   "oar": {
     "seconds": 46,
     "caption": {

@@ -45,6 +45,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   let coast=openCoast()
   let cistern,peal=0,pealAt=-Infinity
   const openDry=()=>mod('dryQuest').createDryQuest({...chapter('dry'),onAction(action,n){
+    if(action==='drum'&&dry.snapshot().answer)return goto('drum')
     const gain=.65*settings.effects
     if(action==='peal'){
       peal=n
@@ -56,8 +57,13 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     }else bells.play('copper',{gain,rate:.59})
   }})
   let dry=openDry()
-  const current=()=>journey.zone==='dry'?dry:journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
-  const chapters=fn=>[current(),...[town,wood,coast,dry].filter(c=>c!==current())].flatMap(c=>c[fn]())
+  const openDrum=()=>mod('drumQuest').createDrumQuest({...chapter('drum'),onAction,
+    qualify:result=>mod('catalog').campaignPlan(result,mod('catalog').dredger,modules) &&
+      mod('mastery').advance(null,result,mod('catalog').dredger)})
+  let lock=openDrum()
+  const current=()=>journey.zone==='drum'?lock:journey.zone==='dry'?dry:
+    journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
+  const chapters=fn=>[current(),...[town,wood,coast,dry,lock].filter(c=>c!==current())].flatMap(c=>c[fn]())
   const story={
     get dialogue(){return current().dialogue},
     get objective(){return current().objective},
@@ -93,13 +99,14 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     hud.close()
     town=openTown()
     coast=openCoast()
+    lock=openDrum()
     if(change==='switch'){
       echo.close()
       folio?.dispose()
       folio=openFolio()
       wood=openWood()
       dry=openDry()
-      if(journey.zone==='dry')goto('dry')
+      if(journey.zone==='dry'||journey.zone==='drum')goto('dry')
       knockAt=-Infinity
       signalAt=-Infinity
       if(journey.zone==='resonator' && !town.snapshot().solved)goto('dunlin',journey.outside)
@@ -127,6 +134,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
         mod('alder').createAlder(ctx):zone==='resonator'?mod('resonator').createResonator(ctx):
         zone==='dry'?mod('dry').createDry(ctx,dry.visual()):
+        zone==='drum'?mod('drum').createDrum(ctx):
         zone==='latch'?mod('latch').createLatch(ctx):mod('interiors').createInterior(ctx,zone)
       const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
       const duellists=site && mod('duellists').createDuellists(ctx,stage.scene,stage.camera,site.id)
@@ -138,6 +146,10 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       pealAt=-Infinity
       bells??=ctx.sfx.bank('haven')
       cistern??=ctx.sfx.bank('dry')
+    }
+    if(zone==='drum'){
+      cistern??=ctx.sfx.bank('dry')
+      lock.enter()
     }
     travel=mod('dunlinTravel').createTravel(stage,{spawn:pos})
     journey.zone=zone
@@ -168,17 +180,28 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   async function walkToEncounter(id,watch=false) {
     release()
     hud.close()
-    const zone=id==='windray'?'latch':'dunlin'
-    if (journey.zone!==zone && journey.zone!=='dunlin') {
-      const door=stage.landmarks.find(p=>p.id==='exit')
-      if (!door || !await walkTo(door)) return false
+    const zone=mod('catalog').encounters.find(entry=>entry.id===id)?.zone??'dunlin'
+    const walkToDoor=key=>{
+      const door=stage.landmarks.find(p=>p.id===key)
+      return door?walkTo(door):false
+    }
+    if(zone==='drum'&&!dry.snapshot().answer)return false
+    if(journey.zone==='drum'&&zone!=='drum'){
+      if(!await walkToDoor('exit'))return false
+      goto('dry',{x:0,z:-25,yaw:0})
+    }
+    if(journey.zone!==zone && journey.zone!=='dunlin' && !(zone==='drum'&&journey.zone==='dry')){
+      if(!await walkToDoor('exit'))return false
       goto('dunlin',journey.outside)
     }
-    if (zone!==journey.zone) {
-      const road=stage.landmarks.find(p=>p.id===zone)
-      if (!road || !await walkTo(road)) return false
+    if(zone!==journey.zone && journey.zone==='dunlin'){
+      if(!await walkToDoor(zone==='drum'?'ferry':zone))return false
       journey.outside={...travel.player,yaw:0}
-      goto(zone)
+      goto(zone==='drum'?'dry':zone)
+    }
+    if(zone==='drum' && journey.zone==='dry'){
+      if(!await walkToDoor('altar'))return false
+      goto('drum')
     }
     return walkTo(watch?site.stand:site.home)
   }
@@ -217,6 +240,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       return {id:'causeway',verb:'Approach ',name:'the Bellhart'}
     if (site?.id==='windray' && Math.hypot(travel.player.x-site.origin.x,travel.player.z-site.origin.z)<3.3)
       return {id:'windray',verb:'Approach ',name:'the Windray'}
+    if(site?.id==='dredger'&&Math.hypot(travel.player.x+1.2,travel.player.z)<2.42)
+      return {id:'dredger',verb:'Approach ',name:'the Dredger'}
     const person=travel.closest(npcs,2.16)
     const fixtures=stage.landmarks.filter(p=>p.id!=='tavi' && p.id!=='dessa' && !npcs.some(n=>n.id===p.id))
     const point=travel.closest(fixtures,2.04)
@@ -229,6 +254,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   function interact() {
     if (!shown || state.paused || hud.modal || !near) return
     release()
+    if(near.id==='exit'&&journey.zone==='drum')return goto('dry',{x:0,z:-25,yaw:0})
     if (near.id==='exit') return goto('dunlin',journey.outside)
     if (near.id==='bells') return echo.open()
     if (doors.has(near.id)) {
@@ -301,9 +327,10 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   function sound(player,sky,dt,playing) {
     const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
     const wild=journey.zone==='alder',coastal=journey.zone==='latch',outdoors=journey.zone==='dunlin'||wild||coastal
-    music.loop('theme','canal',{gain:journey.zone==='dry'||playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    const underground=journey.zone==='dry'||journey.zone==='drum'
+    music.loop('theme','canal',{gain:underground||playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     const quiet=performance.now()-pealAt<1600
-    cistern?.loop('cistern','cup',{gain:journey.zone==='dry'?level*settings.music*(quiet?.26:.76):0,fade:quiet?.092:1.2})
+    cistern?.loop('cistern','cup',{gain:underground&&!playing?level*settings.music*(quiet?.26:.76):0,fade:quiet?.092:1.2})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
     const listening=performance.now()-knockAt<1810
     harbor?.loop('harbor','thimble',{gain:coastal&&!playing?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
@@ -355,9 +382,15 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     const spectator=!playing && site && watchId===site.id ? watching : null
     canWatch=!!watching&&!playing&&!ensemble.invited&&
       (!spectator||Math.hypot(player.x-site.origin.x,player.z-site.origin.z)>5)
-    if (spectator && (near?.id==='causeway'||near?.id==='windray'))near=null
+    if (spectator && (near?.id==='causeway'||near?.id==='windray'||near?.id==='dredger'))near=null
     const acting=!!(playing||spectator)
-    const bell=journey.zone==='dry'?{...dry.visual(),peal:performance.now()-pealAt<360?peal:0}:
+    const drum=journey.zone==='drum'
+    const songMs=acting?(spectator?.ms??view.songMs??0):0
+    const coda=drum&&acting?duellists.coda?.():null
+    const bell=drum?{songMs,coda,liberated:!acting&&lock.liberated,brood:!acting&&lock.brood,
+      still:clamp((songMs-46669)/850)*clamp((66684-songMs)/1400),
+      fury:clamp((songMs-90000)/3232)}:
+      journey.zone==='dry'?{...dry.visual(),peal:performance.now()-pealAt<360?peal:0}:
       journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:tide!==null?
       {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:null
@@ -369,11 +402,12 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       partner:spectator||view.peer?null:camera.separateCast(site,cast.player,partner),reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && site && partner.z>=site.origin.z-.1 &&
         Math.abs(partner.x-site.origin.x)<3.85?.7:0,
-      ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?journey.zone==='dry'?{daylight:.6}:sky:{})})
+      ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?journey.zone==='dry'||drum?{daylight:.6}:sky:{})})
     duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
       look:s.look,partnerLook:s.partnerLook,
       liberated:!acting && coast.liberated,brood:!acting && coast.brood,
-      phase:spectator?'watching':view.phase,visible:acting||(site.id==='windray'?player.z<-5&&player.x>10:player.x>=23),
+      ...(drum?bell:null),
+      phase:spectator?'watching':view.phase,visible:acting||drum||(site.id==='windray'?player.z<-5&&player.x>10:player.x>=23),
       weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
       stance:spectator?clamp((spectator.age-.11)/.72):aim?.stance??0,
       fullCombo:spectator?.fullCombo??view.fullCombo})
@@ -401,7 +435,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     hud.dispose()
   }
   return {show,receive,key:keyEvent,pad,release,frame,dispose,actors,observed,
-    bindKeeper,encounter:result=>books.encounter(result.chart?.id==='windray'?coast:town,result),get chapterOwner(){return books.owner},
+    bindKeeper,encounter:result=>books.encounter(result.chart?.id==='windray'?coast:result.chart?.id==='dredger'?lock:town,result),get chapterOwner(){return books.owner},
+    get drumOpen(){return !!dry.snapshot().answer},
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
     interrupt:echo.interrupt,
     enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},

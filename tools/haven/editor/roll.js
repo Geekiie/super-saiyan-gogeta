@@ -141,7 +141,10 @@ export function createRoll(lanes,overview) {
       rect(g,c+'a5',x0,0,2,23)
       g.save()
       clip(g,x0,0,Math.max(0,x1-x0-4),23)
-      if(Math.min(x1,w-18)-Math.max(left,x0)>40) label(g,p.name,Math.max(left,x0)+8,11,c,sans)
+      // Suppress partial words at either edge of the visible interval.
+      g.font=sans
+      if (g.measureText(p.name).width+12<=Math.min(x1,w-18)-Math.max(left,x0))
+        label(g,p.name,Math.max(left,x0)+8,11,c,sans)
       g.restore()
     }
     targets=[]

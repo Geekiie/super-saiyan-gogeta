@@ -9,12 +9,18 @@ export const home={x:mark.x-2,z:mark.z+.06}
 export const watch={x:23,y:3.6,z:-16}
 export const sites={
   dunlin:{id:'bellhart',origin:mark,home,stand:{x:40.75,z:8.25}},
-  latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:19.55,z:-14.2}}
+  latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:19.55,z:-14.2}},
+  drum:{id:'dredger',origin:{x:0,y:0,z:0},home:{x:-2,z:.06},stand:{x:-3.45,z:1.8}}
 }
 // Both peers can approach the same mark. Keep the far keeper on the
 // upstage side until the players walk apart. Never change a travel sample.
 export function separateCast(site,player,partner) {
   if(!site || !partner || !player)return partner
+  if(site===sites.drum && player.z>7 && partner.z>7){
+    const atLift=p=>Math.hypot(p.x+3,p.z-9)
+    const weight=1-ease((max(atLift(player),atLift(partner))-.2)/1.1)
+    if(weight>0)return {...partner,x:mix(partner.x,-4.07,weight),z:mix(partner.z,8.83,weight)}
+  }
   const distance=p=>Math.hypot(p.x-site.home.x,p.z-site.home.z)
   const gap=Math.max(distance(player),distance(partner))
   if(gap>=1.72)return partner
@@ -43,7 +49,10 @@ export function frameCamera(view,elapsed,t,origin=mark) {
       const y=mix(p.y,aimY,fight)
       p.set(mix(p.x,aimX,fight),y,z)
       r.x=mix(r.x,-Math.atan2(y-origin.y-mix(.84,1.29,fight),z-origin.z),ease(fight*3))
-      camera.zoom=mix(camera.zoom,min(1.08,aspect/1.68)*(1+(view.zoom||0)*.093),fight)
+      // Allow the Dredger's long upper fin to clear the right margin
+      // even at maximum recoil and during the closing camera push.
+      const lock=origin===sites.drum.origin
+      camera.zoom=mix(camera.zoom,min(1.08,aspect/(lock?1.84:1.68))*(1+(view.zoom||0)*(lock?.046:.093)),fight)
     },
     lens(camera) {
       camera.projectionMatrix.elements[8]=-fight*(view.peer?.367:.33)

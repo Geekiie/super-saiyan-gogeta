@@ -58,6 +58,7 @@ function tab(name) {
     btn.setAttribute('aria-pressed',String(active))
     $(btn.dataset.tab).hidden=!active
   }
+  if (name==='score') revealPhrase()
 }
 for(const btn of document.querySelectorAll('[data-tab]')) btn.onclick=()=>tab(btn.dataset.tab)
 
@@ -66,6 +67,13 @@ function redraw() {
   roll.redraw({chart:chart(),division:division(),keys:bindings[chart().keys],start,length,
     selected,layer:$('layer').value,strain})
   draw()
+}
+function revealPhrase() {
+  const list=$('phrases'), row=list.children[phraseIndex]
+  if (!row || $('score').hidden) return
+  const view=list.getBoundingClientRect(), box=row.getBoundingClientRect()
+  if (box.top<view.top) list.scrollTop+=Math.floor(box.top-view.top)
+  else if (box.bottom>view.bottom) list.scrollTop+=Math.ceil(box.bottom-view.bottom)
 }
 function updatePhrase(index) {
   const p=chart().phrases[index]
@@ -78,6 +86,7 @@ function updatePhrase(index) {
     $('phrase').dataset.index=index
   }
   phraseIndex=index
+  revealPhrase()
 }
 function tempo(index) {
   const p=chart().tempoMap[index]
@@ -229,6 +238,7 @@ function analysis(c) {
 function refresh(index=-1) {
   const c=chart()
   $('title').textContent=c.title+(saved===c?'':' *')
+  $('title').title=$('title').textContent
   $('byline').textContent=[c.artist,c.difficulty,c.weapon,c.keys+'K','v'+c.version,
     c.seed===undefined?null:'Seed '+c.seed].filter(Boolean).join('   ·   ')
   $('duration').textContent=' / '+format(c.duration)
@@ -466,6 +476,12 @@ addEventListener('keydown',e=>{
   }
   if (actions[e.code]) {e.preventDefault();if(!e.repeat)$(actions[e.code]).click()}
   else if (e.code==='ArrowLeft'||e.code==='ArrowRight') {e.preventDefault();step(e.code==='ArrowRight'?1:-1)}
+  else if (e.code==='PageUp' || e.code==='PageDown') {
+    e.preventDefault()
+    const next=$('phrases').children[activePhrase()+(e.code==='PageDown'?1:-1)]
+    next?.click()
+    if ($('phrases').contains(e.target)) next?.focus({preventScroll:true})
+  }
   else if (/^Digit[1-7]$/.test(e.code) && !e.repeat) {
     const lane=Number(e.code.slice(-1))-1
     if(lane<chart().keys)add(paint(chart(),{...brush(),lane,from:snap(chart(),time,e.altKey?0:division())}))
@@ -511,8 +527,14 @@ function mount(input,recording,game) {
   length=Math.min(16300,chart().duration)
   mode(false)
   $('layer').value=''
-  $('seed').value=0
-  $('weapon').value=game?.original.weapon??'longsword'
+  // A hand-edited variant has no live seed. Reopen with its source
+  // parameters in the generator so the author can still audition it.
+  const prior=chart().sourceVariant
+  const known=game?.song.arranger && prior?.algorithmVersion===game.song.algorithmVersion &&
+    Object.hasOwn(game.song.heads,prior.weapon) && Number.isInteger(prior.seed) &&
+    prior.seed>=0 && prior.seed<=0xffffffff
+  $('seed').value=known?prior.seed:0
+  $('weapon').value=known?prior.weapon:game?.original.weapon??'longsword'
   roll.setAudio(buffer)
   phraseIndex=currentTempo=-1
   bounds(...span(chart(),0),false)
@@ -523,17 +545,39 @@ function mount(input,recording,game) {
   message()
 }
 $('reset').onclick=()=>{if(source && discard())mount(source.original,source.recording,source)}
+const areas={drum:'Chain Drum',tavern:'Knotted Oar'}
+const scoreRows=[]
 for (const song of scores) {
   const button=document.createElement('button')
   const title=document.createElement('strong'),detail=document.createElement('span'),stamp=document.createElement('time')
   title.textContent=song.title
-  detail.textContent=song.name+' · '+song.zone[0].toUpperCase()+song.zone.slice(1)+' · '+song.keys+'K'
+  const area=areas[song.zone]??song.zone[0].toUpperCase()+song.zone.slice(1)
+  detail.textContent=song.name+' · '+area+' · '+song.keys+'K'
   stamp.textContent=format(song.duration,false)
   button.append(title,detail,stamp)
   button.dataset.song=song.id
   button.dataset.keys=song.keys
   button.onclick=()=>openScore({song})
+  const terms=[song.id,song.title,song.name,song.zone,area,song.keys+'K'].join(' ').toLowerCase()
+  scoreRows.push({button,song,terms})
   $('scores').append(button)
+}
+function findScores() {
+  const words=$('findScore').value.trim().toLowerCase().split(/\s+/)
+  let matches=0
+  for (const {button,song,terms} of scoreRows) {
+    button.hidden=!words.every(word=>terms.includes(word))
+    button.setAttribute('aria-current',String(song===source?.song))
+    if (!button.hidden) matches++
+  }
+  $('noScores').hidden=matches>0
+  $('scores').scrollTop=0
+}
+$('findScore').oninput=findScores
+$('findScore').onkeydown=e=>{
+  if (e.key!=='Enter' || e.repeat || e.isComposing) return
+  const rows=$('scores').querySelectorAll('button:not([hidden])')
+  if (rows.length===1) rows[0].click()
 }
 function status(text,error=false) {
   $('report').textContent=text
@@ -545,6 +589,8 @@ $('open').onclick=()=>{
   $('choices').hidden=true
   $('load').disabled=true
   $('file').value=''
+  $('findScore').value=''
+  findScores()
   status('')
   $('files').showModal()
 }

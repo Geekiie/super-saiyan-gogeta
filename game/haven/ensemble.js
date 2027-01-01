@@ -35,7 +35,7 @@ export function createEnsemble(state, callbacks = {}) {
     if (!m || m.practice) return
     if (m.id === undefined && m.version === undefined) return { id:'bellhart', version:1 }
     if (callbacks.catalog) return callbacks.catalog.encounter(m.id, m.version)
-    if (m.version === 1 && (m.id === 'bellhart' || m.id === 'windray')) return m
+    if (m.version === 1 && (m.id === 'bellhart' || m.id === 'windray' || m.id === 'dredger')) return m
   }
 
   function decline() {

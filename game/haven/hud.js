@@ -2,6 +2,10 @@ const crest = `<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke
  <path d="M29 36C15 35 6 27 4 18M27 31Q12 25 14 6M20 26Q14 24 11 13M29 24Q22 20 23 10M53 36C67 35 76 27 78 18M55 31Q70 25 68 6M62 26Q68 24 71 13M53 24Q60 20 59 10"/>
  <path d="M41 9l4 7-4 6-4-6zM28 42c8-8 1-20 13-20s5 12 13 20Z M28 46h26M36 46q5 12 10 0M18 42l23 17 23-17"/>
  <path fill="currentColor" d="M41 0l1 5-1 1-1-1zM36 39q3-10 1-12l3-1-1 13Z"/></svg>`
+const sun=`<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <circle cx="41" cy="25" r="15"/><path d="M41 1v7m-11-5 3 6M52 3l-3 6M23 9l5 5m26 0 5-5M24 20l-7-3m41 3 7-3"/>
+ <path d="m41 11 4 10 9 4-9 4-4 10-4-10-9-4 9-4zM4 28c18-1 17 16 37 16s19-17 37-16c-12 8-11 23-37 24-26-1-25-16-37-24Z"/>
+ <path d="m24 51 17 9 17-9M17 35l9 8m39-8-9 8"/></svg>`
 const wing=`<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
  <path d="M41 19C30 18 20 8 3 9c13 9 7 24 26 26q8 2 12 15 4-13 12-15C72 33 66 18 79 9 62 8 52 18 41 19Z"/>
  <path d="M41 53v7M41 10l5 7-5 8-5-8zM14 15q4 12 13 14M68 15q-4 12-13 14M26 20l7 4M56 20l-7 4M34 30l7 7 7-7"/>
@@ -13,6 +17,7 @@ const sword = glyph('<path d="M4 20l5-5m-4-4 8 8m-6-6 11-11 4 0v4L11 17M3 19l2 2
 const shield = glyph('<path d="M12 2l8 3v6q-1 7-8 11-7-4-8-11V5zM12 7v9"/>')
 const plus = glyph('<path d="M4 12h16M12 4v16"/>')
 const time = t=>Math.floor(Math.max(0,t)/60000)+':'+String(Math.floor(Math.max(0,t)/1000)%60).padStart(2,'0')
+const duration = ms=>time(Math.round(ms/1000)*1000)
 const legend = k=>k.replace(/^(Key|Digit)/,'').replace('Arrow','').replace('Numpad','N')
 export function createHud(ctx,parent,actions) {
   const style = document.createElement('style')
@@ -102,14 +107,15 @@ export function createHud(ctx,parent,actions) {
   function select(tracks,idx,settings,padKeys,arrangement) {
     chart=arrangement??tracks[idx].chart
     const base=tracks[0].chart,entry=ctx.modules['haven/catalog.js'].encounter(base.id,base.version)
-    const ray=base.id==='windray'
+    const ray=base.id==='windray',boss=base.id==='dredger'
     opponentName=entry?.name??'The Bellhart'
     if($('.rh-intro').dataset.id!==base.id){
       $('.rh-intro').dataset.id=base.id
-      $('.rh-brand').innerHTML=(ray?wing:crest)+'Rhythm Haven'
-      $('.rh-intro .rh-chapter').lastChild.nodeValue=ray?' East watch · Latch':' Reedwake Causeway'
+      $('.rh-brand').innerHTML=(boss?sun:ray?wing:crest)+'Rhythm Haven'
+      $('.rh-intro .rh-chapter').lastChild.nodeValue=boss?' The Chain Drum · Dry Bell':ray?' East watch · Latch':' Reedwake Causeway'
       $('.rh-intro h1').textContent=opponentName
-      $('.rh-intro p').textContent=ray?
+      $('.rh-intro p').textContent=boss?
+        'An old fish is caught between the teeth of the wheel. Follow the reed when the horns fall quiet. Strike the bronze on the final chord.':ray?
         'A net meant for herring has caught the wind. Cut the scarlet cord before she dives again.':
         'The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.'
     }
@@ -117,7 +123,7 @@ export function createHud(ctx,parent,actions) {
     $('.rh-stats').style.width=width+'%'
     $('.rh-stats').style.left=(44-width)*settings.highwayPosition+'%'
     $('.rh-song span').textContent = chart.title
-    $('#rh-learn').hidden=ray || !!chart.local || !ctx.modules['haven/tutor.js']
+    $('#rh-learn').hidden=boss || ray || !!chart.local || !ctx.modules['haven/tutor.js']
     $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
     for (const button of ui.querySelectorAll('[data-weapon]')) {
       const weapon=button.dataset.weapon
@@ -133,7 +139,7 @@ export function createHud(ctx,parent,actions) {
       c.title+' · '+c.keys+'K '+c.difficulty, String(i))))
     picker.selectedIndex=idx
     $('.rh-detail').textContent = [chart.local?'Local practice':chart.difficulty,chart.keys+' keys',
-      chart.bpm ? Math.round(chart.bpm)+' BPM' : chart.artist, time(chart.finalImpact??chart.duration),
+      chart.bpm ? Math.round(chart.bpm)+' BPM' : chart.artist, duration(chart.finalImpact??chart.duration),
       chart.notes.length+' notes'].map(s=>s.replaceAll(' ','\u00a0')).join('  ·  ')
     $('.rh-how').textContent=chart.seed!=null?'Variable chart · Unranked, no personal best saved.':
       'Tap either color on the line. Release holds at the tip.'
@@ -199,7 +205,7 @@ export function createHud(ctx,parent,actions) {
   }
   function travel(distance,pad,pans,id) {
     const route=$('.rh-route')
-    if (!route.hidden) set(route,(pans?'Hob’s galley':id==='windray'?'East watch':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
+    if (!route.hidden) set(route,(pans?'Hob’s galley':id==='dredger'?'The Chain Drum':id==='windray'?'East watch':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   const opponent=$('.rh-vitals div+div span')
   function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias,trial,rehearsal}) {
@@ -215,7 +221,7 @@ export function createHud(ctx,parent,actions) {
     bars[1].style.transform='scaleX('+(pans?stats.score/1e6:stats.stamina/100)+')'
     bars[2].style.transform='scaleX('+Math.min(1,Math.max(0,clock/total))+')'
     set(foot,(mode?mode+'   /   ':'')+(title||song))
-    set(stamp,time(clock)+'  /  '+time(total))
+    set(stamp,time(Math.min(clock,Math.round(total/1000)*1000))+'  /  '+duration(total))
     set(count,clock<0?String(Math.ceil(-clock/1000)):'')
     set($('#rh-stop'),loop?'End loop':'Return')
   }

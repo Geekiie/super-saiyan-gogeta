@@ -13,7 +13,7 @@ function identity(msg,catalog) {
   const {id,version} = msg
   if (id===undefined && version===undefined) return catalog?.opening??{id:'bellhart',version:1}
   if (catalog) return catalog.encounter(id,version)
-  if (version===1 && (id==='bellhart'||id==='windray')) return msg
+  if (version===1 && (id==='bellhart'||id==='windray'||id==='dredger')) return msg
 }
 function wire({id,version}) {
   return id==='bellhart' && version===1 ? {} : {id,version}
@@ -43,8 +43,11 @@ export function readPerformance(msg,catalog) {
     const event = visual(msg.event)
     if (event) return {...packet,event}
   } else if (kind==='pose' && heads.has(weapon) && (!catalog || Object.hasOwn(encounter.heads,weapon)) && poses.has(pose) &&
-             Number.isFinite(age) && age>=0 && age<=120) {
-    return {...packet,weapon,pose,age:Math.round(age*100)/100}
+             Number.isFinite(age) && age>=0 && age<=(encounter.id==='dredger'?140:120)) {
+    const body={...packet,weapon,pose,age:Math.round(age*100)/100}
+    if(encounter.id==='dredger'&&Number.isFinite(msg.ms)&&msg.ms>=-10000&&msg.ms<=129000)
+      body.ms=Math.round(msg.ms)
+    return body
   }
 }
 
@@ -95,7 +98,7 @@ export function createObserver(state,callbacks={}) {
     const a = s.mine
     a.elapsed = 0
     a.sent = now()
-    const sent = emit('pose',{age:Math.round(a.age*100)/100,weapon:a.weapon,pose:a.pose})
+    const sent = emit('pose',{...(a.id==='dredger'?{ms:a.ms}:{}),age:Math.round(a.age*100)/100,weapon:a.weapon,pose:a.pose})
     s.connected = !!online() && sent!==false
   }
   function stop() {
@@ -174,6 +177,7 @@ export function createObserver(state,callbacks={}) {
     b.elapsed = 0
     const v = b.view
     v.age = m.age
+    if(m.ms!=null)v.ms=m.ms
     v.paused = m.pose==='paused'
     restore()
     if (!v.finished && !v.paused && m.pose!=='playing') {
@@ -184,12 +188,13 @@ export function createObserver(state,callbacks={}) {
       callbacks.finish?.(v.won,v.survived)
     }
   }
-  function update(dt) {
+  function update(dt,songMs) {
     if (!current()) return
     const delta = Number.isFinite(dt) && dt>0 ? dt : 0
     const a = s.mine, b = s.other, previous = a?.pose
     if (a) {
-      a.age = Math.min(120,a.age+delta)
+      a.age = Math.min(a.id==='dredger'?140:120,a.age+delta)
+      if(a.id==='dredger' && Number.isFinite(songMs)) a.ms=Math.round(songMs)
       a.elapsed += delta
       if (!a.ended) a.pose = dt===0?'paused':'playing'
     }
@@ -200,7 +205,10 @@ export function createObserver(state,callbacks={}) {
     if (b) {
       b.elapsed += delta
       if (b.elapsed>=timeout || now()-b.received>=timeout*1000) return clear()
-      if (!b.view.paused) b.view.age += delta
+      if (!b.view.paused) {
+        b.view.age += delta
+        if(b.view.ms!=null)b.view.ms+=1000*delta
+      }
       restore()
     }
   }

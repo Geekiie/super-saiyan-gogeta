@@ -57,7 +57,7 @@ function packet(seat,sent,payload){
   const m=JSON.parse(payload)
   if(m.type!=='haven')return
   if(m.op==='profile'){
-    if(Buffer.byteLength(payload)>512||Object.keys(m).some(k=>!['type','op','card'].includes(k)))
+    if(Buffer.byteLength(payload)>512||Object.keys(m).some(k=>!(k==='v'&&m.v===2&&!Object.hasOwn(m,'card'))&&!['type','op','card'].includes(k)))
       report.errors.push('Unexpected profile packet')
     if(!sent&&m.card)seat.cards.push(m.card)
   }

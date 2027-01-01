@@ -1,12 +1,13 @@
 import { chart as opening } from '../game/haven/bellhart.js'
 import { chart as windray } from '../game/haven/windray.js'
+import { chart as dredger } from '../game/haven/dredger.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
 
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
 const key = slot => 'haven-inputs-' + slot
 const cache = new Map()
-const songs = [opening, windray]
+const songs = [opening, windray, dredger]
 
 export { selection } from '../game/haven/catalog.js'
 

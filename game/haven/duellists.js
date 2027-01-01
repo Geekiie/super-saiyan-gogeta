@@ -1,4 +1,4 @@
-// Reedwake Causeway and the Latch lookout. The animation clock controls only visuals. Every
+// Reedwake Causeway, the Latch lookout and the chain drum. The animation clock controls only visuals. Every
 // judgement spawns an impact immediately, even during a dense handstream.
 const {sin,cos,PI,exp,pow,min,max}=Math
 const clamp=x=>max(0,min(1,x))
@@ -12,10 +12,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   const {createRaster}=modules['haven/spriteRaster.js']
   const {drawKeeper,keeperColors,partnerColors}=modules['haven/spriteKeeper.js']
   const windray=encounter==='windray'
-  const opponent=modules[windray?'haven/spriteWindray.js':'haven/spriteBellhart.js']
-  const colors=windray?opponent.windrayColors:opponent.hartColors
+  const dredger=encounter==='dredger'
+  const opponent=modules[dredger?'haven/spriteDredger.js':windray?'haven/spriteWindray.js':'haven/spriteBellhart.js']
+  const colors=dredger?opponent.dredgerColors:windray?opponent.windrayColors:opponent.hartColors
   const group=new T.Group()
-  group.name=windray?'Bell keepers and Windray':'Bell keepers and Bellhart'
+  group.name=dredger?'Bell keepers and Dredger':windray?'Bell keepers and Windray':'Bell keepers and Bellhart'
   scene.add(group)
   const resources=new Set()
   function own(resource){resources.add(resource);return resource}
@@ -83,16 +84,17 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   }
   const keeper=makeActor('Keeper',keeperColors,drawKeeper,168,130,76,116,1,.06,1.96)
   const ally=makeActor('Partner',partnerColors,drawKeeper,168,130,76,116,.98,-1.65,1.87)
-  const foe=makeActor(windray?'Windray':'Bellhart',colors,
+  const foe=dredger?makeActor('Dredger',colors,opponent.drawDredger,208,170,106,155,1,-.06,4.5):
+    makeActor(windray?'Windray':'Bellhart',colors,
     windray?opponent.drawWindray:opponent.drawBellhart,166,164,94,151,1,-.06,3.38)
-  const prop=makeActor(windray?'Torn net':'Ferry bell',colors,
-    windray?opponent.drawTornNet:opponent.drawLooseBell,32,32,16,16,1,.12,.71)
-  const hart=windray?null:foe,bell=windray?null:prop
+  const prop=makeActor(dredger?'Sun link':windray?'Torn net':'Ferry bell',colors,
+    dredger?opponent.drawLink:windray?opponent.drawTornNet:opponent.drawLooseBell,32,32,16,16,1,.12,.71)
+  const hart=dredger||windray?null:foe,bell=hart&&prop
   prop.ground.scale.y=.5
   // The ferry surfaces only on a winning Full Combo. A reflected cutout
   // fits over the causeway's static water capture without another pass.
   let hull,ferry,mirror,drawFerry
-  if(!windray) {
+  if(hart) {
     const art=modules['haven/spriteFerry.js']
     drawFerry=art.drawFerry
     hull=createRaster(T,136,88,68,84,art.ferryColors)
@@ -195,10 +197,10 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       point(x+bx*v,y+by*v,z,c,opacity*.07)
     }
   }
-  const flight=windray?modules['haven/rayEffects.js'].createFlight({
-    T,camera,foe,prop,own,mesh,halo,createRaster,poseActor,point,lozenge,gleam,sweep
-  }):null
-  const lights=Array.from({length:windray?0:3},()=> {
+  const rig={T,camera,foe,prop,own,mesh,halo,createRaster,poseActor,point,lozenge,gleam,sweep}
+  const flight=dredger?modules['haven/dredgerEffects.js'].createBreach(rig):
+    windray?modules['haven/rayEffects.js'].createFlight(rig):null
+  const lights=Array.from({length:hart?3:0},()=> {
     const mat=own(new T.SpriteMaterial({map:halo,color:0x52f4dd,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
     const sprite=new T.Sprite(mat)
     sprite.renderOrder=4;group.add(sprite)
@@ -716,7 +718,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     count=0
     if(flight) {
       flight.update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming:view.upcoming,
-        liberated:view.liberated,brood:view.brood})
+        liberated:view.liberated,brood:view.brood,still:view.still,fury:view.fury,songMs:view.songMs})
       lastHit+=dt
       dive+=dt
     }
@@ -731,5 +733,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     for(const resource of resources)resource.dispose()
     resources.clear()
   }
-  return {update,strike,finish,reset,dispose}
+  // Expose only the visual state of the ending to the moving gate. A
+  // verified pair must earn its shared reveal together in finish().
+  function coda(){return {win:ending==='rescue',fullCombo,age:finishAge}}
+  return {update,strike,finish,reset,dispose,coda}
 }

@@ -98,13 +98,18 @@ dl{display:grid;grid-template-columns:1fr 2fr;row-gap:8px}
 dt{font-family:var(--mono);color:var(--gold)}
 dd{margin:0}
 #files input,#files select{width:100%;margin:8px 0}
-#scores{display:grid;margin:15px 0 18px;max-height:40vh;overflow:auto;border-bottom:1px solid var(--line)}
+#files #findScore{width:48%;margin:0 6px 0 auto}
+#findScore::placeholder{color:var(--dim);font-weight:400}
+#scores{display:grid;margin:15px 0 18px;max-height:max(320px,40vh);overflow:auto;border-bottom:1px solid var(--line)}
 #scores button{display:grid;gap:3px 10px;grid-template-columns:1fr auto;text-align:left;border-radius:0;border-top-color:var(--line);padding:10px}
+#scores button[aria-current=true]{background:#203341;box-shadow:inset 3px 0 var(--gold)}
+#scores button[aria-current=true]:hover{background:#263e4f}
 #scores strong{color:#fff5df;font:19px Georgia,serif;white-space:normal}
 #scores span{grid-column:1;color:var(--dim)}
 #scores time{grid-column:2;grid-row:1/3;align-self:center;color:var(--gold);font:14px var(--mono)}
 #files h2+p{margin-top:0}
 #report{color:var(--gold)}
+#report:empty{display:none}
 #report.error{color:var(--red)}
 #choices[hidden]~#load{display:none}
 #practice{width:520px;padding:20px 24px}
@@ -127,10 +132,11 @@ dd{margin:0}
   .tips{font-size:13px}
 }
 @media(max-height:740px){
-  #scores{max-height:44vh;margin:8px 0 12px}
+  #scores{max-height:max(265px,44vh);margin:8px 0 12px}
   #scores button{padding:5px 10px}
   #scores strong{font-size:17px}
   #files{padding:16px 20px}
+  #files h2+p{margin-bottom:4px;font-size:14px}
   body{grid-template-rows:68px 1fr 62px}
   #workspace{grid-template-rows:50px 58px 1fr 34px}
   aside{grid-template-rows:50px 1fr}

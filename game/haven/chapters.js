@@ -19,7 +19,8 @@ export function createChapters(session,name,mastery,storage=()=>localStorage) {
     session.activeKeeper=character??null
     const next=character?{
       story:mastery.storyFacts(character.enemies?.bellhart),
-      latch:mastery.storyFacts(character.enemies?.windray)
+      latch:mastery.storyFacts(character.enemies?.windray),
+      drum:mastery.storyFacts(character.enemies?.dredger)
     }:null
     const changed=switched || Object.keys(next??{}).some(k=>facts[k].freed!==next[k].freed ||
       facts[k].crossing!==next[k].crossing)

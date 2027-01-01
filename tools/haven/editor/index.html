@@ -164,14 +164,20 @@
     <dt>Space</dt><dd>Play or pause</dd><dt>A / G</dt><dd>Attack or guard</dd>
     <dt>1 – 7</dt><dd>Add note at cursor</dd><dt>Alt</dt><dd>Ignore grid while editing</dd>
     <dt>← / →</dt><dd>Step through grid</dd><dt>Wheel</dt><dd>Pan timeline</dd>
+    <dt>PgUp / PgDn</dt><dd>Previous / next phrase</dd>
     <dt>− / +</dt><dd>Zoom out / in</dd><dt>L</dt><dd>Loop on / off</dd>
     <dt>[ / ]</dt><dd>Mark loop in / out</dd><dt>Ctrl Z / Y</dt><dd>Undo / redo</dd>
   </dl>
   <p>Playtest starts at the cursor, or at the loop start when looping. It uses the game’s judge and rhythm lanes. Results stay in this window.</p>
 </dialog>
 <dialog id="files">
-  <div class="line"><h2>Open a score</h2><button aria-label="Close files" data-close><i data-icon="close"></i></button></div>
+  <div class="line">
+    <h2>Open a score</h2>
+    <input type="search" id="findScore" aria-label="Find a bundled score" aria-controls="scores" placeholder="Title, enemy, area or keys" autofocus>
+    <button aria-label="Close files" data-close><i data-icon="close"></i></button>
+  </div>
   <div id="scores" role="group" aria-label="Rhythm Haven scores"></div>
+  <p id="noScores" role="status" hidden>No matching scores. Try another search.</p>
   <h2>Local files</h2>
   <p>Choose a chart JSON, an osu!mania archive or an .osu file. Include the recording for songs outside Rhythm Haven. A recording alone starts a blank score.</p>
   <input id="file" aria-label="Local files" type="file" multiple accept=".json,.osu,.osz,.mp3,.wav,.ogg,.flac,.opus,.m4a">

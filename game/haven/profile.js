@@ -2,7 +2,7 @@
 // are written while inspecting a keeper, another weapon or a room guest.
 const instruments={all:'All marks',longsword:'Longsword',hammer:'Hammer',daggers:'Daggers'}
 const pages=Object.keys(instruments)
-const creatures={bellhart:'Bellhart',windray:'Windray'}
+const creatures={bellhart:'Bellhart',windray:'Windray',dredger:'Dredger'}
 const skills=[
   ['Speed','Landing close pairs of notes in quick succession.'],
   ['Accuracy','Timing across all notes, including missed notes and releases.'],
@@ -234,7 +234,7 @@ export function createProfile(ctx,root,{self,peer}){
     if(axis===-1)note.textContent=sheet.marks?'Select a skill for details. A dash means too few samples.':
       'Finish an encounter to trace a mark on the chart.'
     else if(axis===7&&!a&&section>1)note.textContent='Try the longsword to practise sustained notes and releases.'
-    else if(axis===6&&!a&&section===3)note.textContent='Try the hammer for chords. Daggers have too few per song.'
+    else if(axis===6&&!a&&section===3)note.textContent='Try the hammer for passages rich in chords.'
     else note.textContent=skills[axis][1]+(a?'':' Needs three examples in one run.')
   }
   function select(i){

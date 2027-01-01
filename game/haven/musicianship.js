@@ -2,17 +2,19 @@
 // Each instrument has one best whole performance per song. Never add a
 // seed to a key, or assemble an imaginary perfect run out of several tries.
 // Call on a confirmed campaign chart and the final, replayed judge events.
-const songs=['bellhart','windray']
+const songs=['bellhart','windray','dredger']
 const weapons=['longsword','hammer','daggers']
 const editions={
   bellhart:{duration:66000,finalImpact:55034,phrases:10,beatMs:500},
-  windray:{duration:79000,finalImpact:69007,phrases:12,beatMs:375}
+  windray:{duration:79000,finalImpact:69007,phrases:12,beatMs:375},
+  dredger:{duration:129000,finalImpact:119999,phrases:18,beatMs:60000/144}
 }
 // Version-one head, hold and simultaneous-attack counts. These also bound
 // every sample count accepted from device storage even if a save is damaged.
 const counts=[
   [90,6,4],[142,0,46],[141,0,1],
-  [214,6,6],[280,0,95],[317,0,1]
+  [214,6,6],[280,0,95],[317,0,1],
+  [408,14,25],[529,0,173],[535,1,1]
 ]
 const grades={perfect:10,great:8,good:5,miss:0}
 const [speed,precision,stamina,reading,coordination,technique,chords,holds]=[0,1,2,3,4,5,6,7]

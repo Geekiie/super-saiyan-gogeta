@@ -3,7 +3,7 @@ const compass=`<svg viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="c
   <path d="M30 1V13M1 30H13M30 59V47M59 30H47M17 43L26 26L43 17L34 34Z"/><path fill="currentColor" d="M43 17L34 34L26 26Z"/></svg>`
 const paper=`<svg viewBox="0 0 32 30" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6">
   <path d="M16 7C13 4 6 4 2 5V24Q12 22 16 26Q20 22 30 24V5C26 4 19 4 16 7V26M6 10L12 11M6 14L12 15M6 18L12 19M24 4V14L22 12L20 14V6"/></svg>`
-const names={dry:'The Dry Bell',latch:'Latch',tavern:'The Knotted Oar',mill:'Saffron Mill',dunlin:'Dunlin',alder:'Alder Run',resonator:'The sounding vault'}
+const names={drum:'The Chain Drum',dry:'The Dry Bell',latch:'Latch',tavern:'The Knotted Oar',mill:'Saffron Mill',dunlin:'Dunlin',alder:'Alder Run',resonator:'The sounding vault'}
 function text(el,value) {if (el.textContent!==value) el.textContent=value}
 function element(tag,value) {
   const el=document.createElement(tag)
@@ -99,11 +99,12 @@ export function createDunlinHud(ctx,root,story,actions) {
       partner:partner?'yes':'no',near:near?.id??''})) if(data[k]!==v) data[k]=v
     if (data.watching!==String(!!watching)) data.watching=String(!!watching)
     text(place,zone==='dunlin'&&player.x>32?'Reedwake Causeway':names[zone])
-    text(district,zone==='dry'?'Beneath the ferry landing':(zone==='dunlin'||zone==='latch'||zone==='alder'?'Floor 01':'Dunlin')+'  ·  '+watch)
+    text(district,zone==='drum'?'The Dry Bell':zone==='dry'?'Beneath the ferry landing':(zone==='dunlin'||zone==='latch'||zone==='alder'?'Floor 01':'Dunlin')+'  ·  '+watch)
     text($('.rh-journal small'),'Floor 01   /   '+(zone==='dunlin'?'Canal quarter':names[zone]))
-    text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':zone==='latch'?'The Windray ↗':'The Bellhart ↗')
+    text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':zone==='drum'?'The Dredger ↗':zone==='latch'?'The Windray ↗':'The Bellhart ↗')
     go.classList.toggle('rh-invite',invited)
     text(guide,zone==='resonator'?'Listen at the brass bench. The four bells carry a message.':
+      watching==='dredger'?'Your partner is fighting the Dredger beyond the sun wheel.':
       watching==='windray'?'Your partner is dueling at the east watch above Latch.':
       watching?'Your partner is dueling on the east causeway.':story.objective)
     text(hint,pad?'A':'E')

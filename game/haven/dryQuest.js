@@ -141,7 +141,8 @@ function sun(s,step){
     return page(step==='sent'?reply.sent+' The wheel flashes gold.':
       reply.note+' '+(s.encore?reply.tail:'Ring '+order(reply.code)+' at the east bells for a reply.'),
       step==='sent'&&option('under','Look under the wheel.',null,'under'),
-      step!=='sent'&&option('proof','Read the tally.',null,'under'))
+      step!=='sent'&&option('proof','Read the tally.',null,'under'),
+      option('drum','Walk through to the Chain Drum.',null,null,'drum'))
   }
   if(step==='ward'||step==='orchard')return page(requests[step].ask,
     option('back','Read both requests again.',null,'compare'),

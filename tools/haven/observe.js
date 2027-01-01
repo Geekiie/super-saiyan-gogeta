@@ -1,4 +1,4 @@
-// npm run haven, then node tools/haven/observe.js [--quick] [--walk | --windray].
+// npm run haven, then node tools/haven/observe.js [--quick] [--walk | --windray | --dredger].
 // Both clients stay in the shared world. Only the performer is given
 // synthetic timed inputs. For Windray, leave the spectator in Dunlin
 // until the live performance starts in a different district.
@@ -8,15 +8,17 @@ import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chart as bellhart } from '../../game/haven/bellhart.js'
 import { chart as windray } from '../../game/haven/windray.js'
+import { chart as dredger } from '../../game/haven/dredger.js'
 import { sites } from '../../game/haven/fieldCamera.js'
 import { windrayColors } from '../../game/haven/spriteWindray.js'
 
 const quick=process.argv.includes('--quick')
 const ray=process.argv.includes('--windray')
-const auto=ray||process.argv.includes('--walk')
-const chart=ray?windray:bellhart
-const site=ray?sites.latch:sites.dunlin
-const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(ray?'-windray':auto?'-walk':'')
+const lock=process.argv.includes('--dredger')
+const auto=ray||lock||process.argv.includes('--walk')
+const chart=lock?dredger:ray?windray:bellhart
+const site=lock?sites.drum:ray?sites.latch:sites.dunlin
+const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(lock?'-dredger':ray?'-windray':auto?'-walk':'')
 await mkdir(dir,{recursive:true})
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
@@ -31,7 +33,7 @@ const both=fn=>Promise.all(seats.map(({page},i)=>fn(page,i)))
 // Observe actual uploads from the deck without reading client state. A
 // healthy relay alone won't catch a renderer still bound to the causeway.
 function flightProbe({ruby,ice,gold}) {
-  const probe=window.flight={keeper:0,ray:0,net:0,school:0,attack:0,guard:0}
+  const probe=window.flight={keeper:0,ray:0,dredger:0,net:0,school:0,attack:0,guard:0}
   const gl=WebGL2RenderingContext.prototype
   const {texSubImage2D,bufferSubData}=gl
   gl.texSubImage2D=function(...args) {
@@ -39,6 +41,7 @@ function flightProbe({ruby,ice,gold}) {
       const width=args[4],height=args[5]
       if(width===168&&height===130)probe.keeper++
       if(width===166&&height===164)probe.ray++
+      if(width===208&&height===170)probe.dredger++
       if(width===44&&height===42)probe.school++
       if(width===32&&height===32) {
         // Ruby glass distinguishes the torn net from a 32px shadow map.
@@ -89,7 +92,7 @@ async function open(code) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
   // Measure starts from the actual audio source so the UI and judge can
   // be tested without accessing application state or rewriting the clock.
-  if(ray&&code)await page.addInitScript(flightProbe,{
+  if((ray||lock)&&code)await page.addInitScript(flightProbe,{
     ruby:[...Buffer.from(windrayColors.ruby,'hex')],
     ice:new Color(0x40baf9).toArray().map(Math.fround),
     gold:new Color(0xffb736).toArray().map(Math.fround)
@@ -108,6 +111,10 @@ async function open(code) {
       return (contextTime-when+offset)*1000+performance.now()-performanceTime
     }
   },chart.duration)
+  // Both guests previously returned a cup. The separate duet walk
+  // exercises the entire dungeon with completely empty saves.
+  if(lock)await page.addInitScript(name=>localStorage.setItem('haven.dry.1.'+name,
+    JSON.stringify({version:1,load:2,bridge:true,left:true,turn:true,answer:'ward'})),code?'Rowan':'Aster')
   await page.goto(url)
   await page.fill('#nickname',code?'Rowan':'Aster')
   if (code) {
@@ -185,7 +192,22 @@ try {
   const q=await open(room)
   await p.click('#haven-world')
   await both(page=>page.waitForSelector(town+'[data-zone=dunlin][data-partner=yes]'))
-  if(ray)await eastWatch(p)
+  if(lock){
+    for(const [i,x] of [-6.4,5.7,12,13].entries())await walk(p,i%2?'z':'x',x)
+    await p.keyboard.press('e')
+    await p.click('.rh-speech [data-choice=dry]')
+    await p.waitForSelector(town+'[data-zone=dry]')
+    await walk(p,'x',0)
+    await walk(p,'z',-25)
+    await p.keyboard.press('e')
+    await p.click('.rh-speech [data-choice=drum]')
+    await p.waitForSelector(town+'[data-zone=drum]')
+    await walk(p,'z',.06)
+    await walk(p,'x',-2)
+    await p.keyboard.press('c')
+    await p.waitForSelector('#rh-solo')
+    assert.equal(await p.textContent('.rh-song span'),chart.title)
+  }else if(ray)await eastWatch(p)
   else {
     await both(page=>page.click('#rh-return'))
     await both(page=>page.waitForSelector('#rh-solo'))
@@ -205,7 +227,11 @@ try {
       if (auto) {
         await q.waitForSelector(town+'[data-watching=true]',{timeout:45000})
         assert.match(await q.locator('#rh-return').textContent(),/Walk to watch/)
-        if(ray) {
+        if(lock){
+          assert.equal((await read(q)).zone,'dunlin')
+          assert.match(await q.textContent('.rh-guide'),/sun wheel/)
+          await shot(q,'notification')
+        }else if(ray) {
           assert.equal((await read(q)).zone,'dunlin')
           assert.match(await q.textContent('.rh-guide'),/east watch above Latch/)
           assert.equal(await q.evaluate(()=>window.flight.keeper),0)
@@ -213,12 +239,18 @@ try {
         }
         await q.click('#rh-return')
         await q.waitForSelector('.rh-route')
-        if(ray) {
+        if(lock){
+          await q.locator('.rh-route').filter({hasText:'The Chain Drum'}).waitFor()
+          await shot(q,'route')
+        }else if(ray) {
           await shot(q,'route')
           assert.match(await q.textContent('.rh-route'),/East watch/)
         }
         await q.waitForSelector(town+'[data-watching=true]',{timeout:60000})
-        if(ray) {
+        if(lock){
+          assert.equal((await read(q)).zone,'drum')
+          assert.match(await q.textContent('#rh-return'),/Dredger/)
+        }else if(ray) {
           const where=await read(q)
           assert.equal(where.zone,'latch')
           assert.notEqual(where.near,'windray')
@@ -249,11 +281,11 @@ try {
   await q.waitForSelector('.rh-journal')
   await q.keyboard.press('Escape')
   await q.waitForSelector(town+'[data-watching=true]')
-  if(ray) {
+  if(ray||lock) {
     await walk(q,'x',site.origin.x-1.6)
-    assert.notEqual((await read(q)).near,'windray','A second approach opened during the solo')
+    assert.notEqual((await read(q)).near,chart.id,'A second approach opened during the solo')
   }
-  await walk(q,'x',ray?18.6:39.3)
+  await walk(q,'x',lock?-4:ray?18.6:39.3)
   await notePositions('moving')
   assert.ok((await read(q)).watching==='true')
   assert.equal(await q.locator('.rh-play').isVisible(),false)
@@ -262,14 +294,23 @@ try {
     if(ray)await q.waitForFunction(()=>window.flight.attack>0)
     await p.click('#rh-stop')
   } else {
-    await p.waitForFunction(ms=>window.elapsed()>ms,ray?30115:12065,{timeout:45000})
+    await p.waitForFunction(ms=>window.elapsed()>ms,lock?32000:ray?30115:12065,{timeout:45000})
     await shot(q,'defense')
-    await p.waitForFunction(ms=>window.elapsed()>ms,ray?39850:24200)
+    await p.waitForFunction(ms=>window.elapsed()>ms,lock?51000:ray?39850:24200)
     await shot(q,'hold')
+    if(lock){
+      await shot(p,'still')
+      await p.waitForFunction(()=>window.elapsed()>97500,null,{timeout:54000})
+      await Promise.all([shot(p,'surge'),shot(q,'surge-observer')])
+    }
     await p.waitForFunction(ms=>window.elapsed()>ms,chart.finalImpact+490,{timeout:45000})
     await shot(q,'finisher')
     await p.waitForFunction(ms=>window.elapsed()>ms,chart.finalImpact+1670)
-    await shot(q,ray?'school':'crossing')
+    await shot(q,lock?'breach':ray?'school':'crossing')
+    if(lock){
+      await p.waitForFunction(()=>window.elapsed()>124600)
+      await Promise.all([shot(p,'mill'),shot(q,'mill-observer')])
+    }
     await p.waitForSelector('.rh-root #retry')
     assert.equal(await q.locator('.rh-root #retry').isVisible(),false)
   }
@@ -299,15 +340,15 @@ try {
   const [a,b]=seats
   const performanceEvents=packets=>packets.filter(m=>m.op==='performance')
   const wire=performanceEvents(b.rx)
-  const events=ray?wire.map(({action,kind,...event})=>{
+  const events=ray||lock?wire.map(({action,kind,...event})=>{
     assert.equal(kind,'scene')
-    assert.equal(event.id,'windray')
+    assert.equal(event.id,chart.id)
     assert.equal(event.version,chart.version)
     return {...event,kind:action}
   }):wire
   assert.deepEqual(events,performanceEvents(a.tx))
   assert.equal(performanceEvents(b.tx).length,0)
-  assert.ok(a.rx.some(m=>m.op==='travel' && m.speed>1 && (ray?m.zone==='latch'&&m.x>16:m.x>38)))
+  assert.ok(a.rx.some(m=>m.op==='travel' && m.speed>1 && (lock?m.zone==='drum':ray?m.zone==='latch'&&m.x>16:m.x>38)))
   assert.ok(b.rx.every(m=>['travel','performance'].includes(m.op)))
   assert.doesNotMatch(JSON.stringify(events),/score|combo|accuracy|audio|chart|inputs|seed|creator|title|artist|token/i)
   const count=events.filter(m=>m.kind==='strike').length
@@ -320,7 +361,19 @@ try {
   }
   assert.equal(await q.evaluate(()=>window.songs.length),0)
   assert.equal(await q.locator('#copy strong').textContent(),room)
-  const flight=ray?await q.evaluate(()=>window.flight):undefined
+  const flight=ray||lock?await q.evaluate(()=>window.flight):undefined
+  if(lock){
+    assert.ok(flight.dredger>0&&flight.keeper>0&&flight.attack>0,JSON.stringify(flight))
+    if(!quick){
+      for(const t of [49200,98000,123000])assert.ok(events.some(m=>Math.abs(m.ms-t)<1000))
+      assert.ok(flight.guard>0)
+    }
+    assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.codex.dredger.1.Rowan')),null)
+    await q.keyboard.press('j')
+    await q.waitForSelector('.rh-journal')
+    assert.doesNotMatch(await q.textContent('.rh-journal'),/A tooth of bronze|Sun in the millrace/)
+    for(const {sockets} of seats)assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
+  }
   if(ray) {
     assert.ok(flight.keeper>0&&flight.ray>0&&flight.attack>0,JSON.stringify(flight))
     if(quick)assert.equal(flight.net+flight.school,0)

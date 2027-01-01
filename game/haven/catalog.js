@@ -29,7 +29,22 @@ export const windray=Object.freeze({
   sha256Wav:'7f88bd502d6043ca004540fada5661afb98d5cb01c5f26a35488d6a06f92c009',
   sha256Ogg:'78520718a848152f9995f362296758944fd95b9fb7d8e2a7923cd73613c5b252'
 })
-export const encounters=Object.freeze([opening,windray])
+export const dredger=Object.freeze({
+  id:'dredger',version:1,name:'The Dredger',zone:'drum',landmark:'dredger',
+  title:'When the River Held Its Breath',keys:4,weapon:'longsword',duration:129000,finalImpact:119999,
+  chartModule:'haven/dredger.js',music:'haven/music/dredger.json',
+  sprite:'haven/spriteDredger.js',draw:'drawDredger',
+  terrain:'haven/drum.js',survey:'createDrumTerrain',
+  phraseStarts:Object.freeze([0,6675,13336,20002,26668,33334,40001,46669,53344,60025,66684,73314,
+    80018,86680,93232,100001,106694,113333]),
+  heads:Object.freeze({longsword:408,hammer:529,daggers:535}),
+  releases:Object.freeze({longsword:14,hammer:0,daggers:1}),
+  arranger:'haven/quantum.js',algorithmVersion:1,chartChecksum:'a3103deb',
+  sha256Chart:'65a9b846eaf60b91274497f65b948938d92fceaa510681f39334b37b659d3468',
+  sha256Wav:'49fbdc462094a054f69267075c6f029bd24d3f90467a9471ab19d6efa243766c',
+  sha256Ogg:'61b23241b3801b8578ce8fb8bb1f22fdd192b7a17e40f4487fa3499b823bc1cf'
+})
+export const encounters=Object.freeze([opening,windray,dredger])
 export function encounter(id,version) {
   return encounters.find(entry=>entry.id===id && entry.version===version)
 }

@@ -192,6 +192,11 @@ export function createHaven(ctx) {
       phase('ready')
       return prepare({chart,trial:true,pans:true,rehearsal,practice:rehearsal})
     }
+    const target=action==='return'?(ensemble.invitedId??id):id
+    if(target==='dredger'&&!explore.drumOpen){
+      if(ensemble.invitedId==='dredger')ensemble.decline()
+      return ctx.toast('Take the ferry lift and send a cup at the sun wheel to open the Chain Drum.')
+    }
     if (action==='watch') {
       const token=s.request={watch:id}
       s.selecting=true
@@ -201,11 +206,10 @@ export function createHaven(ctx) {
         s.selecting=false
         s.request=null
         phase('town')
-        if (!arrived) ctx.toast('The path is blocked. Follow the road east.')
+        if (!arrived) ctx.toast(id==='dredger'?'Follow the ferry lift down to the sun wheel.':'The path is blocked. Follow the road east.')
       })
     }
     phase('ready')
-    const target=action==='return'?(ensemble.invitedId??id):id
     if (action==='return' && !ensemble.invitedId && (s.selected?.local && s.tracks[0].chart.id===target||entry().chart.id===target))return
     refreshScore(target)
     select(0)
@@ -288,7 +292,8 @@ export function createHaven(ctx) {
   async function prepare(plan) {
     if (s.selecting || s.phase!=='ready') return
     if (observer.watching && !plan.pans && !plan.practice && !plan.replay) {
-      hud.status(observer.watching.id==='windray'?
+      hud.status(observer.watching.id==='dredger'?'Your partner is at the Chain Drum beyond the sun wheel.':
+        observer.watching.id==='windray'?
         'Your partner is fighting the Windray. Watch from the sea lookout or rehearse a phrase.':
         'Your partner is fighting the Bellhart. Watch at the east crossing or rehearse a phrase.')
       return
@@ -303,6 +308,7 @@ export function createHaven(ctx) {
       const [,arrived]=await Promise.all([prepared,plan.pans?explore.walkToPans():explore.walkToEncounter(s.tracks[0].chart.id)])
       if (!current()||s.request!==token) return
       if (!arrived)throw Error(plan.pans?'Move closer to the copper pans and try again.':
+        s.tracks[0].chart.id==='dredger'?'Send a cup at the Dry Bell’s sun wheel first.':
         s.tracks[0].chart.id==='windray'?'Follow the east stairs past the loft and try again.':
         'The path is blocked. Approach the east crossing on foot.')
       if (observer.watching && !plan.pans && !plan.practice && !plan.replay) {
@@ -366,7 +372,7 @@ export function createHaven(ctx) {
     const from=plan.start||0
     s.lead=from
     s.impact=plan.chart.finalImpact??plan.chart.duration
-    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.trial?2350:plan.loop||plan.pans?800:3200))
+    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.trial?2350:plan.loop||plan.pans?800:plan.chart.id==='dredger'?6400:3200))
     s.until=Math.max(s.until,s.impact+500)
     const pickup=Math.min(from,2000)
     const beginAt=at??performance.now()+Math.max(settings.approach+1200,2850)
@@ -406,13 +412,17 @@ export function createHaven(ctx) {
       s.finalPose=true
       const won=s.verdict?.verified?s.verdict.victory:judge.stats.hp>0 && judge.stats.stamina<=0
       const paired=s.verdict?.verified && won ? {paired:true,synchronized:s.verdict.synchronized,
-        fullCombo:s.verdict.personal.fullCombo && s.verdict.partner.fullCombo}:null
-      if(paired)s.until=Math.max(s.until,audio.position()-settings.audioOffset+3000)
+        fullCombo:s.verdict.personal?.fullCombo && s.verdict.partner?.fullCombo}:null
+      if(paired)s.until=Math.max(s.until,audio.position()-settings.audioOffset+(chart.id==='dredger'?6000:3000))
       actors.finish(won,judge.stats.hp>0,paired)
       observer.finish(won,judge.stats.hp>0,judge.stats.fullCombo)
       if (won) {
         bank.play('flash',{gain:settings.effects*.42,rate:.9})
-        if(chart.id==='windray') {
+        if(chart.id==='dredger'){
+          bank.play('crack',{gain:settings.effects*.45,delay:.18,rate:.72})
+          bell.play('vault',{gain:settings.effects*.39,delay:.84,rate:.78})
+          bell.play('shipbell',{gain:settings.effects*.38,delay:2.65,rate:.91})
+        }else if(chart.id==='windray') {
           bank.play('crack',{gain:settings.effects*.32,delay:.18,rate:1.42})
           bell.play('vault',{gain:settings.effects*.54,delay:.84,rate:1.52})
         }else{
@@ -617,7 +627,8 @@ export function createHaven(ctx) {
   function frame(dt,t) {
     ensemble.update(dt)
     cards.update(profile.isOpen)
-    observer.update(s.frozen?0:dt)
+    const songMs=active()?audio.position()-settings.audioOffset:s.phase==='results'?s.until:0
+    observer.update(s.frozen?0:dt,songMs)
     root.hidden=!!state.paused
     if (previousPad!==state.gamepad) {
       release()
@@ -628,6 +639,7 @@ export function createHaven(ctx) {
     audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
     let upcoming=null,elapsed=99
     if(s.phase==='ready' && !s.selecting && !ensemble.waiting && ensemble.invitedId &&
+        (ensemble.invitedId!=='dredger'||explore.drumOpen)&&
         !state.havenModal() && !entry().chart.local && entry().chart.id!==ensemble.invitedId){
       refreshScore(ensemble.invitedId)
       select(0)
@@ -673,10 +685,11 @@ export function createHaven(ctx) {
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
     const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
-      partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.judge?.stats.fullCombo??false,
+      partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
+        !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
       reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom,
-      elapsed,paused}
+      elapsed,paused,songMs}
     shaking*=Math.exp(-dt*16)
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
     if(s.plan?.pans) view.lesson={active:true,elapsed,phase:s.phase,paused,upcoming,

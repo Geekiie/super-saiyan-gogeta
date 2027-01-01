@@ -149,9 +149,83 @@ const windLeaves=[
     note:'Sivi, sail dyer of Latch   ·   Thread on linen'
   }
 ]
+const siltShadow={
+  name:'An empty plate',title:'The moving bank',plate:'Below the wheel',art:'silt-shadow',
+  image:'A jagged back rises from a pool of brass-coloured light under a stone arch.',
+  paragraphs:[
+    'The pilot told me to sound the bottom with an oar before I put my foot down. Where the chalk said twelve feet, I counted two.',
+    'I leaned on the blade. The bottom rolled over.'
+  ],
+  note:'Finish a duel at the chain drum in the Dry Bell to identify this creature.'
+}
+const siltLeaves=[
+  {
+    title:'The Dredger',plate:'The keeper of the bed',art:'dredger',
+    image:'The pale plates of a great sturgeon rise above the green water. Long whiskers trail from its shovel nose.',
+    paragraphs:['Every spring a single sturgeon clears the ferry channel. This year the mud came up to the first rung of the boarding ladder.'],
+    note:'When the River Held Its Breath'
+  },{
+    title:'The wet road',plate:'Beneath Dunlin',art:'cistern',
+    image:'A plan of the Dry Bell. Two side rooms flank a chain crossing on the path from the ferry lift to the sun wheel.',
+    paragraphs:[
+      'Ride down from the ferry landing. The intake lies west and the bells east. Line up the brass fish with the white mark and copy the three stamps.',
+      'Across the chain, look for the chalk above the stair. The drum is on the far side of the sun wheel.'
+    ],
+    note:'I keep this plan folded inside my hat. Everything else gets wet.'
+  },{
+    title:'Rings of bone',plate:'A lost scute',art:'scute',
+    image:'A pale ridged plate with thirteen growth lines rests beside a branching stem of pondweed.',
+    paragraphs:[
+      'I took one of the white shields for a piece of the old lock. A strand of pondweed had worked its roots into a crack.',
+      'Thirteen ridges run around the point. The newest one is so thin I had to hold the plate up to the light to catch it.'
+    ],
+    note:'The back of the shield is as smooth as the inside of an eggshell.'
+  },{
+    title:'Hold the beat',plate:'Turning upstream',art:'upstream',
+    image:'The sturgeon pitches up into a shaft of light, its warm fins spread over the black chain.',
+    paragraphs:[
+      'The drum sounds once a turn. Halfway through the song I lost it. All I could hear was a high thin voice, like someone singing into a bottle.',
+      'I kept time with my heel. By the time the low strings came back I was ready for them.'
+    ],
+    note:'Four beats to a bar   ·   144 BPM'
+  },{
+    title:'A bent tooth',plate:'The worn link',art:'pawl',
+    image:'A bent bronze tooth catches a steel link. The edges of the tooth shine on both sides.',
+    paragraphs:[
+      'A tooth bent round the chain. Every time the fish tried to turn, the whole weight of the drum came down on its back.',
+      'Both faces of the tooth are polished smooth. Someone, somewhere, has been turning this wheel the other way.'
+    ],
+    note:'Wait for the final chord. Strike the bronze.'
+  },{
+    title:'Across the bed',plate:'The mill answers',art:'grist',
+    image:'A waterwheel turns under a mill with a steep red roof. An ear of barley arches over the far bank.',
+    paragraphs:[
+      'Three taps rang up the shaft after the drum came loose. The last came back twice. The second time there was a wooden creak behind it.',
+      'I drew the mill the way I heard it. Someone on the far side is going to laugh at the size of that wheel.'
+    ],
+    note:'There was barley in the seam of the gate again this morning.'
+  },{
+    title:'Six breaths',plate:'The open iris',art:'daywheel',
+    image:'A ring of golden shutters opens like petals. Sunlight falls in a widening path across the water.',
+    paragraphs:[
+      'For six breaths the wheel above us opened. Each shutter threw a little crescent of daylight on the next.',
+      'I had forgotten what a shadow looked like under my own feet.'
+    ],
+    note:'Win with a full combo to see the far mill.'
+  },{
+    title:'The small hours',plate:'A child’s drawing',art:'nightshift',
+    image:'A wax drawing of the brass fish and its enormous parent, held together with a length of thread.',
+    paragraphs:[
+      '“Please tie the little one on very tight this time. She got as far as the second bend last night and I had to go in after her.”',
+      'The pilot kept this drawing. Under the fold she had written, “Half past two. Found him asleep on the intake. Both fish accounted for.”'
+    ],
+    note:'Tavi, aged eight   ·   Wax on the back of a watch bill'
+  }
+]
 const volumes={
   bellhart:{region:'Reedwake',unknown,leaves},
-  windray:{region:'Latch',unknown:seaShadow,leaves:windLeaves}
+  windray:{region:'Latch',unknown:seaShadow,leaves:windLeaves},
+  dredger:{region:'Dry Bell',unknown:siltShadow,leaves:siltLeaves}
 }
 const instruments={longsword:'Longsword',daggers:'Daggers',hammer:'Hammer'}
 const comma=n=>n.toLocaleString('en-US')
@@ -200,6 +274,10 @@ const wingCrest=`<svg viewBox="0 0 86 38" fill="none" stroke="currentColor" stro
  <path d="M43 5l3 6-3 6-3-6zM43 30L34 19Q19 17 4 4Q7 19 26 23L39 29L43 35L47 29L60 23Q79 19 82 4Q67 17 52 19ZM15 16l6 2M71 16l-6 2"/>
  <path d="M34 29l-5 4-4-3m27-1 5 4 4-3M32 13l2-3 2 3-2 3zm18 0 2-3 2 3-2 3z"/></svg>`
 
+const wheelCrest=`<svg viewBox="0 0 86 38" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <circle cx="43" cy="19" r="10"/><path d="M43 1v5m0 26v5m-18-18h5m26 0h5M30 6l4 4m18 18 4 4M30 32l4-4m18-18 4-4M43 12l3 5 4 2-4 2-3 5-3-5-4-2 4-2z"/>
+ <path d="M2 16q8-8 19 0m44 0q11-8 19 0M9 22q6-5 12 0l10 6m24 0 10-6q6-5 12 0M20 7l2 3 2-3-2-3zm42 0 2 3 2-3-2-3z"/></svg>`
+
 export function createCodex(ctx,root,progress) {
   const mastery=ctx.modules['haven/mastery.js']
   const style=document.createElement('style'),book=document.createElement('dialog')
@@ -244,7 +322,7 @@ export function createCodex(ctx,root,progress) {
   let artist
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let data,index,disposed=false,animation
-  const ids=Object.keys(volumes)
+  const ids=Object.keys(volumes).filter(id=>id!=='dredger'||ctx.modules['haven/spriteDredger.js'])
   const tabs=ids.map(id=>{
     const button=add('button','','',$('.rc-creatures'))
     button.type='button'
@@ -262,7 +340,7 @@ export function createCodex(ctx,root,progress) {
     index=Math.min(positions.get(id)??0,data.pages.length-1)
     for(const button of tabs)button.setAttribute('aria-pressed',String(button.dataset.id===id))
     $('.rc-left .rc-running span').textContent='Floor 01  ·  '+volumes[id].region
-    $('.rc-flourish').innerHTML=id==='windray'?wingCrest:crest
+    $('.rc-flourish').innerHTML=id==='dredger'?wheelCrest:id==='windray'?wingCrest:crest
     paint()
   }
   function change(delta) {
@@ -359,7 +437,7 @@ export function createCodex(ctx,root,progress) {
     owner.title=owner.textContent
     if (!book.style.getPropertyValue('--grain')) book.style.setProperty('--grain','url('+fibers()+')')
     book.showModal()
-    select(Object.hasOwn(volumes,id)?id:'bellhart')
+    select(ids.includes(id)?id:'bellhart')
     exit.focus({preventScroll:true})
   }
   function stop() {
