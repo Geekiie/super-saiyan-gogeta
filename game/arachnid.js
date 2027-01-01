@@ -396,6 +396,7 @@ function buildAnimal(T, scene,close=false,contacts) {
           to.copy(target).add(lead)
           leg.weight=from.distanceTo(to)
           leg.rate=max(2.6,min(11,speed*2.8))
+          leg.stride=(leg.stride||0)+1
           leg.step=0
         }
         if (leg.step<1) {

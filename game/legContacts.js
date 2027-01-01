@@ -103,12 +103,12 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
   // and a wall toe curls over onto the floor or ceiling.
   function plant(leg,anchor,toe,lift,free,out) {
     const margin=.026
-    const contact=leg.contact??={pos:v(),n:v(),from:v(),start:v(),goal:v(),end:v(),on:false,step:1}
+    const contact=leg.contact??={pos:v(),n:v(),from:v(),start:v(),goal:v(),end:v(),on:false}
     world(hip,anchor)
     world(p,toe)
     p.addScaledVector(up,-lift*scale)
-    const moving=leg.step<1
-    const stride=moving && leg.step<contact.step && !reset && contact.on
+    // A complete stride can pass in one frame on a slow device.
+    const stride=leg.stride!==contact.stride && !reset && contact.on
     // Pick one landing point at liftoff. Recasting every frame would make
     // the foot snap between perpendicular surfaces while crossing an edge.
     if (stride || !contact.on || free || reset) {
@@ -147,7 +147,7 @@ export function createLegContacts(T,surfaces=[],heightAt=()=>3.15) {
       }
     }
     contact.on=!free
-    contact.step=leg.step
+    contact.stride=leg.stride
     const t=leg.step*leg.step*(3-2*leg.step)
     contact.pos.lerpVectors(contact.from,contact.goal,t)
     contact.n.lerpVectors(contact.start,contact.end,t).normalize()
