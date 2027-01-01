@@ -17,6 +17,11 @@ function at(p,d) {return {x:p.x+p.dx*d,y:p.y+p.dy*d,z:p.z+p.dz*d}}
 export function trace(p,length,target,radius,obstacles) {
   let distance = p.dy < 0 ? Math.min(length, -p.y/p.dy) : length
   const flat = p.dx*p.dx + p.dz*p.dz
+  if (flat > .000001) {
+    const dot = p.x*p.dx+p.z*p.dz
+    const wall = (Math.sqrt(dot*dot+flat*Math.max(0,18.3**2-p.x*p.x-p.z*p.z))-dot)/flat
+    distance = Math.min(distance,wall)
+  }
   for (const b of obstacles) {
     const t = ((b.x-p.x)*p.dx+(b.z-p.z)*p.dz) / (flat || 1)
     if (t <= 0 || t > distance + b.r || p.y + p.dy*t > (b.r >= .8 ? 8.8 : b.r === .45 ? 6 : 3)) continue
@@ -63,7 +68,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       toast('Respawned · Shielded for 1.5s')
     }
     if (knockedOut && v.other) {
-      energy.burst({...v.other, y:v.other.y+1.1},0xffc420)
+      energy.burst({...v.other, y:v.other.y+1.1},0xffc420,'ko')
       v.remote = null
       sound.play('result')
       toast(`${v.other.name} knocked out`)
@@ -158,7 +163,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       case 'result': {
         const won = m.winner === self.slot, tie = m.winner == null
         const end = state.clash?.point
-        if (end) energy.burst(end,0xffe158)
+        if (end) energy.burst(end,0xffe158,'ko')
         if (!won && v.other) {
           const d = ray(v.other)
           movement.shove(d.dx,d.dz,tie?2:7,d.dy+.14)
@@ -171,10 +176,13 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       }
     }
   }
+  function impact(kind,point,remote,level=1) {
+    energy.burst(point,colors[kind],kind,level)
+    sound.play(kind==='punch'?'hit':'explosion',remote,kind,level)
+  }
   function hit(kind,p,point) {
     v.landed=0
-    sound.play('hit')
-    energy.burst(point,colors[kind])
+    if (kind==='punch') impact(kind,point,false)
     send({type:'hit',kind,dx:p.dx,dy:p.dy,dz:p.dz})
   }
   function tickAction(a,p,target,remote,dt) {
@@ -207,10 +215,16 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     const duration = level === 10 ? 2.85 : .53 + level*.14
     const r=trace(path,48,target,radius,obstacles)
     a.end=r.point
-    if (!remote && a.fireAge >= a.next && a.fireAge >= .1 && (r.hit || r.blocked)) {
-      if (r.hit) hit(a.kind,path,r.point)
-      else energy.burst(r.point,colors[a.kind])
-      a.next=a.fireAge+.26
+    if (a.fireAge >= .1 && (r.hit || r.blocked)) {
+      if (!remote && r.hit && a.fireAge >= a.next) {
+        hit(a.kind,path,r.point)
+        a.next=a.fireAge+.26
+      }
+      if (a.fireAge >= (a.burstAt || 0) || a.lastHit !== !!r.hit) {
+        impact(a.kind,r.point,remote,level)
+        a.burstAt = a.fireAge+.5
+        a.lastHit = !!r.hit
+      }
     }
     if (a.fireAge > (remote ? 6.5 : duration)) {
       if (!remote) {send({type:'stop'}); v.cooldown=.24}
@@ -261,7 +275,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       Object.assign(ball,r.point)
       if (r.hit || r.blocked || ball.age>2) {
         if (r.hit && !ball.remote) hit('ki',ball,r.point)
-        else if (ball.age<=2) energy.burst(r.point,colors.ki)
+        if (r.hit || r.blocked) impact('ki',r.point,ball.remote)
         v.balls.splice(i,1)
       }
     }

@@ -196,8 +196,14 @@ export function createEnergy(T, scene, camera) {
         b.x=0
         b.y=-.12
       }
-      const s=min(zoom*(full?.18:.095+.038*power),max(.011,radius/b.d))
-      stream(a,b,tube,s,colors,kind)
+      // A travelling beam starts at the palms. Blend out of that point
+      // before drawing a full-width tip (especially close to the eyes).
+      const extend=clash ? 1 : smoothstep(hypot(end.x-user.x,end.y-user.y-1.65,end.z-user.z),.63,1.7)
+      b.x=lerp(a.x,b.x,extend)
+      b.y=lerp(a.y,b.y,extend)
+      b.d=lerp(a.d,b.d,extend)
+      const s=min(zoom*(full?.18:.095+.038*power),max(.011,radius/b.d))*extend
+      if (extend>.01) stream(a,b,tube,s,colors,kind)
       if (!clash) {
         orb(b,s,colors,.88)
         sparks(b,s,colors,null,13)
@@ -226,9 +232,87 @@ export function createEnergy(T, scene, camera) {
     }
   }
 
-  function burst(point,color=0xffbd18) {
+  const dust = new T.Color(0xc68f6a), smoke = new T.Color(0x584768)
+  function burst(point,color=0xffbd18,kind='punch',level=1) {
     if (bursts.length>=8) bursts.shift()
-    bursts.push({ point:v.copy(point).clone(), colors:[new T.Color(color),white], age:0 })
+    const power=max(1,min(10,level))
+    const size=kind==='punch' ? .22 : kind==='ki' ? .43 : kind==='ko' ? 2.3 : .71+beamRadius(power)*1.03
+    const duration=kind==='punch' ? .26 : kind==='ki' ? .42 : kind==='ko' ? .96 : .56+.028*power
+    const colors=palette[kind] ?? [new T.Color(color),kind==='ko' ? palette.ki[1] : white]
+    bursts.push({ point:v.copy(point).clone(), colors, age:0, size, duration, kind })
+  }
+
+  function wave(p,r,tint,fade,jagged,flat=1) {
+    let prev=radial(p,0,r)
+    for(let j=1;j<=40;j++) {
+      const angle=tau*j/40
+      const edge=radial(p,angle,r*(jagged && j%2 ? 1.12+.11*sin(j*5.8+time*27) : 1))
+      edge.y=lerp(p.y,edge.y,flat)
+      const width=r*fade*.034
+      line(prev,edge,width,width,tint,fade)
+      line(prev,edge,width*.35,width*.35,white,fade)
+      prev=edge
+    }
+  }
+
+  function explosion(hit,k) {
+    const {point,kind,size,colors}=hit
+    const p=project(point)
+    // Impact at our own chest is normally below or behind the near plane.
+    // Keep the flash low in the view, leaving the crosshair visible.
+    if (camera.position.distanceToSquared(point)<.68) {
+      p.d=.52
+      p.x=0
+      p.y=-.26*zoom
+    }
+    if(p.d<=.04) return
+    const small=kind==='punch' || kind==='ki'
+    const r=min(zoom*(small ? .16 : .265),max(small ? .016 : .028,size/p.d))
+    p.d=max(p.d*.55,p.d-.39)
+    const front=1-(1-k)**3
+    const fade=1-smoothstep(k,.22,1)
+    const galick=kind==='galick', kame=kind==='kame', star=kind==='masenko' || kind==='ko'
+    const ground=point.y<.45
+    const origin=ground ? { ...p, y:p.y+r*.36*front } : p
+    if(ground && kind!=='punch') {
+      wave(p,r*(.45+1.72*front),colors[1],fade,false,.23)
+      for(let i=0;i<8;i++) {
+        const u=i/7*2-1
+        const puff={x:p.x+r*u*(.8+front),y:p.y+r*k*(.31+.13*sin(i*6.9)),d:p.d}
+        disc(puff,r*(.23+.29*k+.06*sin(i*9)),dust,fade*.72,0)
+      }
+    }
+    const shell=r*(.31+1.38*front)
+    wave(origin,shell,colors[0],fade,galick)
+    if(kame || kind==='ko') {
+      wave(origin,shell*.78,colors[1],fade,false)
+      wave(origin,shell*1.22,colors[0],fade*.65,false,.73)
+    }
+    if(!small) {
+      // Fragments peel off an irregular corona, rise and cool to smoke.
+      for(let i=0;i<11;i++) {
+        const angle=i*2.4+.23*k
+        const puff=radial(origin,angle,r*front*(.69+.26*sin(i*73)))
+        puff.y+=r*k*k*(.51+.44*cos(i*8))
+        const width=r*(.22+.14*sin(i*16)+k*.21)
+        disc(puff,width*1.45,smoke,fade*.66,0)
+        disc(puff,width,colors[i%2],fade*.91,fade*.21)
+      }
+    }
+    if (star || galick || kind==='ki') {
+      const rays=star ? 8 : galick ? 13 : 5
+      for(let i=0;i<rays;i++) {
+        const a=tau*i/rays+(galick ? k*.46 : .13)
+        const width=r*.17*fade
+        const tip=radial(origin,a,r*(i%2 ? .88 : 1.53)*(.52+front))
+        line(origin,tip,width,0,colors[0],fade)
+        line(origin,tip,width*.48,0,white,fade)
+      }
+    }
+    if(galick && k<.6) arc(origin,shell*.74,colors[1],-k*8,5.1,.31)
+    sparks(origin,r,colors,k,small ? 14 : 30)
+    const heat=1-smoothstep(k,.07,.64)
+    if (heat>0) orb(origin,r*(.54+.48*front)*heat,colors,heat)
   }
 
   function update(dt,t,view) {
@@ -263,20 +347,10 @@ export function createEnergy(T, scene, camera) {
       orb(p,r,palette.ki)
     }
     for(let i=bursts.length-1;i>=0;i--){
-      const hit=bursts[i], k=hit.age/.29
+      const hit=bursts[i], k=hit.age/hit.duration
       hit.age+=dt
       if(k>=1){ bursts.splice(i,1); continue }
-      const p=project(hit.point)
-      if(p.d<=.04) continue
-      const r=min(.21,max(.024,.235/p.d))
-      // Collision points can be inside a fighter. Draw the contact flash on
-      // the facing surface so the torso doesn't hide it.
-      p.d=max(p.d*.55,p.d-.38)
-      sparks(p,r,hit.colors,k,20)
-      if (k<.61) {
-        arc(p,r*(.44+k*2.4),hit.colors[0],0,tau,.04)
-        orb(p,r*(1-k*1.6),hit.colors,1-k)
-      }
+      explosion(hit,k)
     }
     mesh.visible=count>0
     if (!count) return
