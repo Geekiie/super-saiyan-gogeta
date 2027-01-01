@@ -44,6 +44,7 @@ export function createNight(ctx,movement,firstPerson) {
   const boxes=state.nightBoxes=[...map.boxes,...furnishings.boxes,...stations.boxes]
   const ai=modules['stalker.js'].createStalker(boxes)
   const animal=modules['arachnid.js'].createArachnid(T,scene)
+  const body=new T.Vector3(),orientation=new T.Euler()
   const scare=modules['arachnid.js'].createScare(T,scene,camera)
   const workers=modules['workerModel.js'].createWorkers(T,scene,camera)
   const screens=modules['hologram.js'].createHolograms(T,scene)
@@ -113,7 +114,7 @@ export function createNight(ctx,movement,firstPerson) {
     remoteLight=data.light!==false
     remoteCrouch=!!data.crouch
     if (host() && data.use===s.stage && data.round===s.round && partner) interact(partner,self)
-    if (!(data.round>s.round || (data.round===s.round && (!host() || data.stage>s.stage)))) return
+    if (host() || data.round<s.round) return
     if (!Number.isInteger(data.stage) || data.stage<0 || data.stage>6 ||
         ![data.elapsed,data.catches].every(Number.isFinite) ||
         ![data.down,data.returns].every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite))) return
@@ -132,10 +133,26 @@ export function createNight(ctx,movement,firstPerson) {
         s.down[i]=Math.max(0,s.down[i]-dt)
         if (!s.down[i]) s.returns[i]++
       }
-      const players=[self,partner].filter(p=>p && !s.down[p.slot])
+      const players=[self,partner].filter(p=>p && !s.down[p.slot] && t>=(s.protectedUntil?.[p.slot]||0))
       const {spider,caught}=s.stage>=2 && s.stage<6 ? ai.update(dt,t,s.stage,players,s.mind) : {spider:null}
       s.spider=spider
-      if (caught!=null) {s.down[caught]=5;s.catches++;lastSent=-Infinity}
+      if(spider) {
+        // The root follows the surface under the feet. Offset the body into
+        // the room so the same hit volume works upside down and on a wall.
+        body.set(0,.72,.05).applyEuler(orientation.set(spider.tilt,spider.yaw,spider.roll||0,'YXZ'))
+        body.x+=spider.x
+        body.y+=spider.y
+        body.z+=spider.z
+        for(const p of players) {
+          const dy=Math.max(0,p.y-body.y,body.y-p.y-(p.crouch?1.17:1.8))
+          const touches=Math.hypot(body.x-p.x,body.z-p.z,dy*1.7)<1.3 && ai.visible(body,p)
+          if(p.slot!==caught && !touches) continue
+          s.down[p.slot]=5
+          s.catches++
+          ;(s.protectedUntil??=[0,0])[p.slot]=t+6.5
+          lastSent=-Infinity
+        }
+      }
     }
     if (channel.peer && performance.now()-lastSent>75) {
       const {round,stage,elapsed,down,returns,catches,spider}=s
