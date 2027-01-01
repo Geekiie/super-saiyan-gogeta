@@ -76,8 +76,8 @@ export function createHud(ctx,parent,actions) {
     <div class="rh-vitals">
       <div><span>Bell keeper</span><b></b><i></i></div>
       <div><span>The Bellhart</span><b></b><i></i></div>
+      <output class="rh-count" aria-live="off"></output>
     </div>
-    <div class="rh-count"></div>
     <div class="rh-hint" hidden></div>
     <div class="rh-foot"><span></span><small></small><button id="rh-last" hidden>Finish take</button><button id="rh-stop">Return</button><div><i></i></div></div>
   </div>

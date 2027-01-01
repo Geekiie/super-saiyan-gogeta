@@ -119,7 +119,18 @@ body:has(.rh-results:not([hidden])) #update.in-game small {display:inline;margin
 .rh-vitals i,.rh-vitals div:after {height:.4em;margin-top:.5em}
 .rh-vitals div:after {content:'';position:absolute;inset:auto 0 0;background:#161929cf;box-shadow:0 0 0 1px #272134,0 0 0 2px #f9dfad91}
 .rh-vitals div+div i {background:#ffbe75;transform-origin:100% 50%}
-.rh-count {position:absolute;top:32%;left:60%;width:15%;text-align:center;font:italic 8vh/1 Georgia;color:#fff3cb;text-shadow:0 2px 8px #090e20}
+.rh-count {
+  position:absolute;left:50%;top:50%;translate:-50% -50%;display:grid;place-items:center;
+  width:1.83em;aspect-ratio:1;isolation:isolate;color:#fff3cb;
+  font:700 clamp(16px,min(2.42vw,4.5vh),44px)/1 Barlow,sans-serif;font-variant-numeric:tabular-nums;
+  filter:drop-shadow(0 .08em .12em #09122599)
+}
+.rh-count:empty{display:none}
+.rh-count:before,.rh-count:after {
+  content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background:linear-gradient(#ffeda9,#c99752 50%,#f8e6b4)
+}
+.rh-count:after{inset:max(2px,.08em);background:#0b1b30}
 .rh-hint {position:absolute;left:46%;right:3vw;top:13%;padding:.6em 1em;text-align:center;
  font-size:1.08em;background:linear-gradient(90deg,transparent,#091525e8 10% 90%,transparent);text-shadow:0 1px 3px #020914}
 .rh-foot {position:absolute;bottom:4%;left:46%;right:3vw;gap:1.2em;text-shadow:0 1px 4px #000;letter-spacing:.04em}
@@ -150,13 +161,14 @@ body:has(.rh-results:not([hidden])) #update.in-game small {display:inline;margin
  .rh-brand{margin-bottom:1.8em}
  .rh-detail{letter-spacing:.04em}
  .rh-vitals,.rh-foot,.rh-stats{font-size:11px}
- .rh-vitals {flex-direction:column;align-items:stretch;gap:1em;top:3%}
+ .rh-vitals {flex-direction:column;align-items:stretch;gap:1em;top:3%;padding-left:36px}
+ .rh-count{left:15px;font-size:16px}
  .rh-vitals div {width:100%}
  .rh-stats{flex-direction:column;align-items:flex-start;justify-content:space-evenly}
  .rh-stats span:last-child{text-align:left}
  .rh-stats span{font-size:9px}
  .rh-stats b{display:inline;font-size:11px}
- .rh-hint{top:16%;font-size:12px}
+ .rh-hint{top:max(16%,3% + 65px);font-size:12px}
  .rh-foot{gap:.65em;flex-wrap:wrap}
  .rh-foot span{width:100%}
  .rh-foot small{margin-left:0;margin-right:auto}
