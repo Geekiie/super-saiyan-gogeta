@@ -7,7 +7,15 @@ export function createKartItems(T,scene,track,boxes) {
   const basic=new T.MeshBasicMaterial()
   const enamel=new T.MeshPhongMaterial({vertexColors:true,emissive:0x151125,shininess:45,specular:0x604867})
   const dummy=new T.Object3D(),color=new T.Color(),batches=[]
-  const pickups=boxes.map(box=>({...track.at(box.dist,box.side),hidden:box.hidden,age:1}))
+  // Draw each effect in road-local coordinates. Precompute the stationary
+  // pickup frames and reuse a single temporary matrix for moving effects.
+  const moving=new T.Matrix4(),orientation=new T.Euler()
+  let surface=moving
+  function frame({dist,side,air=0},matrix=moving) {
+    const {x,y=0,z,yaw=0,pitch=0,roll=0}=track.at(dist,side)
+    return matrix.makeRotationFromEuler(orientation.set(pitch,yaw,roll,'YXZ')).setPosition(x,y+air,z)
+  }
+  const pickups=boxes.map(box=>({frame:frame(box,new T.Matrix4()),hidden:box.hidden,age:1}))
   function batch(geometry,capacity,material=basic) {
     const mesh=new T.InstancedMesh(geometry,material,max(1,capacity))
     mesh.frustumCulled=false
@@ -21,7 +29,7 @@ export function createKartItems(T,scene,track,boxes) {
       dummy.rotation.set(pitch,yaw,roll,'YXZ')
       dummy.scale.set(sx,sy,sz)
       dummy.updateMatrix()
-      mesh.setMatrixAt(mesh.count,dummy.matrix)
+      mesh.setMatrixAt(mesh.count,dummy.matrix.premultiply(surface))
       mesh.setColorAt(mesh.count++,color.setHex(tint))
     }
   }
@@ -119,28 +127,29 @@ export function createKartItems(T,scene,track,boxes) {
   function update(dt,t,racers=[],mines=[],pulses=[]) {
     for(const mesh of batches)mesh.count=0
     for(let i=0;i<pickups.length;i++) {
-      const p=pickups[i], {x,z,yaw}=p, phase=t*3.7+i*2.1
+      const p=pickups[i],phase=t*3.7+i*2.1
+      surface=p.frame
       const y=1.07+.116*sin(phase)
       if(boxes[i].hidden && !p.hidden)p.age=0
       p.hidden=boxes[i].hidden
       if(!p.hidden) {
-        cell(white,x,y,z,1,1,1,yaw+2.27*t+i*.43,.104*sin(phase),.12*cos(phase))
-        shadow(ink,x,.044,z,.66,.66,1,0,-h)
-        ring(cyan,x,.056,z,.544,.544,.544,0,h)
-        glow(cyan,x,y,z,.754,.826,.754)
-        ring(gold,x,y,z,.806,.806,.806,phase*.55,h+.51)
+        cell(white,0,y,0,1,1,1,2.27*t+i*.43,.104*sin(phase),.12*cos(phase))
+        shadow(ink,0,.044,0,.66,.66,1,0,-h)
+        ring(cyan,0,.056,0,.544,.544,.544,0,h)
+        glow(cyan,0,y,0,.754,.826,.754)
+        ring(gold,0,y,0,.806,.806,.806,phase*.55,h+.51)
         for(let j=0;j<3;j++) {
           const a=phase+j*tau/3, size=.047+.035*sin(phase*3+j)
-          diamond(j?white:gold,x+.86*cos(a),y+.61*sin(a*2),z+.86*sin(a),size,size*2.23,size,a)
+          diamond(j?white:gold,.86*cos(a),y+.61*sin(a*2),.86*sin(a),size,size*2.23,size,a)
         }
       }
       if(p.age<.56) {
         const k=p.age/.56,fade=1-k
         const r=.65+2.2*(1-fade**3)
-        if(k<.68)ring(white,x,.12+k,z,r,r,r,0,h)
+        if(k<.68)ring(white,0,.12+k,0,r,r,r,0,h)
         for(let j=0;j<18;j++){
           const a=j*2.4, len=r*(.71+.34*sin(j*76)),size=fade*(.115+.043*cos(j*37))
-          diamond(colors[j%5],x+len*cos(a),1+k*(4+3*sin(j*63))-3*k*k,z+len*sin(a),
+          diamond(colors[j%5],len*cos(a),1+k*(4+3*sin(j*63))-3*k*k,len*sin(a),
             size,size*1.98,size*.74,a+9*k,12*k,2*a)
         }
         p.age+=dt
@@ -148,39 +157,40 @@ export function createKartItems(T,scene,track,boxes) {
     }
     for(const k of racers) {
       if(!k || !(k.shield>0 || k.stun>0)) continue
-      const {x,z,yaw}=track.at(k.dist,k.side)
+      surface=frame(k)
       if(k.shield>0) {
         const tint=k.shield<1 && sin(t*26)>0?gold:cyan
         const r=1.64+.046*sin(t*9)
-        glow(tint,x,.86,z,r,r*.86,r)
-        for(let j=0;j<2;j++)ring(j?white:tint,x,.84,z,r*.985,r*.985,r*.42,
-          yaw+t*2.1+PI*j,h+.458)
+        glow(tint,0,.86,0,r,r*.86,r)
+        for(let j=0;j<2;j++)ring(j?white:tint,0,.84,0,r*.985,r*.985,r*.42,
+          t*2.1+PI*j,h+.458)
       }
       if(k.stun>0) {
         for(let i=0;i<5;i++) {
           const a=t*7+i*tau/5
-          star(i%2?white:gold,x+.762*cos(a),1.98+.187*sin(a*2),z+.762*sin(a),
-            .225,.225,.225,yaw,0,a)
+          star(i%2?white:gold,.762*cos(a),1.98+.187*sin(a*2),.762*sin(a),
+            .225,.225,.225,0,0,a)
         }
       }
     }
     for(const m of mines) {
-      const {x,z}=track.at(m.dist,m.side), blink=sin(t*21)>0
-      mine(white,x,0,z,1,1,1,t*2.6)
-      ring(blink?0xff304a:gold,x,.066,z,.846,.846,.846,0,h)
-      diamond(blink?white:0xff1235,x,.537,z,.238,.153,.238,t*3)
+      surface=frame(m)
+      const blink=sin(t*21)>0
+      mine(white,0,0,0,1,1,1,t*2.6)
+      ring(blink?0xff304a:gold,0,.066,0,.846,.846,.846,0,h)
+      diamond(blink?white:0xff1235,0,.537,0,.238,.153,.238,t*3)
     }
     for(const pulse of pulses) {
-      const {x,z}=track.at(pulse.dist,pulse.side)
+      surface=frame(pulse)
       const r=pulse.radius
       if(!(r>0))continue
-      ring(blue,x,.172,z,r,r,.5,0,h)
-      ring(white,x,.24,z,r*.973,r*.973,.46,0,h)
-      ring(cyan,x,.18,z,r*.899,r*.899,.44,0,h)
-      let px=x+r,pz=z
+      ring(blue,0,.172,0,r,r,.5,0,h)
+      ring(white,0,.24,0,r*.973,r*.973,.46,0,h)
+      ring(cyan,0,.18,0,r*.899,r*.899,.44,0,h)
+      let px=r,pz=0
       for(let j=1;j<=64;j++) {
         const a=j*tau/64,side=j%2?.14+.069*sin(t*39+j*74):0
-        const nx=x+r*(1+side)*cos(a),nz=z+r*(1+side)*sin(a)
+        const nx=r*(1+side)*cos(a),nz=r*(1+side)*sin(a)
         const dx=nx-px,dz=nz-pz
         arc(j%3?cyan:white,(px+nx)/2,.41,(pz+nz)/2,.092,.136,Math.hypot(dx,dz)+.04,Math.atan2(dx,dz))
         px=nx;pz=nz

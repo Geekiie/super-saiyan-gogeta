@@ -206,7 +206,7 @@ export function createKartHud(state,curve) {
       <div class="title">Sunbreak <em>GP</em></div>
       <div class="tile row"><kbd data-key="go"></kbd><span id="ready"></span></div>
     </div>
-    <div id="hints" class="center">${['Steer','Brake','Drift','Boost','Reset'].map(key=>`<span><kbd data-key="${key}"></kbd>${key}</span>`).join('')}</div>
+    <div id="hints" class="center">${['Steer','Brake','Drift','Jump','Boost','Reset'].map(key=>`<span><kbd data-key="${key}"></kbd>${key}</span>`).join('')}</div>
     <div id="result" hidden><div class="card">
       <div class="check"></div><div class="track">Sunbreak GP</div>
       <div id="title" class="title"></div>
@@ -225,8 +225,8 @@ export function createKartHud(state,curve) {
     if(!visible) return
     if(pad!==!!state.gamepad) {
       pad=!!state.gamepad
-      const labels=pad ? {go:'RT',Steer:'LS',Brake:'LT',Drift:'A',Boost:'X',Reset:'Y',again:'A',item:'RB'}
-        : {go:'W',Steer:'A/D',Brake:'S',Drift:'Space',Boost:'Shift',Reset:'R',again:'Enter',item:'E'}
+      const labels=pad ? {go:'RT',Steer:'LS',Brake:'LT',Drift:'A',Jump:'LB',Boost:'X',Reset:'Y',again:'A',item:'RB'}
+        : {go:'W',Steer:'A/D',Brake:'S',Drift:'Space',Jump:'Q',Boost:'Shift',Reset:'R',again:'Enter',item:'E'}
       for(const key of keys) set(key,labels[key.dataset.key])
     }
     const best=d.best==null?'--:--.--':fmt(d.best)

@@ -4,22 +4,25 @@ const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x))
 const fraction=x=>x-Math.floor(x)
 function grid(slot) {
   return {dist:0,side:slot?2:-2,speed:0,angle:0,steer:0,drift:false,boost:false,
-    slip:0,nitro:1,turbo:0,charge:0,hit:0,pad:-1,lapTime:0,best:null}
+    slip:0,nitro:1,turbo:0,charge:0,hit:0,pad:-1,lapTime:0,best:null,air:0,vy:0,jumpWait:0}
 }
 
 // Arc length keeps both the lap clock and steering independent of spline spacing.
-function circuit(curve) {
+function circuit(curve,sample) {
   const length=curve.getLength()
   const n=Math.ceil(length*2)
   const path=Array.from({length:n},(_,i)=>{
-    const p=curve.getPointAt(i/n),d=curve.getTangentAt(i/n)
-    return {x:p.x,z:p.z,yaw:Math.atan2(-d.x,-d.z)}
+    const dist=i*length/n,p=sample(dist),right=sample(dist,1)
+    return {...p,dx:right.x-p.x,dy:right.y-p.y,dz:right.z-p.z}
   })
   function at(dist,side=0) {
     const u=fraction(dist/length)*n,i=Math.floor(u),k=u-i
     const a=path[i],b=path[(i+1)%n]
     const yaw=a.yaw+wrap(b.yaw-a.yaw)*k
-    return {x:a.x+(b.x-a.x)*k+side*Math.cos(yaw),z:a.z+(b.z-a.z)*k-side*Math.sin(yaw),yaw}
+    return {x:a.x+(b.x-a.x)*k+side*(a.dx+(b.dx-a.dx)*k),
+      y:a.y+(b.y-a.y)*k+side*(a.dy+(b.dy-a.dy)*k),
+      z:a.z+(b.z-a.z)*k+side*(a.dz+(b.dz-a.dz)*k),
+      yaw,pitch:a.pitch+(b.pitch-a.pitch)*k,roll:a.roll+(b.roll-a.roll)*k}
   }
   return {length,at}
 }
@@ -32,6 +35,11 @@ function drive(car,keys,track,pads,racers,dt,time) {
   const h=dt/steps
   for(let i=0;i<steps;i++){
     const k=car, old=k.dist
+    k.jumpWait=Math.max(0,k.jumpWait-h)
+    if(k.air || k.vy) {
+      k.air=Math.max(0,k.air+h*(k.vy-12*h))
+      k.vy=k.air>0?k.vy-24*h:0
+    }
     const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
     const turn=keys.steer
     k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?38:26)))
@@ -61,7 +69,7 @@ function drive(car,keys,track,pads,racers,dt,time) {
     k.angle+= (clamp(desired,-.78,.78)-k.angle)*(1-Math.exp(-h*(sliding?8:16)))
     k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?7:31)))
     k.side+=Math.sin(k.slip)*speed*h
-    for(const rival of nearby) if(Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
+    for(const rival of nearby) if(Math.abs(k.air-rival.air)<1.25 && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
       const dir=k.side<rival.side?-1:1
       k.side+=dir*h*4.5
       if(old<rival.dist) k.speed=Math.min(k.speed,rival.speed+1)
@@ -82,7 +90,7 @@ function drive(car,keys,track,pads,racers,dt,time) {
     for(const pad of pads) {
       const line=pad.at*length
       const id=Math.floor(k.dist/length)+pad.at
-      if(k.pad!==id && Math.abs(along-line)<=pad.depth && Math.abs(k.side-pad.side)<=pad.half) {
+      if(k.air<.18 && k.pad!==id && Math.abs(along-line)<=pad.depth && Math.abs(k.side-pad.side)<=pad.half) {
         k.pad=id
         k.turbo=1.32
       }
@@ -104,17 +112,31 @@ export function createRace(ctx) {
   const slot=state.self.slot,channel=state.channel
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,innerWidth/innerHeight,.1,1600)
   const map=modules['kartTrack.js'].createKartTrack(T,scene)
-  const landmarks=modules['kartLandmarks.js'].createLandmarks(T,scene,map.curve)
-  const track=circuit(map.curve)
+  const landmarks=modules['kartLandmarks.js'].createLandmarks(T,scene,map.curve,map.sample)
+  const track=circuit(map.curve,map.sample)
   const cars=[0,1,2,3,4,5].map(i=>modules['kartModel.js'].createKart(T,scene,i))
   const hud=modules['kartHud.js'].createKartHud(state,map.curve)
   const audio=modules['kartAudio.js'].createKartAudio(state)
   const r=state.race??={start:0,me:grid(slot),peer:grid(1-slot),time:0}
+  // Preserve lap fractions and deployed items across live changes of course.
+  const scale=track.length/(r.length??954.4556822684394)
+  for(const k of [r.me,r.peer,...(r.pack?.bots||[])]) {
+    k.air??=0
+    k.vy??=0
+    k.jumpWait??=0
+    k.dist*=scale
+  }
+  if(scale!==1) {
+    for(const item of [...(r.pack?.mines||[]),...(r.pack?.pulses||[])])item.dist*=scale
+    state.kartPacket=state.kartExtras=null
+  }
+  r.length=track.length
   const pack=modules['kartPack.js'].createPack(ctx,scene,track,map.pads,r,grid,drive)
   const events=new AbortController(), opts={signal:events.signal}
   const keys=new Set()
   const playing=()=>state.inRoom && !state.paused && !state.settingsOpen && (state.locked || state.gamepad)
-  let lastSent=-Infinity,requested=-Infinity,seen,viewYaw
+  let lastSent=-Infinity,requested=-Infinity,seen,viewYaw,viewPitch,viewRoll
+  const chase=new T.Vector3(),aim=new T.Vector3(),roadFrame=new T.Euler()
   function ready(){
     if(performance.now()-requested<500) return
     if(channel.send({type:'kartReady'})) requested=performance.now()
@@ -123,9 +145,14 @@ export function createRace(ctx) {
     if (!playing()) return
     audio.enable()
     if (action==='use') pack.use()
+    if (action==='jump' && r.start && r.winner==null && r.time>0 && !r.finishSent &&
+        !r.me.jumpWait && !r.me.air && !r.me.stun) {
+      r.me.vy=8.4
+      r.me.jumpWait=.94
+    }
     if (action==='rematch' && r.winner!=null) ready()
     if (action==='reset' && r.start && r.winner==null && r.time>0) {
-      Object.assign(r.me,{side:0,angle:0,slip:0,speed:0,charge:0,turbo:0,boost:false,drift:false})
+      Object.assign(r.me,{side:0,angle:0,slip:0,speed:0,charge:0,turbo:0,boost:false,drift:false,air:0,vy:0,jumpWait:0})
       viewYaw=undefined
     }
   }
@@ -134,6 +161,7 @@ export function createRace(ctx) {
     audio.enable()
     keys.add(e.code)
     if(e.code==='KeyE') state.kartInput('use')
+    if(e.code==='KeyQ') state.kartInput('jump')
     if(e.code==='KeyR') state.kartInput('reset')
     if(e.code==='Enter') state.kartInput('rematch')
     if(e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
@@ -154,8 +182,10 @@ export function createRace(ctx) {
   function place(i,k,dt,t) {
     const pos=track.at(k.dist,k.side)
     const car=cars[i]
-    car.root.position.set(pos.x,0,pos.z)
-    car.root.rotation.y=pos.yaw-k.angle-(k.drift?k.steer*.18:0)+(k.stun?Math.PI*2*k.stun/.61:0)
+    car.root.position.set(pos.x,pos.y+k.air,pos.z)
+    car.root.rotation.set(pos.pitch,pos.yaw,pos.roll,'YXZ')
+    car.root.rotateY(-k.angle-(k.drift?k.steer*.18:0)+(k.stun?Math.PI*2*k.stun/.61:0))
+    if(k.air>0)car.root.rotateX(k.vy*.024*Math.min(1,k.air*3))
     car.update(dt,t,k.speed,k.steer,k.drift,k.boost)
     return pos
   }
@@ -182,6 +212,7 @@ export function createRace(ctx) {
       const blend=Math.abs(peer.dist-aim)>7?1:1-Math.exp(-dt*18)
       peer.dist=Math.max(peer.dist,peer.dist+(aim-peer.dist)*blend)
       for(const prop of ['side','angle','steer','speed'])peer[prop]+=(data[prop]-peer[prop])*blend
+      peer.air+=((data.air||0)-peer.air)*blend
       peer.drift=data.drift
       peer.boost=data.boost
     }
@@ -190,8 +221,8 @@ export function createRace(ctx) {
     if(running && !r.finishSent) {
       drive(k,control,track,map.pads,all,dt,r.time)
       if(peer && now-lastSent>=50) {
-        const {dist,side,speed,angle,steer,drift,boost}=k
-        channel.send({type:'kart',data:{start:r.start,dist,side,speed,angle,steer,drift,boost}})
+        const {dist,side,speed,angle,steer,drift,boost,air}=k
+        channel.send({type:'kart',data:{start:r.start,dist,side,speed,angle,steer,drift,boost,air}})
         lastSent=now
       }
       if(k.dist>=track.length*laps) r.finishSent=channel.send({type:'kartFinish',start:r.start})
@@ -201,11 +232,23 @@ export function createRace(ctx) {
     cars[1-slot].root.visible=!!peer
     if(peer)place(1-slot,peer,dt,t)
     for(const bot of bots) place(bot.slot,bot,dt,t)
-    const heading=pos.yaw-k.angle*.48
-    viewYaw=viewYaw==null?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*20))
+    // Look into the next bend and over the crest, while keeping most of the
+    // banking on the car. Absorb short jumps without dragging the horizon up.
+    const ahead=track.at(k.dist+7+k.speed*.13,k.side)
+    const heading=pos.yaw+wrap(ahead.yaw-pos.yaw)*.24-k.angle*.42
+    const pitch=pos.pitch*.72+ahead.pitch*.28
+    const roll=pos.roll*.44
+    const reset=viewYaw==null
+    viewYaw=reset?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*20))
+    viewPitch=reset?pitch:viewPitch+(pitch-viewPitch)*(1-Math.exp(-dt*17))
+    viewRoll=reset?roll:viewRoll+(roll-viewRoll)*(1-Math.exp(-dt*8))
+    roadFrame.set(viewPitch,viewYaw,viewRoll,'YXZ')
     const rear=5.5+k.speed*.012
-    camera.position.set(pos.x+Math.sin(viewYaw)*rear,2.85+k.speed*.006,pos.z+Math.cos(viewYaw)*rear)
-    camera.lookAt(pos.x-Math.sin(viewYaw)*6,.94,pos.z-Math.cos(viewYaw)*6)
+    chase.set(pos.x,pos.y+k.air*.46,pos.z)
+    camera.position.set(0,2.85+k.speed*.006,rear).applyEuler(roadFrame).add(chase)
+    aim.set(0,.94,-6).applyEuler(roadFrame).add(chase)
+    camera.up.set(0,1,0).applyEuler(roadFrame)
+    camera.lookAt(aim)
     camera.aspect=innerWidth/innerHeight
     camera.fov+=(62+.17*k.speed+(k.boost?5:0)-camera.fov)*(1-Math.exp(-dt*5))
     camera.updateProjectionMatrix()

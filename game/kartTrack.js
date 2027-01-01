@@ -1,48 +1,68 @@
-// Sunbreak GP. Build the centre line from tangent arcs and straights so that
-// gates, track ribbons, scenery and kart physics share distance coordinates.
+// Sunbreak GP. The lower and upper passes through the bay cross at the
+// origin. Sample the same banked road frame for the track and its occupants.
 export function createKartTrack(T,scene) {
   const {PI,cos,sin} = Math, tau=PI*2
   let seed=9584
   const rnd=(a=0,b=1)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const pick=list=>list[Math.floor(rnd(0,list.length))]
   const v=(x,y,z)=>new T.Vector3(x,y,z)
-  const points=[]
-  const point=(x,z)=>points.push(v(x*.95,0,z*.95))
-  const straight=(x,z,dx,dz,n)=>{for(let i=0;i<n;i++)point(x+dx*i/n,z+dz*i/n)}
-  function arc(x,z,r,start,end,n) {
-    for(let i=0;i<n;i++){
-      const a=(start+(end-start)*i/n)*PI
-      point(x+cos(a)*r,z+sin(a)*r)
-    }
+  const plan=new T.CatmullRomCurve3([
+    [245,0],[245,-35],[243,-66],[230,-95],[205,-116],[171,-124],
+    [140,-116],[110,-96],[81,-86],[53,-70],[28,-39],[0,0],
+    [-29,39],[-59,61],[-92,73],[-123,98],[-154,117],[-188,118],
+    [-219,101],[-235,73],[-236,42],[-222,8],[-221,-22],
+    [-235,-54],[-235,-86],[-219,-113],[-188,-128],[-155,-125],
+    [-122,-105],[-94,-89],[-65,-79],[-32,-49],[0,0],
+    [30,40],[62,62],[96,65],[132,59],[166,74],[197,90],
+    [222,88],[239,69],[245,42]
+  ].map(([x,z])=>v(x,0,z)),true)
+  plan.arcLengthDivisions=2600
+  const crests=[[0,0],[.039,0],[.122,21],[.17,11],[.227,31],[.313,6],
+    [.332,5],[.403,-21],[.46,-15],[.511,5],[.558,9],[.642,54],
+    [.691,39],[.765,64],[.847,27],[.875,30],[.957,0],[1,0]]
+  function elevation(t) {
+    const j=crests.findIndex(([u])=>u>t)
+    const [a,lo]=crests[j-1],[b,hi]=crests[j]
+    return lo+(hi-lo)*(.5-.5*cos(PI*(t-a)/(b-a)))
   }
-  const leg=Math.SQRT1_2*60, east=102+leg*2, north=57-leg*2
-  straight(0,117,102,0,7)
-  arc(102,57,60,.5,-.25,10)
-  arc(east,north,60,.75,1,3)
-  straight(east-60,north,0,-59-north,2)
-  arc(east-122,-59,62,0,-.5,7)
-  straight(east-122,-121,127-east,0,4)
-  arc(5,-61,60,-.5,-.75,3)
-  arc(5-2*leg,-61-2*leg,60,.25,.5,3)
-  straight(5-2*leg,-1-2*leg,-124+2*leg,0,3)
-  arc(-119,61-2*leg,62,-.5,-1,7)
-  straight(-181,61-2*leg,0,2*leg-6,5)
-  arc(-119,55,62,1,.5,7)
-  straight(-119,117,119,0,8)
+  const points=Array.from({length:640},(_,i)=>plan.getPointAt(i/640).setY(elevation(i/640)))
   const curve=new T.CatmullRomCurve3(points,true)
   curve.arcLengthDivisions=2400
   curve.updateArcLengths()
   const length=curve.getLength(),pads=[
-    {at:.15,side:-4.8},{at:.38,side:4.4},{at:.625,side:-3.8},{at:.82,side:5.1}
+    {at:.116,side:-4.8},{at:.238,side:4.4},{at:.377,side:-3.8},
+    {at:.542,side:5.1},{at:.702,side:-4.4},{at:.845,side:3.7}
   ]
   for(const p of pads) {p.half=1.9;p.depth=3.8}
   const wrap=t=>t-Math.floor(t)
+  const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
+  const heading=d=>Math.atan2(-d.x,-d.z)
+  const turn=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
+  // A moving average of curvature banks the road before the apex. This
+  // also rounds out joins between adjacent spline sections at high speed.
+  const banks=Array.from({length:800},(_,i)=>{
+    const yaw=d=>heading(curve.getTangentAt(wrap(i/800+d/length)))
+    return clamp(.6*turn(yaw(-11),yaw(11))+.19*turn(yaw(-21),yaw(21)),-.46,.46)
+  })
+  const bankAt=i=>banks[(i+800)%800]
+  const filtered=banks.map((_,i)=>(bankAt(i-2)+4*bankAt(i-1)+6*bankAt(i)+4*bankAt(i+1)+bankAt(i+2))/16)
+  const quarter=new T.Quaternion().setFromAxisAngle(v(0,1,0),PI/2)
   function frame(t) {
-    const p=curve.getPointAt(wrap(t)),d=curve.getTangentAt(wrap(t))
-    return {p,d,rot:Math.atan2(-d.z,d.x)}
+    t=wrap(t)
+    const p=curve.getPointAt(t),d=curve.getTangentAt(t)
+    const n=t*800,i=Math.floor(n),s=n-i
+    const roll=filtered[i]*(1-s)+filtered[(i+1)%800]*s
+    const yaw=heading(d),pitch=Math.asin(clamp(d.y,-1,1))
+    const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ'))
+    return {p,d,yaw,pitch,roll,q,side:v(1,0,0).applyQuaternion(q),normal:v(0,1,0).applyQuaternion(q)}
   }
-  function at({p,d},offset,y=0,ahead=0){
-    return v(p.x-d.z*offset+d.x*ahead,y,p.z+d.x*offset+d.z*ahead)
+  function at({p,d,side,normal},offset,y=0,ahead=0){
+    return p.clone().addScaledVector(side,offset).addScaledVector(normal,y).addScaledVector(d,ahead)
+  }
+  function sample(dist,side=0){
+    const f=frame(dist/length)
+    const {x,y,z}=at(f,side)
+    return {x,y,z,yaw:f.yaw,pitch:f.pitch,roll:f.roll}
   }
 
   function texture(w,h,draw){
@@ -55,12 +75,12 @@ export function createKartTrack(T,scene) {
     return tex
   }
   scene.background=new T.Color(0x65cfff)
-  scene.fog=new T.Fog(0xa1e2ff,128,530)
+  scene.fog=new T.Fog(0xa1e2ff,165,655)
   scene.add(new T.HemisphereLight(0xfffcff,0xa3c2ee,2.07))
   const sun=new T.DirectionalLight(0xffedc6,2.48)
   sun.position.set(-155,300,129)
   sun.castShadow=true
-  Object.assign(sun.shadow.camera,{left:-239,right:239,top:229,bottom:-229,near:4,far:680})
+  Object.assign(sun.shadow.camera,{left:-316,right:316,top:282,bottom:-282,near:4,far:740})
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.normalBias=.079
   sun.shadow.bias=-.00012
@@ -109,10 +129,13 @@ export function createKartTrack(T,scene) {
     add(trunk,color,a.clone().lerp(b,.5),r,diff.length(),r,0,0,0,true,new T.Quaternion().setFromUnitVectors(up,diff.normalize()))
   }
   function box(f,c,l,y,s,w,h,d,shadow=false,tilt=0) {
-    add(cube,c,at(f,l,y,s),w,h,d,f.rot,tilt,0,shadow)
+    const q=f.q.clone().multiply(quarter)
+    if(tilt)q.multiply(new T.Quaternion().setFromAxisAngle(v(1,0,0),tilt))
+    add(cube,c,at(f,l,y,s),w,h,d,0,0,0,shadow,q)
   }
-  const asphalt=texture(768,1024,(c,w,h)=>{
-    c.fillStyle='#535868';c.fillRect(0,0,w,h)
+  function road(base,paint,trim,night=false){
+    const asphalt=texture(768,1024,(c,w,h)=>{
+    c.fillStyle=base;c.fillRect(0,0,w,h)
     for(let i=0;i<52000;i++){
       c.fillStyle=pick(['#131a272a','#d4e1f92b','#1518382a'])
       c.fillRect(rnd(0,w),rnd(0,h),rnd(.3,2.4),rnd(.5,3.7))
@@ -123,7 +146,29 @@ export function createKartTrack(T,scene) {
     }
     for(const x of [30,w-30]){
       c.fillStyle='#fffefa';c.fillRect(x-5,0,10,h)
-      c.fillStyle='#ffc137';c.fillRect(x-2,0,4,h)
+      c.fillStyle=paint;c.fillRect(x-2,0,4,h)
+    }
+    for(const edge of [0,w]){
+      c.save()
+      c.translate(edge,0)
+      c.scale(edge?-1:1,1)
+      c.fillStyle=paint;c.fillRect(0,0,19,h)
+      for(let i=0;i<16;i++){
+        c.fillStyle=i%2?trim:paint
+        c.beginPath();c.moveTo(38,i*64);c.lineTo(56,i*64+21)
+        c.lineTo(56,i*64+47);c.lineTo(38,i*64+26);c.fill()
+      }
+      if(night) {
+        const glow=c.createLinearGradient(18,0,180,0)
+        glow.addColorStop(0,paint+'55');glow.addColorStop(1,paint+'00')
+        c.fillStyle=glow;c.fillRect(18,0,162,h)
+        c.strokeStyle=trim+'80';c.lineWidth=2
+        for(let i=0;i<4;i++){
+          c.beginPath();c.moveTo(57,256*i);c.lineTo(188,256*i+45)
+          c.lineTo(384,256*i+45);c.stroke()
+        }
+      }
+      c.restore()
     }
     for(const x of [256,512])for(let i=0;i<3;i++){
       c.fillStyle='#ffffffad';c.fillRect(x-3,i*h/3,6,92)
@@ -135,13 +180,15 @@ export function createKartTrack(T,scene) {
       c.quadraticCurveTo(x+16,y+136,x+rnd(-88,88),y+320)
       c.lineWidth=5;c.strokeStyle='#141b282e';c.stroke()
     }
-  })
-  asphalt.wrapT=T.RepeatWrapping
-  const ribbon=(l,r,y,material,repeat=1,start=0,end=1,n=400)=>{
+    })
+    asphalt.wrapT=T.RepeatWrapping
+    return new T.MeshLambertMaterial({map:asphalt})
+  }
+  function strip(l,r,y,yr,material,repeat=1,start=0,end=1,n=Math.ceil((end-start)*length/1.3)) {
     const positions=[],uv=[],indices=[]
     for(let i=0;i<=n;i++){
       const t=i/n,f=frame(start+t*(end-start))
-      positions.push(...at(f,l,y).toArray(),...at(f,r,y).toArray())
+      positions.push(...at(f,l,y).toArray(),...at(f,r,yr).toArray())
       uv.push(0,t*repeat,1,t*repeat)
       const j=i*2
       if(i<n)indices.push(j,j+1,j+2,j+2,j+1,j+3)
@@ -154,18 +201,46 @@ export function createKartTrack(T,scene) {
     const surface=new T.Mesh(g,material)
     surface.receiveShadow=true
     scene.add(surface)
+    return surface
   }
-  ribbon(-9,9,0,new T.MeshLambertMaterial({map:asphalt}),40)
-  ribbon(-23,23,-.096,new T.MeshLambertMaterial({color:0x8fd943}))
-  const beach=new T.MeshLambertMaterial({color:0xffde8f})
-  ribbon(-27,27,-.224,beach)
-  const sea=new T.Mesh(new T.PlaneGeometry(1350,1350),new T.MeshPhongMaterial({color:0x00c7db,specular:0x63e8ef,shininess:23}))
+  const ribbon=(l,r,y,...args)=>strip(l,r,y,y,...args)
+  const coast=road('#4e5267','#ffac0d','#13dfee')
+  const reef=road('#0c2548','#08fbea','#4f9bff',true)
+  const ridge=road('#443766','#ffcc21','#ff6ccf',true)
+  for(const [a,b,mat] of [[0,.319,coast],[.319,.529,reef],[.529,.917,ridge],[.917,1,coast]])
+    ribbon(-9,9,0,mat,Math.round((b-a)*length/21),a,b)
+  const deck=new T.MeshLambertMaterial({color:ink,side:T.DoubleSide})
+  ribbon(-10.4,10.4,-1.1,deck).castShadow=true
+  const sideWall=new T.MeshLambertMaterial({color:0x7fa1ce,side:T.DoubleSide})
+  for(const s of [-1,1])strip(10.4*s,10.4*s,-1.1,.06,sideWall)
+  const grass=new T.MeshLambertMaterial({color:0x8dda43,side:T.DoubleSide})
+  const sand=new T.MeshLambertMaterial({color:0xffd576,side:T.DoubleSide})
+  for(const [a,b] of [[-.071,.186],[.274,.321]])for(const s of [-1,1]) {
+    strip(s*9.8,s*22,-.28,-.6,grass,1,a,b)
+    strip(s*22,s*26,-.6,-1.44,sand,1,a,b)
+    strip(s*26,s*25,-1.44,-11,sand,1,a,b)
+  }
+  // Punch a channel in the water plane around the glass tube. The water
+  // remains at sea level as the road dives and resurfaces inside the reef.
+  const mask=texture(1024,1024,(c,w,h)=>{
+    c.fillStyle='#fff';c.fillRect(0,0,w,h)
+    c.strokeStyle='#000';c.lineWidth=23.7*w/1350;c.lineJoin='round';c.beginPath()
+    for(let i=0;i<=200;i++){
+      const p=curve.getPointAt(.327+i*.191/200)
+      c.lineTo((.5+p.x/1350)*w,(.5+p.z/1350)*h)
+    }
+    c.stroke()
+  })
+  mask.colorSpace=T.NoColorSpace
+  const sea=new T.Mesh(new T.PlaneGeometry(1350,1350),new T.MeshPhongMaterial({
+    color:0x00bcd6,specular:0x63e8ef,shininess:23,alphaMap:mask,alphaTest:.5
+  }))
   sea.position.y=-3.4
   sea.rotation.x=-PI/2
   scene.add(sea)
   const arrows=texture(128,256,(c,w,h)=>{
     c.fillStyle='#005fff'; c.fillRect(0,0,w,h)
-    for(let i=0;i<4;i++)for(let j=-1;j<3;j++) {
+    for(let i=0;i<2;i++)for(let j=-1;j<3;j++) {
       c.beginPath()
       c.moveTo(i*128,128*j+111);c.lineTo(i*128+64,j*128+45);c.lineTo(i*128+128,128*j+111)
       c.lineWidth=31;c.strokeStyle='#13f5fe';c.stroke()
@@ -184,20 +259,52 @@ export function createKartTrack(T,scene) {
     for(const d of [-1,1])box(start,white,2*s+1.25*d,.023,.59-6*row,.91,.028,.134)
   }
 
-  // Shoulders and concrete crash rails follow the actual chord length.
-  const segments=360
+  // Continuous rails follow the outer edge of each banked bend. Each
+  // district has its own striped curb and a luminous carriageway border.
+  const livery=texture(64,1024,(c,w,h)=>{
+    for(let i=0;i<16;i++){
+      c.fillStyle=i%2?'#ff3356':'#fffbde';c.fillRect(0,i*64,w,64)
+    }
+  })
+  livery.wrapT=T.RepeatWrapping
+  const curb=new T.MeshLambertMaterial({map:livery,side:T.DoubleSide})
+  const neon=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
+  for(const s of [-1,1]) {
+    strip(8.99*s,10.36*s,0,.065,curb,Math.round(length/48))
+    strip(9.88*s,10.16*s,.065,.84,deck)
+    strip(10.16*s,10.42*s,.84,.06,sideWall)
+    for(const [a,b,c] of [[0,.32,0xffbf16],[.32,.529,0x00fff4],[.529,.914,0xeb5fff],[.914,1,0xffbf16]]){
+      const mat=neon(c)
+      strip(9.93*s,10.2*s,.84,.84,mat,1,a,b)
+      strip(9.96*s,10.03*s,.33,.53,mat,1,a,b)
+    }
+  }
+  const segments=Math.round(length/5.3)
   for(let i=0;i<segments;i++){
-    const t=(i+.5)/segments,f=frame(t),a=frame(i/segments),b=frame((i+1)/segments)
+    const t=(i+.5)/segments,f=frame(t)
+    const beach=t>.93 || t<.186 || (t>.274 && t<.315)
     for(const side of [-1,1]){
-      const l=side*10,w=at(a,l).distanceTo(at(b,l))+.064
-      box(f,i%2?white:red,side*9.37,.027,0,w,.075,.78)
-      box(f,i%6<3?white:blue,l,.464,0,w,.96,.388,true)
-      box(f,ink,l,.94,0,w,.135,.47)
-      box(f,i%6<3?cyan:gold,l,.158,0,w,.14,.398)
-      if(i%2===0) {
-        const p=at(f,side*25,-3.79)
-        add(rock,pick([0xd69759,0xe7a45e,0xc27a43]),p,rnd(8,12),rnd(6,7.16),8,f.rot)
-        add(cube,0xfff2cf,at(f,side*30,-3.35),rnd(3,7),.036,rnd(.25,1.25),f.rot)
+      if(beach) {
+        const p=at(f,side*21,-1.6)
+        const h=Math.max(1,p.y+5)
+        add(cone,pick([0xd69759,0xe7a45e,0xc27a43]),p.clone().setY(p.y-h*.5),8,h,8,f.yaw)
+        add(rock,0xffcf73,p,11,2.2,9,f.yaw)
+      } else if((t<.315||t>.53) && i%2===0) {
+        const active=t>.53
+        box(f,active?0x4b2fac:blue,side*10.46,.61,0,1.32,2.46,1)
+        box(f,active?0xff49b4:gold,side*10.45,1.86,0,1.35,.36,1.07)
+        box(f,white,side*10.45,1.39,0,1.38,.24,1.06)
+      }
+    }
+    if(i%5===0 && !(t>.315 && t<.53) && !(t>.68 && t<.807)) {
+      box(f,ink,0,-1.41,0,3.2,1.02,21)
+      for(const s of [-1,1]) {
+        const a=at(f,6.5*s,-1.2)
+        if(a.y<-3)continue
+        const b=a.clone().setY(-5)
+        pole(0x214a7c,a,b,1.65)
+        if(a.y>6)pole(0x70b1d9,at(f,s*9.4,-1.29),a.clone().setY(a.y-5.5),.84)
+        add(trunk,0xd5e3e9,b.setY(-3.6),3.3,2.2,3.3)
       }
     }
   }
@@ -224,8 +331,8 @@ export function createKartTrack(T,scene) {
   function board(material,f,l,y,s,w,h,flip=false) {
     const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
     mesh.position.copy(at(f,l,y,s))
-    mesh.rotation.y=f.rot-PI/2
-    if(flip)mesh.rotation.z=PI
+    mesh.quaternion.copy(f.q)
+    if(flip)mesh.rotateZ(PI)
     scene.add(mesh)
   }
   for(const s of [-1,1]) {
@@ -239,8 +346,12 @@ export function createKartTrack(T,scene) {
     box(start,ink,i*1.16,5.7,3,.8,1.12,1.122)
     add(rock,0x40ff87,at(start,i*1.16,5.7,2.57),.45,.94,.94)
   }
-  for(const [t,s] of [[.127,1],[.19,1],[.275,-1],[.355,1],[.409,1],[.507,1],[.558,-1],[.65,1],[.71,1],[.8,1],[.86,1]]) {
+  for(const t of [.052,.083,.111,.161,.174,.285,.554,.568,.611,.659,.775,.872,.906,.928]) {
     const f=frame(t)
+    const direction=turn(f.yaw,frame(t+.024).yaw)
+    if(Math.abs(direction)<.18)continue
+    const s=Math.sign(direction)
+    box(f,ink,s*11.6,-.18,0,.69,.55,8)
     box(f,ink,13.18*s,2.28,0,.22,1.91,4.93,true)
     board(turnMat,f,13.18*s,2.28,-.124,4.85,1.82,s>0)
     for(const z of [-1.68,1.68])box(f,ink,13.18*s+z,.93,0,.217,2.01,.218)
@@ -280,15 +391,35 @@ export function createKartTrack(T,scene) {
       box(f,ink,21.02*side,8.22,0,.086,3.68,.095)
       box(f,pick(team),21.02*side,9.5,1.226,2.453,1.19,.099)
     }
-    for(let i=0;i<42;i++) {
-      const f=frame(.065+i*.021+rnd(0,.004))
+    for(let i=0;i<22;i++) {
+      const f=frame((i<16?.04+i*.009:.278+(i-16)*.006)+rnd(0,.002))
       if(i%3===1) {
         const z=side*12.65
         box(f,ink,z,3.34,0,.103,6.92,.124)
         box(f,i%2===0?blue:red,z,4.36,1.105,2.186,4.721,.152)
         for(const h of [3.15,3.94,4.73])box(f,white,z-side*.092,h,1.105,2.189,.303,.029,false,0)
-      } else palm(at(f,side*rnd(16.5,20.9),-.21),rnd(6,11.4))
+      } else palm(at(f,side*rnd(16.5,20.9),-.66),rnd(6,11.4))
       for(let j=0;j<6;j++)add(rock,pick([0x609c30,0x85c938,0x3fbc55]),at(f,side*rnd(11.7,21.7),.193,rnd(-9,9)),rnd(2,5),rnd(1,2.56),rnd(2,4),rnd(0,6))
+    }
+  }
+  // Two split pylons carry the high pass above the outbound lane. The
+  // main cables are swept along the bends so they clear even the outer rail.
+  for(const s of [-1,1]){
+    let last
+    for(let j=0;j<=36;j++) {
+      const u=j/36,f=frame(.697+u*.097)
+      const foot=at(f,s*11.2,-1),peak=at(f,s*11.2,4.6+29*(2*u-1)**2)
+      if(j===0||j===36){
+        pole(0x3f286b,foot,foot.clone().setY(-5),2.4)
+        pole(0x6c319d,foot,peak,1.6)
+        pole(gold,peak,peak.clone().add(v(0,4,0)),1.23)
+        pole(0xff64cb,peak,at(f,s*4,20),.87)
+        if(s===1) box(f,gold,0,20,0,1.93,1.06,23.9,true)
+      }
+      if(last)pole(gold,last,peak,.46)
+      if(j%2===0)pole(white,foot,peak,.133)
+      box(f,0x572d99,s*10.64,-1,0,length*.097/36+.84,1.28,1.46)
+      last=peak
     }
   }
   // Volcanic stacks ring the bay, with distant whitecaps and sailboats.
@@ -302,13 +433,17 @@ export function createKartTrack(T,scene) {
       add(cone,pick([0x5ac242,0x84cf3f]),p.clone().add(v(0,height*.5,0)),w*.746,2,w*.746,k)
     }
   }
-  stack(41,16,37,45);stack(-67,-2,30,37)
+  stack(125,-11,34,39);stack(-114,1,30,37)
   for(let i=0;i<30;i++){
     const k=tau*i/30
-    stack(rnd(266,347)*cos(k),rnd(208,293)*sin(k),rnd(17,39),rnd(22,94))
+    stack(rnd(362,435)*cos(k),rnd(264,320)*sin(k),rnd(17,39),rnd(22,94))
   }
-  for(let i=0;i<980;i++)add(cube,pick([0xaefcfa,0x76eff9,0x03b1ce]),v(rnd(-346,346),-3.36,rnd(-276,276)),rnd(1,8),.021,rnd(.091,.65),-.15)
-  for(const [x,z] of [[-238,22],[25,-170],[218,55],[-102,182],[-25,6]]) {
+  for(let i=0;i<980;i++){
+    const x=rnd(-346,346),z=rnd(-276,276)
+    if(x<0&&z>-40)continue
+    add(cube,pick([0xaefcfa,0x76eff9,0x03b1ce]),v(x,-3.36,z),rnd(1,8),.021,rnd(.091,.65),-.15)
+  }
+  for(const [x,z] of [[-294,23],[25,-170],[300,55],[-102,182],[157,-25]]) {
     add(rock,white,v(x,-3.019,z),15,2.1,4.85)
     pole(ink,v(x,-2,z),v(x,12,z),.116)
     for(let i=0;i<10;i++)add(cube,i%4===0?red:white,v(x+(10-i)*.422,-.52+i*1.136,z),.846*(10-i),1.161,.154)
@@ -322,7 +457,7 @@ export function createKartTrack(T,scene) {
     scene.add(mesh)
   }
   batches.clear()
-  return {curve,pads,update(dt,t){
+  return {curve,pads,sample,update(dt,t){
     arrows.offset.y=-(t*1.64%1)
   }}
 }

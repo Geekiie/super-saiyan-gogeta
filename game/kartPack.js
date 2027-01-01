@@ -120,7 +120,7 @@ export function createPack(ctx,scene,track,pads,r,grid,drive){
             break
           }
         }
-        for(const m of p.mines)if(m.life>0 && (m.owner!==k.slot||m.life<14) && gap(k,m)<1.7){
+        for(const m of p.mines)if(k.air<=.3 && m.life>0 && (m.owner!==k.slot||m.life<14) && gap(k,m)<1.7){
           affect(k);m.life=0
         }
       }
