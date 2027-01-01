@@ -117,6 +117,7 @@ export function createGamepad(state) {
     pad.forward = -y
     pad.up = Number(!!buttons[0]) - Number(!!buttons[2])
     pad.boost = !!buttons[6]
+    if (pressed(11)) controls().target()
     const { self } = state
     const turn = dt * 3.1 * state.settings.sensitivity
     const yaw = self.yaw - rx * turn

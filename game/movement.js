@@ -74,7 +74,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   }, { signal })
   window.addEventListener('keyup', event => keys.delete(event.code), { signal })
   document.addEventListener('mousemove', event => {
-    if (!locked() || !canControl() || state.gamepad) return
+    if (!locked() || !canControl() || state.gamepad || state.targetLock) return
     const { movementX: dx, movementY: dy } = event
     // Some drivers report a cursor warp when capture starts. Discard that
     // packet, keeping all normal mouse deltas linear and independent of FPS.
@@ -136,6 +136,13 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
       return
     }
     if (!canControl()) clearInput()
+    const target = state.targetLock && state.battle?.other
+    if (target && !state.frozen) {
+      const dx = target.x-self.x, dz = target.z-self.z
+      const range = Math.hypot(dx,dz)
+      if (range > .05) self.yaw = Math.atan2(-dx,-dz)
+      self.pitch = Math.max(-1.53,Math.min(1.53,Math.atan2(target.y-self.y,range)))
+    }
     if (state.frozen) {
       motion.vx = motion.vz = self.vy = motion.lift = 0
       dt = 0
@@ -186,6 +193,11 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
       self.grounded = !self.flying && self.y === 0
       if (self.y === 0 || self.y === ceiling) self.vy = 0
       collide()
+      // Keep space between the fighters when circling at melee range.
+      if (target && !state.frozen && Math.abs(target.y - self.y) < 1.5) {
+        const dx=self.x-target.x, dz=self.z-target.z, d=Math.hypot(dx,dz)
+        if (d > 0 && d < 1.16) { slide(dx/d,dz/d,1.16-d); collide() }
+      }
     }
 
     self.speed = Math.hypot(motion.vx, motion.vz)

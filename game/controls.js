@@ -51,7 +51,14 @@ export function createControls(ctx, movement, combat, sound) {
     else refresh()
   }
   state.equip = equip
-  state.controls = { gamepad, pause, menu, equip, flight:movement.flight, jump:movement.jump,
+  function target() {
+    if (!playing() || state.frozen) return
+    if (!ctx.net.other || state.health.hp[1-state.self.slot] === 0) return ctx.toast('No target in range')
+    state.targetLock = !state.targetLock
+    ctx.toast(state.targetLock ? 'Target locked' : 'Target released')
+    refresh()
+  }
+  state.controls = { gamepad, pause, menu, equip, target, flight:movement.flight, jump:movement.jump,
     mash:combat.mash, attack: pressed => combat.attack(pressed && playing()) }
   const pad = modules['gamepad.js'].createGamepad(state)
 
@@ -88,6 +95,7 @@ export function createControls(ctx, movement, combat, sound) {
     }
     if (!playing() && !state.picker) return
     if (state.gamepad && locked()) gamepad(false)
+    if (e.code === 'KeyR') target()
     if (e.code === 'KeyQ') { e.preventDefault(); menu(true) }
     if (/^Digit[1-5]$/.test(e.code)) equip(moves[Number(e.code.at(-1))-1])
   }, { capture:true, signal })

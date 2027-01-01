@@ -53,6 +53,22 @@ export function createRuntime(ctx) {
       movement.update(dt, t, state.inRoom)
       if (!state.inRoom) world.menuCamera(camera, t, aspect)
       const view = combat.update(dt)
+      if (state.targetLock && (!state.inRoom || !view.other || state.dead)) {
+        state.targetLock = false
+        document.dispatchEvent(new Event('combatui'))
+      }
+      const marker = document.getElementById('lock-target')
+      if (marker) {
+        marker.hidden = !state.targetLock || state.clash || state.picker || state.paused ||
+          !(state.locked || state.gamepad)
+        if (!marker.hidden) {
+          camera.updateMatrixWorld()
+          const p = new THREE.Vector3(view.other.x,view.other.y+1.28,view.other.z).project(camera)
+          marker.hidden = p.z > 1 || p.z < -1
+          marker.style.left = (1+p.x)*innerWidth/2 + 'px'
+          marker.style.top = (1-p.y)*innerHeight/2 + 'px'
+        }
+      }
       share.sync(net)
       screens.update(dt,t,share.screens)
       players.update(dt, t, state.self, view.other, !state.inRoom, view)

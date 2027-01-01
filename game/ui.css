@@ -109,6 +109,14 @@ section small { color: #bac9e0 }
 .roster div { display: flex; gap: .5em; align-items: center }
 .roster svg { color: #85f4cb }
 .crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); border-radius: 50%; background: white; width: 6px; height: 6px; box-shadow: 0 0 0 1.5px #0d1f46a8; pointer-events: none }
+#lock-target { position: fixed; width: clamp(46px,5vw,76px); transform: translate(-50%,-50%); pointer-events: none; filter: drop-shadow(0 1px 2px #0c1025) drop-shadow(0 0 5px #ff981a9c) }
+#lock-target svg { display: block; width: 100%; height: auto; animation: acquire .18s ease-out }
+#lock-target circle { transform-origin: center; animation: track 6s linear infinite }
+@keyframes acquire { from { transform: scale(1.65); opacity: 0 } }
+@keyframes track { to { transform: rotate(1turn) } }
+#lock-key.active { color: var(--gold) }
+@media (max-width: 630px) { #equipped #view-key, #equipped #lock-key { display: none } }
+@media (prefers-reduced-motion: reduce) { #lock-target svg, #lock-target circle { animation: none } }
 #escape { position: fixed; bottom: 17%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 12px }
 #escape button { gap: .6em; padding: .6em 1em; border-radius: 8px; font-size: .92em }
 #escape #resume, #apply { background: var(--gold); color: var(--ink); font: italic 800 1.38em 'Barlow Condensed'; text-transform: uppercase; padding: .52em 1.3em }

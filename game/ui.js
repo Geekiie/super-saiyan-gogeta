@@ -105,10 +105,19 @@ export function createUI(ctx) {
       </div>
       <div id="knockout" hidden><strong>K.O.</strong><div>Respawning in <time></time></div></div>
       <div class="crosshair"></div>
+      <div id="lock-target" aria-hidden="true" hidden>
+        <svg viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="#ffe144" stroke-width="2.6" stroke-dasharray="29 8.7" stroke-dashoffset="-4.35"/>
+          <path fill="#ffe144" d="M32 1l5 11H27zM63 32l-11 5V27zM32 63l-5-11h10zM1 32l11-5v10z"/>
+          <path d="m32 23 9 9-9 9-9-9Z" stroke="white" stroke-width="2" fill="#ffbd1877"/>
+        </svg>
+      </div>
       <div id="equipped" hidden>
         <div id="active-art"></div>
         <div><strong></strong><small>Left click to attack</small></div>
         <span><kbd>Q</kbd> Moves</span><span id="air"></span>
+        <span id="view-key"><kbd>V</kbd> <b>View</b></span>
+        <span id="lock-key"><kbd>R</kbd> <b>Lock on</b></span>
       </div>
       <div id="picker" hidden>
         <div class="tray" role="dialog" aria-modal="true" aria-labelledby="moves-title">
@@ -118,7 +127,7 @@ export function createUI(ctx) {
               <kbd>${i+1}</kbd>${moveArt(id)}<small>${type}</small><strong>${name}</strong>
             </button>`).join('')}</div>
           <p id="move-tip"></p>
-          <div class="flight-keys"><span><kbd>F</kbd> Fly</span><span><kbd>Space</kbd> Rise</span><span><kbd>C</kbd> Descend</span><span><kbd>Shift</kbd> Boost</span></div>
+          <div class="flight-keys"><span><kbd>F</kbd> Fly</span><span><kbd>Space</kbd> Rise</span><span><kbd>C</kbd> Descend</span><span><kbd>Shift</kbd> Boost</span><span><kbd>V</kbd> Switch view</span><span><kbd>R</kbd> Lock on</span></div>
         </div>
       </div>
       <div id="clash" hidden>
@@ -299,7 +308,9 @@ export function createUI(ctx) {
       $('#resume').innerHTML = pad ? '<kbd>Start</kbd> Resume' : icon('mouse') + ' Click to play'
       $('#equipped span kbd').textContent = pad ? 'Y / △' : 'Q'
       $('#picker .row span').innerHTML = pad ? '<kbd>D-pad</kbd> Select · <kbd>A</kbd> Equip' : 'Click to equip or press <kbd>1–5</kbd>'
-      const labels = pad ? ['B','A','X','LT'] : ['F','Space','C','Shift']
+      const labels = pad ? ['B','A','X','LT','L3','R3'] : ['F','Space','C','Shift','V','R']
+      $('#view-key kbd').textContent = labels[4]
+      $('#lock-key kbd').textContent = labels[5]
       element.querySelectorAll('.flight-keys kbd').forEach((key,i) => { key.textContent = labels[i] })
       for (const card of cards) card.querySelector('kbd').hidden = pad
       $('#air').dataset.flying = ''
@@ -312,7 +323,10 @@ export function createUI(ctx) {
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
     $('footer').hidden = hideMenu
-    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead
+    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead || !!state.targetLock
+    $('#view-key b').textContent = state.thirdPerson ? '3rd person' : '1st person'
+    $('#lock-key b').textContent = state.targetLock ? 'Unlock' : 'Lock on'
+    $('#lock-key').classList.toggle('active', !!state.targetLock)
     $('#knockout').classList.toggle('with-menu', !hideMenu)
     $('.vignette').hidden = inRoom && hideMenu
     $('#picker').hidden = !choosing
