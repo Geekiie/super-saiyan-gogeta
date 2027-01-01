@@ -132,7 +132,6 @@ export function createControls(ctx, movement, combat, sound) {
       if (e.code==='KeyC') state.nightInput?.('crouch')
       if (e.code==='KeyE') state.nightInput?.('use')
       if (e.code==='KeyF') state.nightInput?.('light')
-      if (e.code==='KeyM' || e.code==='KeyQ') state.nightInput?.('map')
       return
     }
     if (e.code === 'KeyV') view()

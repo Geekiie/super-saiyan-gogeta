@@ -103,9 +103,8 @@ export function createGamepad(state) {
       controls().pause()
       return
     }
-    if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && state.world!=='kart' && pressed(3)) {
+    if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && state.world!=='kart' && state.world!=='night' && pressed(3)) {
       release()
-      if (state.world==='night') {state.nightInput?.('map'); return}
       controls().menu(!state.picker)
       if (state.picker) navigate(0, false, false)
       else highlight(null)
