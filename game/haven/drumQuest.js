@@ -6,6 +6,9 @@ export function createDrumQuest({saved,onSave,qualify,onAction}={}){
     tandem:read('tandem'),freed:read('freed'),crossing:read('freed')&&read('crossing')}
   const snapshot=()=>({...s})
   const released=()=>s.freed||s.tandem
+  // Earlier books marked 'heard' even when the player had only inspected
+  // the bent tooth. The call comes from the mill after the chain falls.
+  s.call=released()&&s.heard&&read('call')
   const save=()=>onSave?.(snapshot())
   const duel={id:'duel',label:'Meet the Dredger.'}
   const leave={id:'go',label:'Step away.'}
@@ -25,9 +28,13 @@ export function createDrumQuest({saved,onSave,qualify,onAction}={}){
     close()
     if(id==='listen'){
       s.heard=true
+      if(released()){
+        s.call=true
+        onAction?.('boarding','listen')
+      }
       save()
-      const voice=s.crossing?'“Tavi, I’m going to throw you the line now.” Something strikes the other side of the glass. A white grain sticks to the wet spot.':
-        'The wheel grinds out one turn. On the other side a woman counts the strokes, one behind. “Again! We nearly had it.”'
+      const voice=s.crossing?'“Tavi, I’m going to throw you the line now.” A white grain sticks to the wet glass. The mill knocks out a boarding call. Tap, rest, tap, tap.':
+        'A woman counts the strokes, one behind. “Again! We nearly had it.” The boarding call comes through the glass under your hand. Tap, rest, tap, tap.'
       return page(released()?voice:'A single tooth is bent around the chain. When the water goes still you can see right through to the mill. Wait for the brass to come back. Hit the tooth.',
         duel,{id:'still',label:'Rehearse the quiet passage.'},leave)
     }
@@ -59,7 +66,8 @@ export function createDrumQuest({saved,onSave,qualify,onAction}={}){
     get dialogue(){return dialogue},
     get liberated(){return released()},
     get brood(){return s.crossing},
-    get objective(){return released()?'Return to the wheel. Listen for the miller.':
+    get objective(){return s.call?'Carry the boarding call south to the lift and up to Dunlin.':
+      released()?'Return to the wheel. Listen for the miller.':
       'Walk north to the chain. Strike the bent tooth on the final chord.'},
     journal(){
       if(!s.entered&&!released())return []

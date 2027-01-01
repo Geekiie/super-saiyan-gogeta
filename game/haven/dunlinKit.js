@@ -77,7 +77,7 @@ export function createDunlinKit(T,world,keep,uniforms) {
       shader.vertexShader='uniform vec3 rhPlayer;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       float behind=footprint.y-rhPlayer.z;
       float margin=abs(footprint.x-rhPlayer.x)-footprint.z;
-      rhCover=(1.-smoothstep(-.38,1.15,margin))*smoothstep(-.44,.41,behind)*
+      rhCover=footprint.w<0.?-1.:(1.-smoothstep(-.38,1.15,margin))*smoothstep(-.44,.41,behind)*
         (1.-smoothstep(2.1,max(2.2,.72*footprint.w+1.72),behind))*step(.5,footprint.w);
       #include <project_vertex>
       `)
@@ -97,7 +97,7 @@ export function createDunlinKit(T,world,keep,uniforms) {
         float road=smoothstep(-1.87,.06,p.y-.82*p.z+.51)*(1.-smoothstep(2.1,4.5,abs(p.x)));
         if(shade<.978*rhCover*road)discard;
       }
-      if (p.z>.14 && p.y>.07 && rhFight<.5) {
+      if (rhCover>=0. && p.z>.14 && p.y>.07 && rhFight<.5) {
         float roof=smoothstep(1.8,4.7,p.y);
         vec2 aperture=vec2(1.45*p.x,${apertureY});
         // Open a wider stretch of road when the foreground is tall.
@@ -267,8 +267,11 @@ export function createDunlinKit(T,world,keep,uniforms) {
     }
     batches.clear()
   }
-  function island(name,draw) {
-    const parent=root,list=batches
+  function island(name,draw,{cutaway=true}={}) {
+    const parent=root,list=batches,previous=cover
+    // Low fittings can sit just inside the camera's aperture without
+    // covering the player. Carry this flag through nested batched pieces.
+    if(!cutaway)cover=[0,0,0,-1]
     root=new T.Group()
     root.name=name
     parent.add(root)
@@ -276,7 +279,7 @@ export function createDunlinKit(T,world,keep,uniforms) {
     draw()
     flush()
     const group=root
-    root=parent;batches=list
+    root=parent;batches=list;cover=previous
     return group
   }
   function spin([x,y,z],rate,draw) {

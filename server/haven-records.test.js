@@ -42,6 +42,30 @@ test('an approved song retains its highest completed result and exact replay', a
   next.dispose()
 })
 
+test('personal best retains its original arts and activation times, including after a page remount',async()=>{
+  const song={...chart,id:'standard-arts'}
+  const judge=timing.createJudge(song,{arts:12})
+  judge.cast(2,214.5)
+  judge.cast(3,11200.125)
+  for(const note of song.notes){
+    judge.press(note.lane,note.time)
+    judge.release(note.lane,note.end??note.time+20)
+  }
+  const stats=judge.finish(), replay=judge.replay()
+  const records=createRecords(timing)
+  assert.deepEqual(await records.submit(song,stats,{...replay,arts:1}),empty)
+  assert.equal((await records.submit(song,stats,replay)).saved,true)
+  records.dispose()
+  const page=createRecords(timing)
+  const result=await page.get(song)
+  assert.deepEqual(result,{stats,replay})
+  assert.deepEqual(result.replay.inputs.filter(s=>s[1]<0),[[214.5,-3,1],[11200.125,-4,1]])
+  const restored=timing.replayJudge(song,result.replay)
+  assert.equal(restored.work,judge.work)
+  assert.ok(restored.artsAt(20000).bonus>0)
+  page.dispose()
+})
+
 test('scope includes version, chart checksum, rules, keys and weapon', async () => {
   const records = createRecords(timing)
   const base = {...chart, id:'scope'}

@@ -179,6 +179,7 @@ export function createDunlin(ctx) {
   }
   module('Quays').buildQuays(kit,{ground,rise,quay,bridges,houses,waterY,spawn,plants,props,prop,plant,house})
   const bells=module('Crossing').buildCrossing(kit,{ground,plant,prop,clock,daylight})
+  const call=module('QuayArt').createQuayArt(kit)
   kit.finish()
   const weather=module('Weather').createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,ground,houses:roofs,props,plants})
   const horizon=new T.Group()
@@ -241,6 +242,7 @@ export function createDunlin(ctx) {
     }
     kit.update()
     bells(dt,t,view)
+    call(dt,t,view)
     lightVeil(dt,t,view)
     skyUpdate(dt,t,view)
     weather(dt,t,{...view,daylight:daylight.value})

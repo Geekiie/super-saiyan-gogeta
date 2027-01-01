@@ -3,6 +3,7 @@
 // node tools/haven/dunlinViews.js causeway --fight=1 --daylight=.08 --rain=.75
 // node tools/haven/dunlinViews.js --walk --cast --audit --peer
 // node tools/haven/dunlinViews.js --portraits
+// node tools/haven/dunlinViews.js ferry 12,16 dessa --signal=slab --answered --event=answer --age=1.1 --audit
 import {chromium} from 'playwright'
 import {readdir,readFile,mkdir} from 'node:fs/promises'
 import {createDunlinTerrain} from '../../game/haven/dunlin.js'
@@ -14,6 +15,8 @@ const daylight=Number(option('daylight','.94')),rain=Number(option('rain','0'))
 const id=option('name','review')
 const frames=Number(option('frames','2'))
 const fight=Number(option('fight','0'))
+const signal=option('signal',null),answered=args.includes('--answered')
+const boarding={event:option('event',''),age:Number(option('age','0')),index:Number(option('index','0'))}
 const portraits=args.includes('--portraits')
 const cast=portraits||args.includes('--cast')
 const reduced=args.includes('--freeze')
@@ -51,7 +54,7 @@ try {
     await route.fulfill({contentType:'text/javascript',body:await readFile(name)})
   })
   await page.goto('http://127.0.0.1/')
-  console.log(await page.evaluate(async ({names,sources,width,height,cast,audit})=>{
+  console.log(await page.evaluate(async ({names,sources,width,height,cast,audit,signal,answered})=>{
     const THREE=await import('/node_modules/three/build/three.module.js')
     const modules={}
     for(const f of names) modules['haven/'+f]=await import('/game/haven/'+f)
@@ -76,7 +79,11 @@ try {
     const stage=modules['haven/dunlin.js'].createDunlin(ctx)
     const people=cast&&modules['haven/dunlinPeople.js'].createPeople(ctx,stage.scene,stage.camera)
     const actors=cast&&modules['haven/duellists.js'].createDuellists(ctx,stage.scene,stage.camera)
-    const quest=cast&&modules['haven/dunlinQuest.js'].createDunlinQuest()
+    const quest=cast&&modules['haven/dunlinQuest.js'].createDunlinQuest(signal?{
+      saved:{version:1,freed:true,letters:true,shared:true,news:'public',crew:true,signed:true,paid:true,
+        knotted:true,signal,thread:answered},
+      drum:()=>({freed:true,call:true})
+    }:undefined)
     window.demo={stage,renderer,people,quest,actors,field:modules['haven/fieldCamera.js'],baseline,modules}
     const buildMs=Math.round(performance.now()-boot)
     if(audit) {
@@ -92,7 +99,7 @@ try {
     }
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
     return {buildMs,device:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL',baseline}
-  },{names,sources,width,height,cast,audit}))
+  },{names,sources,width,height,cast,audit,signal,answered}))
   if(portraits) {
     const {capturePortraits}=await import('./portraitViews.js')
     await capturePortraits(page,'output/playwright/haven/dunlin/portraits',JSON.parse(sources['haven/heads.json']))
@@ -174,7 +181,7 @@ try {
       const sample=intervals.slice(3).sort((a,b)=>a-b)
       const p=q=>sample[Math.floor(sample.length*q)]?.toFixed(2)
       return {calls,triangles,points,build:Math.round(ts[0]),...(sample.length?{medianMs:p(.5),p95Ms:p(.95)}:{})}
-    },{view:{...view,daylight,rain,fight,peer,reduceMotion:reduced,reduceFlashes:reduced,snap:true},frames})
+    },{view:{...view,daylight,rain,fight,peer,signal,answered,boarding,reduceMotion:reduced,reduceFlashes:reduced,snap:true},frames})
     console.log(view.id,result)
     if(errors.length)throw Error(errors[0])
     await page.screenshot({path:dir+'/'+label.replace(/[^\w,.-]/g,'')+'.png'})

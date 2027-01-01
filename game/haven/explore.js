@@ -20,7 +20,27 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   const journey=s.journey??={zone:'dunlin',pos:null}
   const books=mod('chapters').createChapters(s,name,mod('mastery'))
   const {chapter}=books
-  const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction,hunter})
+  let boarding=null,quayFocus=0
+  function relay(action,...args){
+    if(action!=='boarding')return onAction(action,...args)
+    const [event,index]=args
+    const now=performance.now()+35
+    const gain=.59*settings.effects
+    bells??=ctx.sfx.bank('haven')
+    // Leave a beat for a hand on the wheel. On the fourth stroke finish
+    // the local call first. A higher reply travels back across the water.
+    const answer=event==='answer', slab=town.signal==='slab'
+    const at=now+(answer?500:0)
+    boarding={event,index,at}
+    if(event==='slip')bells.play('copper',{at:now,rate:.54,gain:.58*gain})
+    if(event==='tap'||answer)bells.play(slab?'shipbell':'copper',{at:now,rate:slab?.83:.92,gain,pan:-.25})
+    if(answer||event==='listen'){
+      for(const beat of [0,2,3])bells.play(answer?'shipbell':'copper',{
+        at:at+beat*500,rate:answer?1.17:.92,gain:gain*(answer?.83:1),pan:answer?.44-beat*.11:-.25})
+    }
+  }
+  const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction:relay,hunter,
+    drum:()=>lock.snapshot(),dry:()=>dry.snapshot()})
   let town=openTown()
   let signal=0,signalAt=-Infinity,kilns,bells,harbor
   const openWood=()=>mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){
@@ -57,7 +77,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     }else bells.play('copper',{gain,rate:.59})
   }})
   let dry=openDry()
-  const openDrum=()=>mod('drumQuest').createDrumQuest({...chapter('drum'),onAction,
+  const openDrum=()=>mod('drumQuest').createDrumQuest({...chapter('drum'),onAction:relay,
     qualify:result=>mod('catalog').campaignPlan(result,mod('catalog').dredger,modules) &&
       mod('mastery').advance(null,result,mod('catalog').dredger)})
   let lock=openDrum()
@@ -101,6 +121,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     coast=openCoast()
     lock=openDrum()
     if(change==='switch'){
+      boarding=null
+      quayFocus=0
       echo.close()
       folio?.dispose()
       folio=openFolio()
@@ -125,6 +147,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   function shortcut(){onAction(canWatch?'watch':'return',{id:canWatch?watchId:site?.id})}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
+    quayFocus=0
+    boarding=null
     echo.close()
     release()
     hud.close()
@@ -379,8 +403,16 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     near=shown?nearby(npcs):null
     const {reduceMotion,reduceFlashes}=settings
     returnAge=playing?0:returnAge+dt
+    const landing=journey.zone==='dunlin'&&!!town.signal
+    const lean=Number(landing&&town.dialogue?.id==='ferry')
+    quayFocus=reduceMotion?lean:quayFocus+(lean-quayFocus)*(1-Math.exp(-dt*6.5))
     const aim=site&&(playing||returnAge<.71)?
-      camera.frameCamera(view,playing?view.elapsed:returnAge,t,site.origin):null
+      camera.frameCamera(view,playing?view.elapsed:returnAge,t,site.origin):quayFocus>.001?{
+        frameCamera({position}){
+          position.x+=(12.4-player.x)*quayFocus
+          position.z+=(16-player.z)*quayFocus
+        }
+      }:null
     watchId=watching?.id
     const spectator=!playing && site && watchId===site.id ? watching : null
     canWatch=!!watching&&!playing&&!ensemble.invited&&
@@ -396,7 +428,9 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       journey.zone==='dry'?{...dry.visual(),peal:performance.now()-pealAt<360?peal:0}:
       journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:tide!==null?
-      {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:null
+      {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:
+      landing?{signal:town.signal,answered:town.answered,boarding:boarding&&{...boarding,
+        age:(performance.now()-boarding.at)/1000}}:null
     const lesson=playing&&view.lesson
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
       resonance:echo.frame(dt)})
@@ -407,6 +441,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
         Math.abs(partner.x-site.origin.x)<3.85?.7:0,
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?journey.zone==='dry'||drum?{daylight:.6}:sky:{})})
     duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
+      art:spectator?spectator.art:view.art,
       look:s.look,partnerLook:s.partnerLook,
       liberated:!acting && coast.liberated,brood:!acting && coast.brood,
       ...(drum?bell:null),

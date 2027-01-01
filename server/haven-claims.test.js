@@ -82,6 +82,54 @@ test('Guest journal is per name, retained after remount and isolated from accoun
   assert.equal(calls.length,0)
 })
 
+test('Arts cost one distinct clear each, follow guests across visits and leave signed keepers alone',async t=>{
+  const {mount,store,portal,calls,notices,localStorage}=game(t)
+  const session={}
+  const guest=mount(session)
+  await assert.rejects(guest.equip(2),/point/)
+  for(let i=0;i<2;i++){
+    guest.start({chart})
+    guest.finish(...perform(chart))
+  }
+  await assert.rejects(guest.equip(5),/point/)
+  await guest.equip(4)
+  assert.equal(mount().arts,4)
+  assert.equal(mount({},null,'Sivi').arts,0)
+  assert.equal(mount({},portal).arts,0)
+  store.set('haven.arts.1.Perrin','15')
+  assert.equal(mount().arts,0)
+  localStorage.setItem=()=>{throw Error('Unavailable')}
+  await guest.equip(1)
+  assert.match(notices.at(-1),/visit only/)
+  const next=mount(session)
+  assert.equal(next.arts,1)
+  await assert.rejects(guest.equip(4),/return/)
+  next.start({chart,arts:1})
+  next.finish(...perform(chart))
+  assert.equal(next.progress.enemies.bellhart.clears,2,'a mismatched replay must not count')
+  assert.equal(calls.length,0)
+})
+
+test('Confirmed arts are immediately used, and a late equipment reply cannot cross an account switch',async t=>{
+  const {mount,portal,calls,saved,api}=game(t)
+  portal.character=saved
+  api.arts=async ({arts})=>({character:{...saved,revision:3,arts}})
+  const signed=mount({},portal)
+  await signed.equip(2)
+  assert.equal(signed.arts,2)
+  await signed.start({chart,arts:signed.arts})
+  assert.equal(calls[0].action,'arts')
+  assert.deepEqual(calls[0].data,{accountId:'A',arts:2})
+  assert.equal(calls[1].data.chart.arts,2)
+  api.arts=async ()=>{
+    portal.account={id:'B'}
+    portal.character={id:'J',skillPoints:0,revision:1}
+    return {character:{...saved,revision:4,arts:1}}
+  }
+  await assert.rejects(signed.equip(1),/changed/)
+  assert.equal(signed.arts,0)
+})
+
 test('Guest codex recovers from malformed storage and survives an unavailable disk within a visit',t=>{
   const {mount,notices,store,localStorage} = game(t)
   const session = {}

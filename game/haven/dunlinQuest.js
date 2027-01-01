@@ -39,7 +39,8 @@ const routes = {
 }
 
 function createSchedule() {
-  let site, marks, lastTime, volunteer=null
+  let site, marks, lastTime
+  const journeys=new Map()
   const actors=Object.keys(routes).map(id=>({
     id,name:cast[id][0],role:cast[id][1],x:0,y:0,z:0,yaw:0,speed:0,action:'idle'
   }))
@@ -49,7 +50,7 @@ function createSchedule() {
       site=stage
       marks=new Map(stage.landmarks.map(p=>[p.id,p]))
       lastTime=null
-      volunteer=null
+      journeys.clear()
       paused.clear()
     }
     const t=Number.isFinite(time)?time:0
@@ -81,14 +82,22 @@ function createSchedule() {
       a.action=step>0?'walk':second?act1:act0
       // A public appeal brings Linn out immediately. In private she has to
       // keep working until the crew gets a signed wage. Let her cross on foot.
-      if (a.id==='passenger' && marks.has('ferry') && (state.news==='public'||state.signed)) {
-        if (!volunteer) {
+      const boy=a.id==='tavi'&&state.signal==='line'
+      const volunteer=a.id==='passenger'&&(state.news==='public'||state.signed)
+      if ((volunteer||boy) && marks.has('ferry')) {
+        if (!journeys.has(a.id)) {
           const ferry=marks.get('ferry')
-          const road=[[-5.24,5],[ferry.x,5],[ferry.x,ferry.z-.75],[ferry.x+1.5,ferry.z-.75]]
-          volunteer={x:a.x,z:a.z,leg:elapsed>0?0:road.length,road}
+          const road=boy?
+            [[a.x,6.5],[ferry.x-.18,6.5],[ferry.x-.18,ferry.z+1.7],[ferry.x+1.1,ferry.z+1.7]]:
+            [[-5.24,5],[ferry.x,5],[ferry.x,ferry.z-.75],[ferry.x+1.5,ferry.z-.75]]
+          journeys.set(a.id,{x:a.x,z:a.z,leg:elapsed>0?0:road.length,road})
         }
-        const v=volunteer, {road}=v
-        let distance=focus?0:elapsed*1.25
+        const v=journeys.get(a.id), {road}=v
+        // Linn has right of way at the turn off the bridge, even if the
+        // player stops her to talk. The two keep separate watches after.
+        const linn=journeys.get('passenger')
+        const waiting=boy && (!linn || linn.leg<linn.road.length)
+        let distance=focus||waiting?0:elapsed*1.25
         while (v.leg<road.length && distance>0) {
           const [x,z]=road[v.leg], dx=x-v.x,dz=z-v.z
           const left=Math.hypot(dx,dz), f=left?Math.min(1,distance/left):1
@@ -101,9 +110,9 @@ function createSchedule() {
         a.x=next?v.x:road.at(-1)[0]
         a.z=next?v.z:road.at(-1)[1]
         a.y=stage.ground(a.x,a.z)
-        a.speed=next?1.25:0
-        a.action=next?'walk':second?'offer':'wave'
-        a.yaw=next?Math.atan2(next[0]-a.x,next[1]-a.z):-1.15
+        a.speed=next&&!waiting?1.25:0
+        a.action=waiting?'work':next?'walk':boy?second?'listen':'work':second?'offer':'wave'
+        a.yaw=next?Math.atan2(next[0]-a.x,next[1]-a.z):boy?-.42:-1.15
       }
       if (focus || seated) {
         a.speed=0
@@ -126,9 +135,9 @@ function createSchedule() {
 // dialogue cursors, other players, positions and result packets are transient.
 const flags=['manifest','fareboard','lock','drowned','link','braced','assisted','tandem',
   'freed','crossing','letters','shared','crew','signed','paid','spoons','wet','solved','dog',
-  'tower','mill','rumor','learned','enlisted','answered']
+  'tower','mill','rumor','learned','enlisted','answered','knotted','thread']
 function restore(saved) {
-  const state={version:1,fare:null,news:null,lessons:0}
+  const state={version:1,fare:null,news:null,lessons:0,signal:null,beat:0}
   for (const flag of flags) state[flag]=false
   if (!saved || saved.version!==1) return state
   for (const flag of flags) state[flag]=saved[flag]===true
@@ -144,6 +153,10 @@ function restore(saved) {
   state.crew&&=!!state.news
   state.signed&&=state.crew
   state.paid&&=state.signed
+  state.knotted&&=state.paid
+  if(state.knotted && ['line','slab'].includes(saved.signal))state.signal=saved.signal
+  state.thread&&=!!state.signal
+  if(state.signal && Number.isInteger(saved.beat) && saved.beat>=0 && saved.beat<4)state.beat=saved.beat
   state.solved&&=state.spoons&&state.wet
   state.answered&&=state.solved
   return state
@@ -159,7 +172,20 @@ const letter='“Dessa, could you measure him again? I think I’ve done the sle
 const witness=s=>s.news==='public'?'Sella at the smoked eel stall':'Bram at the pear market'
 const chain=s=>s.freed||s.assisted||s.tandem
 const nameKnown=s=>s.manifest||s.fareboard
+const call=['tap','rest','tap','tap']
+const callCaption='Tap, rest, tap, tap.'
+function watch(s) {
+  if (!s.call) return 'Go down the ferry lift, through the sun wheel. Listen at the Chain Drum.'
+  if (!s.paid) return 'The mill sent the Halfpenny’s call. First I need a paid watch at the ferry.'
+  if (!s.knotted) return 'Give the boarding call to Tavi at the fish steps.'
+  if (!s.signal) return 'Show Tavi’s knots to Dessa at the stonecutters’ table.'
+  if (!s.thread) return 'At the southeast ferry landing, play the call. '+callCaption
+  return s.signal==='line'?'Tavi keeps the handline at the ferry. The families have the next watch.':
+    'Dessa keeps the roll beside the Knotted Oar. The families have the next watch.'
+}
 function objective(s) {
+  if (s.paid && s.released && !s.thread) return watch(s)
+  if (s.thread && !((s.spoons||s.wet)&&!s.solved)) return watch(s)
   if (s.paid) return (s.spoons||s.wet)&&!s.solved ? spoonHint(s) : 'The crew has wages. The families will decide when to sail.'
   if (s.signed) return 'Take Inga’s pay sheet to Dessa by the Knotted Oar.'
   if (s.crew) return 'Bring the pledge to Inga at the ferry landing in the southeast.'
@@ -195,6 +221,10 @@ function journal(s,hunter) {
       'The families heard first. Their stipends are safe for now.'):objective(s),s.news)
   if (s.news) add('ledger','The widow’s ledger',s.paid?
     'The first watch has a wage. No boat leaves until the families agree.':objective(s),s.paid)
+  if (s.released) add('boarding','The spare beat',s.thread?
+    (s.signal==='line'?'The families can feel a reply along the handline. Tavi took the watch at the ferry.':
+      'Dessa cut twenty-three strokes in slate. A chime sounds at the ferry for every household that answers.')+
+    ' A yellow thread came through. Only the thread.':watch(s),s.thread)
   if (s.learned||s.lessons) add('hooks','Supper on four hooks',s.lessons===15?
     'Four pans, four hooks. Hob has put my place at the Low Table.':
     'Practice with Hob inside the Knotted Oar. '+lessons.filter((_,i)=>s.lessons&(1<<i)).length+' of 4 phrases mastered.',s.lessons===15)
@@ -224,6 +254,11 @@ function inventory(s,hunter) {
   if (s.crew&&!s.paid) item('pledge',s.signed?'Signed watch bill':'Crew pledge',s.news==='public'?
     'A market tithe to replace the frozen fund.':'An advance on the autumn pear barges.')
   if (s.paid) item('stamp','First watch seal','A fare earned from working the first paid watch.')
+  if (s.knotted) item('knots','Tavi’s measure','One knot, a gap, then two close together. '+callCaption+' The long mark records his height at nineteen.')
+  else if (s.call) item('knocks','The boarding call','The miller left a beat empty. '+callCaption+' I can feel it in the heel of my hand.')
+  if (s.thread) item('thread',s.signal==='line'?'A blue watch ticket':'A rubbing in gold chalk',s.signal==='line'?
+    'Tavi tied the stub to the line. Warm between my fingers, the other half still ticks once in a while.':
+    'Twenty-three strokes from the sounding slate. A tiny bow beside one of them marks the seat Dessa’s wife used to take.')
   if (s.solved) item('spoon','Perrin’s spoon','Mine has a hole for a string. It whistles in a draught.')
   if (s.lessons===15) item('cup','Low Table cup','A loop of boat string holds it fast in a rising tide.')
   if (hunter) item('brass','Hunter’s brass · F',
@@ -244,8 +279,24 @@ function conversation(id,s,hunter) {
   const fare=opt('fare','What does a crossing cost?','fare')
   const go=opt('go','Keep walking')
   const wait=opt('wait','Let me think.')
+  const measure=opt('knot','Tap the mill’s call on his palm.','knots',{knotted:true},['boarding','listen'])
+  const crew=opt('call',s.thread?'Play the boarding call again.':'Give the boarding call.','count')
+  const hand=s.signal==='line'
   if (id==='tavi') return {
     hello:()=>{
+      if (s.thread) return page(hand?
+        'I caught it. Right in the middle of my hand. Nine years I’ve been opening it in my sleep. Look at my palm. There’s a little yellow line.':
+        'I was mending a net here when the chimes rang. You could hear that space she leaves for me all the way across the canal. I put my hand up.',
+        opt('sleeve','How did you know that thread?','sleeve'),!s.fare&&fare,leave)
+      if (s.signal) return page(hand?
+        'I said I’d take the landing. If my hands shake, stand behind me, will you? Give her call at the post with all the blue and ivory tickets.':
+        'The whole quay will hear if I answer early. I’ll wait here by the nets. Give her call under the chimes at the ferry.',
+        !s.fare&&fare,leave)
+      if (s.knotted) return page('Take my measure to Dessa. See the gap between the knots? Mum used to give me that beat to jump ashore.',!s.fare&&fare,leave)
+      if (s.paid&&s.call) return page(s.millSight?
+        'She called my name? Hang on. My hands are shaking. Could you show me what she played?':
+        'A woman counting? Was there a gap after the first knock? Here, give it to me just as you felt it.',
+        measure,!s.fare&&fare,leave)
       if (s.paid) return page('I’ve got my first watch. First job is to catch the line. If my hands shake, stand behind me, will you?',!s.fare&&fare,
         opt('print',s.crossing?'I saw the boat.':'How’s your mother?','coat'),leave)
       if (s.shared) return page(s.news?'I’ve written back. The ink ran a bit. Can she still read my name?':
@@ -275,11 +326,26 @@ function conversation(id,s,hunter) {
     boats:()=>page('They head for the shuttered lock. My mother used to say that’s where the water goes to listen.',!s.fare&&fare,go),
     read:()=>page('“Could you measure him again?” I’m taller than Dessa now. Look at the date on this one. She wrote to me this morning.',
       opt('sit','Sit beside him.','coat'),go),
+    knots:()=>page('One knot. Leave a thumb’s width. Two together. Mum gave me that spare beat to jump ashore. Take this string to Dessa. Mind the mark for my height.',go),
+    sleeve:()=>page('I bit holes in my cuffs. Every time she darned them she’d use that yellow so she could count how often I’d done it. Seven on the left.',go),
     coat:()=>page(s.crossing?'You saw her lights too? All twenty-three? I always thought the last one was my own reflection.':
       'I’ve taken the string off this bundle. If I mark my height on it, she’ll know how long to make the sleeves.',go)
   }
   if (id==='dessa') return {
     hello:()=>{
+      if (s.thread) return page(hand?
+        'Linn sat up half the night feeling for her husband’s knock. One long scrape. He lost a thumb in the yards. She knows it’s him.':
+        'Twenty-three strokes for twenty-three names. My wife answered on the first roll. I put a little bow beside hers. You can see it on your rubbing.',
+        opt('consent','Did they agree to sail?','consent'),
+        opt('manifest','Who was on the ferry?','names',{manifest:true}),leave)
+      if (s.signal) return page(hand?
+        'The tickets are up on the ferry posts. A family can hold its own string and feel who answers. Bring your hand to the wood.':
+        'Strike the ferry post under the chimes. I’ll take the reply on my slab by the tavern. You’ll hear me all the way back here.',
+        opt('consent','Does that mean we sail?','consent'),leave)
+      if (s.knotted) return page('He’s tied it in his height string. We’ve one piece of sounding chalk. Stretch a handline over it or cut a slab for the roll? We can only set it once.',
+        opt('line','A handline for the families.','line'),opt('slab','A public roll on slate.','slab'),wait)
+      if (s.paid&&s.call) return page('I’d know the sound of her bow on our landing in any weather. Try that call on Tavi’s palm at the fish steps. He’ll tell you if she’s coming.',
+        opt('manifest','Who was on the ferry?','names',{manifest:true}),leave)
       if (s.paid) return page('First watch has been paid. The rest is up to the families. My wife always took the bow. I’ve kept her place.',
         opt('manifest','Who was on the ferry?','names',{manifest:true}),leave)
       if (s.signed) return page('A tide and a half’s pay for each hand, even if the gate stays shut. Inga’s signed for the whole crew.',
@@ -302,6 +368,14 @@ function conversation(id,s,hunter) {
     },
     names:()=>page('Twenty-two fares and Nera, the pilot. Tavi went ashore for the line. Number twenty-four belongs to him. The bell is still calling him aboard.',
       opt('tips','Where’s that bell?','tips'),go),
+    line:()=>page('The families will hear by touch, one at a time. Tavi will leave the nets to hold the line at the ferry. No one in the market will know who answers.',
+      opt('back','Consider both watches.','hello'),
+      opt('set','Give Tavi the handline.','post',{signal:'line'}),wait),
+    slab:()=>page('I’ll cut a stroke for each name. Every answer will ring the brass chimes across Dunlin. Even an empty house gets a witness. Tavi can stay by his nets.',
+      opt('back','Consider both watches.','hello'),
+      opt('set','Give Dessa the public roll.','post',{signal:'slab'}),wait),
+    post:()=>page(hand?'Blue tickets for the near bank. Ivory for the far one. Give the call at the ferry post. Leave that spare beat for him.':
+      'Hold your hand to the ferry post under the brass chimes. I’ll stand here by the other slab and take the roll. Leave him his spare beat.',go),
     tips:()=>page('Take the low bridge east. Hear the white hart out to the last chord. Wear it down and take your swing at the chain on its antler.',duel,go),
     public:()=>page('The bell brings volunteer hands by sundown. It also stops the stipends tonight. Sella may know a way to feed them. Shall I ring?',
       opt('ring','Ring it. I’ll find Sella.','rang',{news:'public'}),opt('return','What else can we do?','hello'),wait),
@@ -331,6 +405,10 @@ function conversation(id,s,hunter) {
 
   if (id==='pilot') return {
     hello:()=>{
+      if (s.thread) return page('A single wet thread got through the gate. I’d keep my boots on this bank till a rope can follow it. The first watch has orders to listen.',
+        duel,leave)
+      if (s.signal) return page('Give the boarding call at the ferry post. A stroke for a knot. When you come to that bare patch of string, keep still.',
+        duel,leave)
       if (s.signed) return page(s.paid?'Every hand got a wage, even the boy who stayed ashore. I offered him a place at my elbow. Said he’d think about it.':
         'My mark’s on the watch bill. Dessa must witness it at the Knotted Oar. Keep it above the spray.',duel,leave)
       if (s.crew) return page(s.news==='public'?'Sella’s pledged the market tithe? Then I can pay the net menders all winter.':
@@ -425,7 +503,8 @@ function conversation(id,s,hunter) {
       opt('four','Play the four-key trial again.',null,null,['trial',{keys:4}]),go):
       page('“I’ll knock four times. Then take the pans! Finish with 80% accuracy or better and HP left. I’ll stamp your F and add a bell for five keys. Try all night if you like.” — Hob',
       opt('four','Play All Hands · Four keys',null,null,['trial',{keys:4}]),go),
-    bell:()=>page(chain(s)?'“Gate clear. Keep the lower steps dry. All mail to Tavi at the fish steps.” A fresh salt lick has been ordered for the hart.':
+    bell:()=>page(hand?'“All mail to Tavi at the ferry. He’ll take a boat, a letter or a hand on the line.” A second hand has added a sketch of a knot.':
+      chain(s)?'“Gate clear. Keep the lower steps dry. All mail to Tavi at the fish steps.” A fresh salt lick has been ordered for the hart.':
       '“Keeper wanted at Reedwake Causeway. Free the chain. Leave the hart. Ask for Dessa by the tavern door.”',duel,go),
     spoon:()=>page(s.solved?'Perrin has crossed out the offer and drawn a smiling spoon in its place.':
       '“Anyone finding a wet spoon on a dry day, see Perrin at Wick End. Bring it on the branch.”',go)
@@ -436,12 +515,46 @@ function conversation(id,s,hunter) {
       opt('read','Read the chalk below.','chalk',{manifest:true}),go),
     chalk:()=>page('“Number twenty-four, ashore with the line.” Someone has pencilled a height against it each summer. Tavi’s last mark is well above your shoulder.',go)
   }
-  if (id==='ferry') return {
-    hello:()=>page('A cage hangs from the mooring post. Cool air rises between its floorboards. Above it, a pull rope leads back to the causeway.',
-      opt('dry','Ride the lift to the Dry Bell.',null,null,['dry']),
-      opt('pull','Pull the Bellhart rope.','bell'),go),
-    bell:()=>page(chain(s)?'A white head lifts from the reeds. The bronze tines answer one at a time.':
-      'The rope tightens. Across the channel, the chain begins to move.',duel,practice(0,'Rehearse the opening.'),go)
+  if (id==='ferry') {
+    const dry=opt('dry','Ride the lift to the Dry Bell.',null,null,['dry'])
+    const pull=opt('pull','Pull the Bellhart rope.','bell')
+    function strike(id,label){
+      const beat=s.beat
+      if(id!==call[beat])return opt(id,label,'slip',{beat:0},['boarding','slip',beat])
+      if(beat===3)return opt(id,label,s.thread?'echo':'caught',{thread:true,beat:0},['boarding','answer',beat])
+      return opt(id,label,'count',{beat:beat+1},['boarding',id,beat])
+    }
+    function count(slip){
+      const hint=slip?'The wood goes slack. Try again. ':
+        ['Find the first knot. ','A bare thumb’s width of string. ','A knot tucked under your finger. ','Two knots close together. '][s.beat]
+      return page(hint+callCaption+' Beat '+(s.beat+1)+' of 4.',
+        strike('tap','Tap the post.'),strike('rest','Rest for one beat.'),wait)
+    }
+    return {
+      hello:()=>s.signal?page(s.thread?
+        'A knot of yellow thread flies from the post. The gate is shut. The line between the two shores is still humming.':
+        hand?'A handline runs between the posts. The blue and ivory tickets twist in pairs. Hold still and you can feel the mill turn.':
+        'Brass chimes hang over a piece of dark slate. Three strokes with a space after the first. Across the canal Dessa has her mallet ready.',
+        crew,dry,pull):
+        page('A cage hangs from the mooring post. Cool air rises between its floorboards. Above it, a pull rope leads back to the causeway.',
+          dry,pull,go),
+      count:()=>count(false),
+      slip:()=>count(true),
+      caught:()=>page(hand?
+        '“Tavi, how tall are you now?” A wet thread slips out of the post. At the other end of the line Tavi catches it. He draws it tight. “This tall, Mum.”':
+        'The chimes ring. “Tavi, how tall are you now?” A wet thread catches on the post. Across the canal a boy stands on tiptoe. Dessa strikes the slate.',
+        opt('touch','Touch the thread.','yellow'),go),
+      yellow:()=>page(hand?
+        'A loop of yellow darning thread lifts on the post. A blue ticket slides into your palm along the string. A tiny thumbprint has smudged the ink.':
+        'The yellow is coming off on your fingers. Below it, gold chalk works its way up through the cuts on the slate. Press your sleeve against it.',go),
+      echo:()=>page(s.encore&&s.gift==='ward'?
+        'Under the sound of the mill comes a wheeze, then a perfect imitation of a gull. Three doors up from the water somebody shouts, “Pip!”':
+        s.encore&&s.gift==='orchard'?'The gardener has fastened a paper label to the post. “Keeper.” Under it, in much smaller writing, “First leaf today.”':
+        hand?'A blue ticket shivers. Someone on the other side has laid a thumb across the line.':
+        'A chime rings out. Dessa touches a cut on the slab as a much lighter stroke comes back.',go),
+      bell:()=>page(chain(s)?'A white head lifts from the reeds. The bronze tines answer one at a time.':
+        'The rope tightens. Across the channel, the chain begins to move.',duel,practice(0,'Rehearse the opening.'),go)
+    }
   }
   if (id==='causeway') return {
     hello:()=>page(chain(s)?'Salt has worn a hollow in the wood. The mooring chain lies slack. A white shape turns between the reeds.':
@@ -449,7 +562,10 @@ function conversation(id,s,hunter) {
       duel,practice(0,'Rehearse the opening.'),go)
   }
   if (id==='passenger') return {
-    hello:()=>s.news?page(s.news==='private'&&!s.signed?
+    hello:()=>s.thread?page(hand?
+      'Feel the scrape along my ticket? He lost a thumb when we worked in the yards. I taught him to do that so I’d know it was him at the door.':
+      'Every house in my street had a lamp in the window when the roll began. By the end I could see clear down to the fish steps.',leave):
+      s.news?page(s.news==='private'&&!s.signed?
       'If I take a watch I’ll lose half a day at the nets. Who’ll put supper on the table?':
       'I’m on the next watch. I’ll keep these tickets dry from now on. My husband will want to see the lot.',leave):
       page(
@@ -470,7 +586,9 @@ function conversation(id,s,hunter) {
     names:()=>page('A column of names, written upside down. You can read them in the water. In the marshes, people sign the underside of a bridge when they arrive.',go)
   }
   if (id==='mill'||id==='villager') return {
-    hello:()=>page(id==='mill'?'A bronze bell hangs from the mill brake. The grain in the chute jumps once for every turn.':
+    hello:()=>page(s.thread?(id==='mill'?'Three grains hang in the air over the chute. On the spare beat all three settle back into the sack.':
+      'When your call came through I threw the brake on. Feel the spokes. The wheel across the water’s still doing a turn for every one of ours.'):
+      id==='mill'?'A bronze bell hangs from the mill brake. The grain in the chute jumps once for every turn.':
       'Our wheel lifts grain. On the old survey there’s one that lifted boats. You’d need someone on the far side to turn the other half.',
       opt('wheel','What connects the two wheels?','lift',{mill:true}),go),
     lift:()=>page('Through a seam of isle chalk, a knock travels farther than a voice. A wheel that answers a boarding bell can lift a boat to the next shore.',go)
@@ -537,8 +655,26 @@ function consequence(s,result) {
   return stats.hp>0 ? {link:true} : {drowned:true}
 }
 
-export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
+export function createDunlinQuest({saved,onSave,onAction,hunter,drum,dry}={}) {
   const state=restore(saved)
+  // A keeper can finish either rescue first. Read the wheel lazily. Both
+  // chapters are re-bound after a registry update and may load in any order.
+  // Never persist an extra copy of the other chapter's clear or reply.
+  let check=state.knotted
+  const story=Object.create(state,{
+    released:{get(){const wheel=drum?.();return !!(wheel?.freed||wheel?.tandem)}},
+    call:{get(){return story.released && drum().call===true}},
+    millSight:{get:()=>drum?.()?.crossing},
+    gift:{get:()=>dry?.()?.answer},
+    encore:{get:()=>dry?.()?.encore}
+  })
+  function read(){
+    if(check){
+      if(!story.call)Object.assign(state,{knotted:false,signal:null,thread:false,beat:0})
+      check=false
+    }
+    return story
+  }
   // A claim can settle while the board is open. The current keeper owns
   // the pass. Neither a story snapshot nor an old menu can grant it.
   const pass=()=>{
@@ -548,7 +684,7 @@ export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
   const schedule=createSchedule()
   const interiors=new WeakMap()
   let current=null
-  const snapshot=()=>({...state})
+  const snapshot=()=>{read();return {...state}}
   function apply(changes,event) {
     if (!changes || !Object.keys(changes).some(k=>state[k]!==changes[k])) return false
     Object.assign(state,changes)
@@ -560,7 +696,7 @@ export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
     const actor=rooms[id]??id
     if (!Object.hasOwn(cast,actor) && !Object.hasOwn(places,actor)) return close()
     const [speaker,role]=cast[actor]??places[actor]
-    const node=conversation(actor,state,actor==='board'?pass():null)[page]()
+    const node=conversation(actor,read(),actor==='board'?pass():null)[page]()
     const dialogue={id,speaker,role,text:node.text,choices:node.choices.map(({id,label})=>({id,label}))}
     current={id,page,node,dialogue}
     return dialogue
@@ -589,7 +725,7 @@ export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
       if (!interiors.has(stage))
         interiors.set(stage,stage.landmarks.some(p=>p.id==='exit')?roomRoster(stage):null)
       const room=interiors.get(stage)
-      return room?room(current?.id,player):schedule(stage,timeSeconds,player,current?.id,state)
+      return room?room(current?.id,player):schedule(stage,timeSeconds,player,current?.id,state.knotted?read():state)
     },
     talk:id=>open(id),choose,close,encounter,snapshot,
     answer:()=>state.solved && apply({answered:true},{type:'answer',id:'bells'}),
@@ -598,8 +734,10 @@ export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
       return index<0?null:{index,name:lessons[index][1]}
     },
     get dialogue(){return current?.dialogue??null},
-    get objective(){return objective(state)},
-    journal:()=>journal(state,pass()),inventory:()=>inventory(state,pass()),
-    get rewards(){return inventory(state).filter(i=>['stamp','spoon','cup','print'].includes(i.id))}
+    get objective(){return objective(read())},
+    get signal(){return read().signal},
+    get answered(){return read().thread},
+    journal:()=>journal(read(),pass()),inventory:()=>inventory(read(),pass()),
+    get rewards(){return inventory(read()).filter(i=>['stamp','spoon','cup','print','thread'].includes(i.id))}
   }
 }
