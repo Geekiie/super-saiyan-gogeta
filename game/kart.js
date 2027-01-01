@@ -141,7 +141,7 @@ export function createRace(ctx) {
   const track=circuit(map.curve,map.sample)
   const cars=[0,1,2,3,4,5].map(i=>modules['kartModel.js'].createKart(T,scene,i))
   const hud=modules['kartHud.js'].createKartHud(state,map.curve)
-  const audio=modules['kartAudio.js'].createKartAudio(state)
+  const audio=modules['kartAudio.js'].createKartAudio(state,ctx.sfx)
   const r=state.race??={start:0,me:grid(slot),peer:grid(1-slot),time:0}
   // Preserve lap fractions and deployed items across live changes of course.
   const scale=track.length/(r.length??954.4556822684394)
@@ -289,7 +289,7 @@ export function createRace(ctx) {
       speed:k.speed*3.6,boost:k.boost,drift:k.drift,nitro:k.nitro,progress:progress(k.dist),
       peerProgress:peer?progress(peer.dist):null,countdown,finished,winner:r.winner,best:k.best,
       waiting:!r.start,ready:!!r.ready})
-    audio.update(dt,{speed:k.speed,throttle:control.throttle,boost:k.boost,drift:k.drift,hit:k.hit>0,countdown,finished})
+    audio.update(dt,r,control,countdown,all)
     renderer.render(scene,camera)
   }
   function dispose(){

@@ -1,5 +1,6 @@
 export function createRuntime(ctx) {
   const { THREE, renderer, state, modules, canvas, net, onLockChange } = ctx
+  const sfx=ctx.sfx=modules['mixer.js'].createMixer(ctx)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 400)
   scene.add(camera)
@@ -10,6 +11,7 @@ export function createRuntime(ctx) {
     controls?.dispose()
     screens?.dispose()
     sound?.dispose()
+    sfx.dispose()
     movement?.dispose()
     const resources = new Set()
     scene.traverse(item => {
@@ -111,6 +113,7 @@ export function createRuntime(ctx) {
       camera.lookAt(focus)
     }
     function frame(dt, t) {
+      sfx.update()
       if (!state.inRoom && state.world==='kart') {
         exitKart()
         state.world='arena'

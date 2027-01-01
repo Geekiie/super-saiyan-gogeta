@@ -1,153 +1,115 @@
-// A compact synthesized kart motor, air flow, tire scrub and track signals.
-export function createKartAudio(state) {
-  let ctx, master, noise, engine, drive, exhaust, wind, tires, jet
-  let disposed = false, audible = false, rpm = 0, gear = 0
-  let previous = {}, lastBeat = null, nextTick = 0, lastHit = -1
-  const clamp = v => Math.min(1, Math.max(0, v))
-  const muted = () => state.settings?.sound === false
-  function ramp(param, value, delay = .055) {
-    param.setTargetAtTime(value, ctx.currentTime, delay)
+// Each voice follows the car's slot, including the four computer drivers.
+// Compare acknowledged inventory changes so a guest hears each launch once.
+export function createKartAudio(state,sfx) {
+  const bank=sfx.bank('kart')
+  const last=new Map(), playing=new Set()
+  const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
+  const sound=(name,gain,rate=1,pan=0,delay=0)=>bank.play(name,{gain,rate,pan,delay})
+  const itemGain={shell:.53,mine:.54,shield:.29,pulse:.59}
+  let start,beat,ended,gear=0,lap=0,incoming=false,impactCooldown=0
+  function loop(key,name,gain,rate,pan=0,fade=.075) {
+    if(gain>.002) {
+      bank.loop(key,name,{gain,rate,pan,fade})
+      playing.add(key)
+    } else if(playing.delete(key))bank.stop(key,fade)
   }
-  function fader(value, out) {
-    const gain = ctx.createGain()
-    gain.gain.value = value
-    gain.connect(out)
-    return gain
-  }
-  function source(type, freq, q) {
-    const src = type === 'noise' ? ctx.createBufferSource() : ctx.createOscillator()
-    if (type === 'noise') {
-      src.buffer = noise
-      src.loop = true
-    } else {
-      src.type = type
-      src.frequency.value = freq
+  function update(dt,r,control,countdown,all) {
+    const me=r.me,finished=r.winner!=null
+    const step=countdown==null?null:Math.max(0,Math.ceil(countdown))
+    const live=!state.paused&&!state.settingsOpen&&!document.hidden
+    const running=step===0&&!finished
+    const crossed=Math.floor(me.dist/r.length)
+    if(start!==r.start) {
+      start=r.start
+      gear=impactCooldown=0
+      lap=crossed
+      beat=null
+      ended=finished
+      incoming=false
+      last.clear()
     }
-    const filter = ctx.createBiquadFilter()
-    filter.type = type === 'noise' ? 'bandpass' : 'lowpass'
-    filter.frequency.value = freq
-    filter.Q.value = q
-    const gain = fader(0, master)
-    src.connect(filter).connect(gain)
-    return { src, gain:gain.gain, freq:filter.frequency }
-  }
-  function loop(type, freq, q) {
-    const node = source(type, freq, q)
-    if (type === 'noise') node.src.start(0, Math.random())
-    else node.src.start()
-    return node
-  }
-  function hide() {
-    if (ctx && document.hidden) {
-      audible = false
-      ramp(master.gain, 0, .015)
-    }
-  }
-  function enable() {
-    if (disposed || muted() || !globalThis.AudioContext) return
-    try {
-      if (!ctx) {
-        ctx = new AudioContext()
-        const limiter = ctx.createDynamicsCompressor()
-        limiter.threshold.value = -13
-        limiter.ratio.value = 5
-        limiter.attack.value = .003
-        limiter.release.value = .13
-        limiter.connect(ctx.destination)
-        master = fader(0, limiter)
-        noise = ctx.createBuffer(1, ctx.sampleRate*2, ctx.sampleRate)
-        const samples = noise.getChannelData(0)
-        for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1
-        engine = loop('sawtooth', 52, .6)
-        drive = loop('triangle', 110, .5)
-        exhaust = loop('noise', 90, 2.6)
-        wind = loop('noise', 460, .45)
-        tires = loop('noise', 1700, 9)
-        jet = loop('noise', 660, 1.8)
-        document.addEventListener('visibilitychange', hide)
-      }
-      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {})
-    } catch { dispose() }
-  }
-  function burst(type, from, to, duration, peak, rise = .004, delay = 0) {
-    const a = source(type, from, .8)
-    const start = ctx.currentTime + delay
-    const pitch = type === 'noise' ? a.freq : a.src.frequency
-    if (type !== 'noise') a.freq.value = 4200
-    pitch.setValueAtTime(from, start)
-    pitch.exponentialRampToValueAtTime(to, start + duration*.78)
-    a.gain.setValueAtTime(0, start)
-    a.gain.linearRampToValueAtTime(peak, start+rise)
-    a.gain.exponentialRampToValueAtTime(.0001, start+duration)
-    a.src.start(start)
-    a.src.stop(start+duration)
-  }
-  function update(dt, {speed=0, throttle=0, drift, boost, hit, countdown, finished}) {
-    if (!ctx || disposed) return
-    const active = !document.hidden && !muted() && !state.paused
-    if (active !== audible) {
-      audible = active
-      ramp(master.gain, active ? .43 : 0, .022)
-    }
-    const now = ctx.currentTime
-    const beat = countdown == null ? null : Math.max(0,Math.ceil(countdown))
-    const racing = beat === 0 && !finished
-    if (active && ctx.state === 'running') {
-      if (beat !== null && beat <= 3 && beat !== lastBeat && !finished && countdown > -.42) {
-        const freq = beat ? 760 : 1380
-        burst('sine',freq,freq,beat ? .24 : .52,.32,.018)
-      }
-      if (boost && !previous.boost) {
-        burst('noise', 240, 3400, .6, .52, .095)
-        burst('triangle', 185, 1150, .46, .18, .058)
-      }
-      if (hit && !previous.hit && now-lastHit > .15) {
-        lastHit = now
-        burst('noise', 2200, 110, .33, .68)
-        burst('sine', 149, 36, .34, .52)
-        burst('noise', 3100, 530, .16, .36, .002, .043)
-      }
-      if (finished && !previous.finished) {
-        // Air horn and a short burst of fabric snapping across the line.
-        burst('sawtooth', 460, 387, .82, .18, .048)
-        burst('sawtooth', 477, 402, .78, .115, .03)
-        for (let i=0;i<6;i++) burst('noise', 3200, 570, .16, .21, .014, .08*i)
+    if(live) {
+      if(step!==null && step<=3 && step!==beat && countdown>-.38 && !finished)
+        sound(step?'count'+step:'go',step===3?.58:.69)
+      if(finished && !ended) {
+        sound('crowd',.62)
+        if(r.winner===me.slot)sound('you_win',.77,1,0,.23)
+        else sound('lap',.35,.77)
+      } else if(running && crossed>lap && !r.finishSent) {
+        sound('lap',.34,crossed===2?1.13:1)
+        sound('crowd',.23,1.13)
       }
     }
-    previous = { boost, hit, finished }
-    lastBeat = beat
-    const v = clamp(Math.abs(speed)/72)
-    const load = clamp(throttle)
-    // A drop in engine speed on each upshift, with hysteresis on deceleration.
-    if (gear < 4 && v > (gear+1)*.185) gear++
-    else if (gear > 0 && v < gear*.185-.045) gear--
-    const target = racing ? 47 + 171*v - gear*22 + load*23 + (boost ? 21 : 0) : 46 + load*23
-    rpm += (target-rpm)*(1-Math.exp(-Math.min(dt,.16)*12))
-    if (!active || now < nextTick) return
-    nextTick = now+.025
-    const rev = Math.max(40,rpm) * (1+.016*Math.sin(now*39)+.009*Math.sin(now*93))
-    const idle = finished || beat == null
-    ramp(engine.src.frequency,rev,.025)
-    ramp(engine.freq,rev*(2.2+load*2.3))
-    ramp(engine.gain,idle ? .033 : .105+.087*load)
-    ramp(drive.src.frequency,rev*2.054,.025)
-    ramp(drive.freq,rev*4)
-    ramp(drive.gain,idle ? 0 : .038+.045*v)
-    ramp(exhaust.freq,rev*1.18)
-    ramp(exhaust.gain,idle ? .06 : .28+.21*load)
-    ramp(wind.freq,290+620*v)
-    ramp(wind.gain,racing ? .29*v*v : 0)
-    ramp(tires.freq,1120+720*v+Math.sin(now*27)*160+Math.random()*135,.022)
-    ramp(tires.gain,racing && drift ? .51*clamp(v*4) : 0,.038)
-    ramp(jet.freq,750+650*v+Math.sin(now*11)*175)
-    ramp(jet.gain,racing && boost ? .37 : 0)
+    lap=crossed
+    beat=step
+    ended=finished
+    impactCooldown=Math.max(0,impactCooldown-dt)
+
+    // Crossfade between the small idle motor and the running exhaust.
+    // Gear hysteresis keeps the pitch steady when hovering at a shift point.
+    const v=running?clamp(me.speed/72):0
+    const load=finished||me.stun?0:clamp(control.throttle)
+    if(gear<4 && v>(gear+1)*.184)gear++
+    else if(gear>0 && v<gear*.184-.044)gear--
+    const throttle=clamp(5*v+.48*load)
+    const rpm=.77+v*1.61-.205*gear+.27*load+(running&&me.boost?.16:0)+(me.air?.09:0)
+    const volume=live?(finished?.36:1):0
+    loop('idle','idle',volume*(1-throttle)*.145,1+load*.4)
+    loop('motor','engine',volume*throttle*(.125+.065*load),rpm)
+    loop('air','road',volume*(.084*v+.063*v*v),.71+.66*v)
+    const skid=me.air?0:Math.max(me.drift?clamp(v*3):0,control.brake*clamp(v*2)*.7)
+    loop('rubber','skid',volume*skid*.116,.68+.26*v,me.steer*.24,.046)
+
+    const threats=r.pack.shells.some(s=>s.target===me.slot && Math.abs(s.dist-me.dist)<32)
+    if(live && running && threats && !incoming)sound('whoosh',.43,.61)
+    incoming=threats
+    for(const k of all) {
+      const own=k===me,prev=last.get(k.slot)
+      const ahead=(k.dist-me.dist+5.5*r.length)%r.length-r.length*.5
+      const across=k.side-me.side
+      const range=Math.hypot(ahead,across)
+      const pan=clamp(across/(4+.26*Math.abs(ahead)),-.93,.93)
+      const proximity=clamp(1-range/31)**2
+      const gain=own?1:.44*proximity
+      const touching=!own && Math.abs(ahead)<2.32 && Math.abs(across)<1.91 && Math.abs(k.air-me.air)<1.25
+      if(!own) {
+        const doppler=clamp((me.speed-k.speed)*Math.sign(ahead)*.004,-.14,.14)
+        const pitch=.78+k.speed*.014+doppler+.026*k.slot
+        loop('driver'+k.slot,'engine',running?volume*proximity*.073:0,pitch,pan)
+      }
+      if(live && running && prev && gain>.009) {
+        const play=(name,level,rate=1)=>sound(name,level*gain,rate,pan)
+        if(k.item && k.item!==prev.item)play('pickup',.35)
+        if(prev.item && prev.item!==k.item && itemGain[prev.item]) {
+          play(prev.item,itemGain[prev.item])
+          if(prev.item==='shell')play('whoosh',.34,1.25)
+        }
+        if(k.shot>prev.shot){play('hit',.5);play('land',.65,.78)}
+        if(k.blocked>prev.blocked){play('block',.68);play('shield',.19,1.55)}
+        if(k.boost && !prev.boost || k.truck>prev.truck || k.pad>prev.pad) {
+          play('boost',.46)
+          play('whoosh',.32,.66)
+        }
+        if(k.air>0 && !prev.air)play('jump',.27)
+        if(!k.air && prev.air && (!own || k.jumpWait>0))play('land',.55)
+        if(k.hit>prev.hit) {
+          sound('bump',gain*.68,.82,Math.sign(k.side)*.55)
+          play('land',.58,.85)
+        }
+        if(touching && !prev.touching && !impactCooldown && me.speed>5) {
+          sound('bump',.37,1.19,pan)
+          impactCooldown=.29
+        }
+        if(!own && ahead*prev.ahead<0 && Math.abs(k.speed-me.speed)>9)
+          play('whoosh',.74,1.2)
+      }
+      last.set(k.slot,{item:k.item,shot:k.shot,blocked:k.blocked||0,boost:k.boost,truck:k.truck,
+        pad:k.pad,air:k.air,hit:k.hit,ahead,touching})
+    }
+    for(const slot of last.keys())if(!all.some(k=>k.slot===slot)){
+      loop('driver'+slot,'engine',0,1)
+      last.delete(slot)
+    }
   }
-  function dispose() {
-    if (disposed) return
-    disposed = true
-    document.removeEventListener('visibilitychange',hide)
-    ctx?.close().catch(() => {})
-    ctx = master = noise = engine = drive = exhaust = wind = tires = jet = null
-  }
-  return { enable, update, dispose }
+  return {enable:()=>bank.enable(),update,dispose:()=>bank.dispose()}
 }
