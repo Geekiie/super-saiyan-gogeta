@@ -79,7 +79,7 @@ export function createHud(ctx,parent,actions) {
     </div>
     <div class="rh-count"></div>
     <div class="rh-hint" hidden></div>
-    <div class="rh-foot"><span></span><small></small><button id="rh-stop">Return</button><div><i></i></div></div>
+    <div class="rh-foot"><span></span><small></small><button id="rh-last" hidden>Finish take</button><button id="rh-stop">Return</button><div><i></i></div></div>
   </div>
   <dialog class="rh-dialog"><form method="dialog">
     <button class="rh-x" value="cancel" aria-label="Close">×</button>
@@ -199,7 +199,9 @@ export function createHud(ctx,parent,actions) {
     const pick=segment(),{start,end,name}=pick
     const notes=pick.notes??book.notes.filter(n=>n.time>=start&&n.time<end)
     const figure=$('.rh-roll'),paper=$('.rh-roll canvas'),g=paper.getContext('2d')
-    const step=17,left=42,w=paper.width-left-7,span=Math.max(1,end-start)
+    // Include the release even when the next phrase starts under the hold.
+    const tail=notes.reduce((t,n)=>Math.max(t,n.end??n.time),start)
+    const step=17,left=42,w=paper.width-left-7,span=Math.max(1,end-start,tail-start)
     paper.height=step*book.keys+6
     set($('figcaption b'),pick.tip?time(start)+'  ·  '+time(end):name)
     set($('figcaption span'),notes.length+' notes  ·  '+duration(span))
@@ -286,6 +288,7 @@ export function createHud(ctx,parent,actions) {
   $('#rh-duet').onclick=actions.duet
   $('#rh-decline').onclick=actions.decline
   $('#rh-stop').onclick=actions.back
+  $('#rh-last').onclick=actions.finishLoop
   file.onchange=()=>{
     const files=Array.from(file.files)
     file.value=''
@@ -320,7 +323,7 @@ export function createHud(ctx,parent,actions) {
     if (!route.hidden) set(route,(pans?'Hob’s galley':id==='dredger'?'The Chain Drum':id==='windray'?'East watch':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   const opponent=$('.rh-vitals div+div span')
-  function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias,trial,rehearsal}) {
+  function battle({stats,song,title,clock,total,mode,loop,take,pad,hint,pans,alias,trial,rehearsal}) {
     set($('.rh-vitals span'),alias||'Bell keeper')
     $('.rh-hint').hidden=!hint
     set($('.rh-hint'),hint)
@@ -332,10 +335,12 @@ export function createHud(ctx,parent,actions) {
     bars[0].style.transform='scaleX('+stats.hp/100+')'
     bars[1].style.transform='scaleX('+(pans?stats.score/1e6:stats.stamina/100)+')'
     bars[2].style.transform='scaleX('+Math.min(1,Math.max(0,clock/total))+')'
-    set(foot,(mode?mode+'   /   ':'')+(title||song))
+    set(foot,(take?'Take '+take+'   /   ':mode?mode+'   /   ':'')+(title||song))
     set(stamp,time(Math.min(clock,Math.round(total/1000)*1000))+'  /  '+duration(total))
     set(count,clock<0?String(Math.ceil(-clock/1000)):'')
-    set($('#rh-stop'),loop?'End loop':'Return')
+    $('#rh-last').hidden=!loop
+    set($('#rh-last'),pad?'Y · Finish take':'Finish take')
+    set($('#rh-stop'),pad&&take?'B · Return':'Return')
   }
   return {select,phase,battle,status,readyView,travel,get modal(){return modal.open},
     rehearse,browse,changePart,buttons:()=>buttons.filter(b=>!b.closest('[hidden]')&&!b.disabled), dispose(){ui.remove();style.remove()}}

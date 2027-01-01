@@ -60,7 +60,7 @@ export function createHaven(ctx) {
   })
   const hud=mod('hud').createHud(ctx,root,{
     start:begin,back:leavePerformance,select,practice,import:importSongs,solo:()=>prepare({chart:s.selected}),
-    drill:practiceDrill,
+    drill:practiceDrill,finishLoop,
     part:weapon=>{
       const base=entry().chart
       if(!weapon||base.local)return withBell(base)
@@ -166,7 +166,7 @@ export function createHaven(ctx) {
     button.onclick=()=>setlist.open()
   }
   const results=mod('results').createResults(ctx,root,{
-    retry:()=>{const {replay,...plan}=s.plan; back(); prepare(plan)},
+    retry:()=>{const {replay,takes,...plan}=s.plan; back(); prepare(plan)},
     replay:()=>{const plan={...s.plan,duet:false,loop:false,replay:s.judge.replay()}
       back(); prepare(plan)},
     rehearse:ms=>{
@@ -283,6 +283,9 @@ export function createHaven(ctx) {
     const pans=s.plan?.pans
     back()
     if(pans) phase('town')
+  }
+  function finishLoop() {
+    if (active() && s.plan.loop) s.plan.loop=false
   }
   function back() {
     explore.cancelWalk()
@@ -417,6 +420,7 @@ export function createHaven(ctx) {
     s.frozen=false
     s.plan=plan
     const timeline=mod('timing'), options={arts:plan.arts,relic:plan.relic,onJudge:event=>s.onJudge(event)}
+    if(plan.loop) plan.takes??={count:0,best:0}
     s.judge=plan.replay ? timeline.createPlayback(plan.chart,plan.replay,options) :
       timeline.createJudge(plan.chart,options)
     const from=plan.start||0
@@ -444,6 +448,12 @@ export function createHaven(ctx) {
     if (!s.ending) {
       s.ending=true
       judge.finish()
+      if (s.plan.takes && !replay) {
+        const takes=s.plan.takes
+        takes.count++
+        takes.last=judge.stats.accuracy
+        takes.best=Math.max(takes.best,takes.last)
+      }
       if (s.plan.duet && !chart.local && ensemble.active) {
         if (ensemble.submit(judge.replay())) s.verdict ??= {pending:true}
         else {
@@ -495,6 +505,7 @@ export function createHaven(ctx) {
     const outcome=await s.record
     if (s.judge!==judge || s.phase!=='results') return
     s.result={chart,chapterOwner:s.chapterOwner,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
+      takes:replay?null:s.plan.takes,
       won:s.plan.trial?mod('oar').assessment(judge.stats).passed:
         judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
       trial:s.plan.trial,rehearsal:s.plan.rehearsal,arts:arts.report(),relic:s.plan.relic,
@@ -632,7 +643,8 @@ export function createHaven(ctx) {
     if (s.phase==='ready' && buttons[4]&&!prev[4]) return dress()
     if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (active()) {
-      if (buttons[1] && !prev[1] && s.plan.pans) return leavePerformance()
+      if (buttons[1] && !prev[1] && (s.plan.pans || s.plan.practice && !s.plan.duet)) return leavePerformance()
+      if (buttons[3] && !prev[3] && s.plan.loop) return finishLoop()
       arts.pad(buttons,prev)
       padButtons(s.plan.chart.keys).forEach((i,lane)=>{
         if (!!buttons[i]!==!!prev[i]) press(lane,!!buttons[i],performance.now(),i)
@@ -737,12 +749,15 @@ export function createHaven(ctx) {
       const total=Math.max(1,s.impact-s.lead)
       const labels=padKeys(chart.keys)??keyCodes()
       const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
+        clock<0 && s.plan.takes?.count && !replay?
+          'Last '+(s.plan.takes.last*100).toFixed(2)+'%   ·   Best '+(s.plan.takes.best*100).toFixed(2)+'%':
         s.plan.drill?s.plan.drill.tip:
         s.plan.rehearsal && pos<2450?'Ring the center bell with '+mod('settings').legend(labels[2])+'.':
         s.plan.trial && pos<1750?'Listen for four knocks. Come in with the fiddle.':
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
       hud.battle({alias:s.alias,stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
+        take:!replay&&s.plan.takes?Math.max(1,s.plan.takes.count+Number(!s.ending)):0,pad:state.gamepad,
         trial:s.plan.trial,rehearsal:s.plan.rehearsal,
         hint,total,mode:ensemble.reconnecting?'Rejoining · '+ensemble.secondsLeft+'s':
           replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})

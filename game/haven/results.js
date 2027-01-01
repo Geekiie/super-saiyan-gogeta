@@ -801,7 +801,7 @@ export function createResults(ctx, parent, actions) {
     badge.style.color=item.hue
     badge.title=loot?'Press K in Dunlin to equip this relic.':item.description
   }
-  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal,arts,loot,relic}) {
+  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal,arts,loot,relic,takes}) {
     displayLoot({loot,relic})
     eventsToInspect = events
     article.classList.remove('inspected')
@@ -836,7 +836,8 @@ export function createResults(ctx, parent, actions) {
     }
     get('practice').hidden=!!trial||!!pans||!actions.practice
     root.querySelector('.impact').hidden=!!trial||!!pans
-    set('best', trial?'Grade '+stats.grade:pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
+    set('best', takes?'Take '+takes.count+' · Best '+percent(takes.best):
+      trial?'Grade '+stats.grade:pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
     get('missed').disabled = stats.misses===0
     get('inspect').hidden = !events.length
     const drill=!trial&&!pans&&!practice&&!chart.local&&actions.drill&&
