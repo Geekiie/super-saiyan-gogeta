@@ -298,7 +298,8 @@ export function createPlayers(T, scene, camera) {
       );
       wrist.rotation.set(-.45 - .33*swing + .24*lift, -s*.95, s*(.74 + .13*swing + .03*breath), 'ZXY');
     }
-    if (!other) {
+    // Don't fill the whole screen with the inside of a head when crossing paths.
+    if (!other || Math.hypot(self.x-other.x, self.y-other.y, self.z-other.z) < .52) {
       remote.visible = false;
       return;
     }
@@ -310,7 +311,7 @@ export function createPlayers(T, scene, camera) {
     const blend = snap ? 1 : 1 - Math.exp(-24*dt);
     remote.position.lerp(target, blend);
     const turn = other.yaw - remote.rotation.y;
-    remote.rotation.y += Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+    remote.rotation.y = snap ? other.yaw : remote.rotation.y + Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
     head.rotation.x += (clamp(other.pitch,-.65,.65) - head.rotation.x)*blend;
     remoteRun += (clamp(other.speed/7,0,1)-remoteRun)*blend;
     remoteLift += ((other.grounded ? 0 : 1)-remoteLift)*ease;

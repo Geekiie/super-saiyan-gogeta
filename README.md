@@ -7,8 +7,8 @@ A first-person courtyard for two friends. This first build has movement and a sh
 ## Play together
 
 1. Open the link or double-click the downloaded HTML file in desktop Chrome or Edge. Both players need internet access and WebGL 2.
-2. Enter a name and select **Create lobby**. Press **Esc** to release the mouse and click the six-character code to copy it.
-3. Give your friend the code. They select **Join lobby**, enter the code and join. Click the courtyard to capture the mouse.
+2. Enter a name and select **Create lobby**. Press **Esc** to release the mouse. Use **Copy invite link** or click the six-character code to copy it.
+3. Send your friend the link or code. The link opens the web game with the code filled in. In a downloaded copy, select **Join lobby** and enter the code. Click the courtyard to capture the mouse.
 
 | Input | Action |
 | --- | --- |

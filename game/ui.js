@@ -5,6 +5,7 @@ const paths = {
   chevron: '<path d="m5 5 6 7-6 7m8-14 6 7-6 7"/>',
   back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5q0-2 2-2h10"/>',
+  link: '<path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/>',
   full: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   shrink: '<path d="M9 3v6H3m12-6v6h6m-6 12v-6h6m-12 6v-6H3"/>',
   settings: '<path d="m9.7 2-.6 2.3-2 .9-2.2-.8-2.3 4 1.8 1.8v3.6l-1.8 1.8 2.3 4 2.2-.8 2 .9.6 2.3h4.6l.6-2.3 2-.9 2.2.8 2.3-4-1.8-1.8v-3.6l1.8-1.8-2.3-4-2.2.8-2-.9-.6-2.3z"/><circle cx="12" cy="12" r="3.4"/>',
@@ -53,7 +54,10 @@ export function createUI(ctx) {
       </div>
       <div class="crosshair"></div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
-        <button id="leave">Leave lobby</button>
+        <div class="row" style="gap:10px;white-space:nowrap">
+          <button id="invite">${icon('link')} Copy invite link</button>
+          <button id="leave">Leave lobby</button>
+        </div>
       </div>
     </div>
     <footer><div id="controls">${controls}</div><div class="location">${icon('pin')}Sky Temple</div></footer>
@@ -107,6 +111,13 @@ export function createUI(ctx) {
     catch { const sel = getSelection(); sel.selectAllChildren($('#copy strong')); toast('Press Ctrl+C to copy') }
   }
   $('#leave').onclick = ctx.leave
+  $('#invite').onclick = async () => {
+    try {
+      const url = 'https://geekiie.github.io/super-saiyan-gogeta/#' + net.code
+      await navigator.clipboard.writeText(url)
+      toast('Invite link copied')
+    } catch { toast('Share the six-character lobby code instead') }
+  }
   $('#resume').onclick = ctx.lock
   $('#fullscreen').onclick = async () => {
     try {
@@ -171,7 +182,7 @@ export function createUI(ctx) {
         net.other ? net.other.name : 'Waiting for friend'
     } else {
       if (nickname.value !== state.name) nickname.value = state.name
-      code.value = state.code
+      if (code.value !== state.code) code.value = state.code
       $('#create span').textContent = busy ? 'Creating…' : 'Create lobby'
       $('#connect span').textContent = busy ? 'Joining…' : 'Join lobby'
       for (const input of element.querySelectorAll('form input,form button')) input.disabled = busy

@@ -98,8 +98,14 @@ const shared = {
 function install(build, previous) {
   const { sources, modules } = build
   const changed = name => modules[name] !== previous?.modules[name]
-  const sceneChanged = ['runtime.js','world.js','movement.js','players.js'].some(changed)
-  const uiChanged = changed('ui.js') || changed('logo.js')
+  const sceneFiles = ['runtime.js','world.js','movement.js','players.js']
+  const uiFiles = ['ui.js','logo.js']
+  // Additional shared modules and assets may be consumed by either view.
+  const keys = new Set([...Object.keys(sources), ...Object.keys(previous?.sources ?? {})])
+  const sharedChanged = [...keys].some(key => key !== 'ui.css' &&
+    !sceneFiles.includes(key) && !uiFiles.includes(key) && sources[key] !== previous?.sources[key])
+  const sceneChanged = sharedChanged || sceneFiles.some(changed)
+  const uiChanged = sharedChanged || uiFiles.some(changed)
   let nextRuntime, nextUI
   const element = document.createElement('div')
   const ctx = { ...shared, renderer, modules, sources }

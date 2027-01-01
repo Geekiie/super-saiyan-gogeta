@@ -98,7 +98,7 @@ export function createUpdater({ embedded, install, refresh, toast }) {
   const { dev } = embedded
   const base = dev ? new URL('./', location.href).href : 'https://geekiie.github.io/super-saiyan-gogeta/'
   const state = { pending: null, checking: false, applying: false, revision: '', count: 0 }
-  let live
+  let live, queued = false
 
   function commit(build) {
     install(build, live)
@@ -133,6 +133,7 @@ export function createUpdater({ embedded, install, refresh, toast }) {
 
   async function check(manual = false) {
     if (state.checking || state.applying || !live) return
+    const wasPending = state.pending
     state.checking = true
     if (manual) refresh()
     try {
@@ -148,12 +149,17 @@ export function createUpdater({ embedded, install, refresh, toast }) {
       if (manual) toast('Update check failed. Try again shortly.')
     } finally {
       state.checking = false
-      if (manual || state.pending) refresh()
+      if (manual || state.pending || wasPending) refresh()
+      if (queued) {
+        queued = false
+        await apply()
+      }
     }
   }
 
   async function apply() {
-    if (state.applying || !state.pending || state.checking) return
+    if (state.applying || !state.pending) return
+    if (state.checking) { queued = true; return }
     state.applying = true
     refresh()
     try {
