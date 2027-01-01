@@ -318,10 +318,10 @@ export function createOffice(T,scene,walls=[]) {
     wall(v,w,lo,b,windowed)
   }
   for(const args of walls)partition(...args)
-  partition(false,-1.5,-12,-1.65,[[-4.5,'ACCOUNTING','RECEPTION']],true)
-  partition(false,-1.5,1.65,12,[[4.5,'OPEN OFFICE','RECEPTION']],true)
-  partition(false,1.5,-12,-1.65,[[-4.5,'ACCOUNTING','BREAK ROOM']])
-  partition(false,1.5,1.65,12,[[4.5,'OPEN OFFICE','CONFERENCE']],true)
+  partition(false,-1.5,-12,-1.65,[[-4.5,'ACCOUNTING','MAIN HALL']],true)
+  partition(false,-1.5,1.65,12,[[4.5,'OPEN OFFICE','MAIN HALL']],true)
+  partition(false,1.5,-12,-1.65,[[-4.5,'MAIN HALL','BREAK ROOM']])
+  partition(false,1.5,1.65,12,[[4.5,'MAIN HALL','CONFERENCE']],true)
   partition(true,-1.65,-12,-1.5,[[-6.5,'ELEVATORS','ACCOUNTING']])
   partition(true,1.65,-12,-1.5,[[-6.5,'OPEN OFFICE','ELEVATORS']],true)
   wall(true,-1.65,1.5,6)
@@ -334,14 +334,71 @@ export function createOffice(T,scene,walls=[]) {
   partition(false,-6,-12,-7,[[-9.5,'MANAGER','ACCOUNTING']],true)
   for(const z of [-9.6,3.3]){
     for(const s of [-1,1])put(metal,.86*s,2.96,z,.019,.38,.019,trim)
-    sign(false,z,0,2.688,1,z<0?'EXIT   /   LIFTS':'LOBBY   /   09',2.22,.365,.035)
+    sign(false,z,0,2.688,1,z<0?'EXIT   /   ELEVATOR':'↑   ELEVATOR',2.22,.365,.035)
     sign(false,z,0,2.688,-1,'RECEPTION',2.22,.365,.035)
   }
-  sign(true,-1.65,4.43,1.6,-1,'←  IT SERVICES',1.883,.276)
-  sign(true,1.65,4.43,1.6,1,'SECURITY  →',1.883,.276)
+  // The arrow is relative to the reader facing the plaque. On the opposite
+  // side of a corridor the same destination points the other way.
+  function plaque(vertical,wall,along,side,rows,width=1.92) {
+    rows.forEach((row,i)=>sign(vertical,wall,along,1.66+(rows.length-1-2*i)*.16,
+      side,row,width,.30,.164))
+  }
+  const north=(z,x,...rows)=>plaque(false,z,x,1,rows)
+  const south=(z,x,...rows)=>plaque(false,z,x,-1,rows)
+  const east=(x,z,...rows)=>plaque(true,x,z,1,rows)
+  const west=(x,z,...rows)=>plaque(true,x,z,-1,rows)
+  // From Reception, either the main corridor or the south gallery leads to Sales.
+  east(5,7,'SECURITY  →','←  TIME CLOCK')
+  sign(false,6,3.29,2.52,1,'SECURITY  →',1.85,.31)
+  east(1.65,3.65,'←  ELEVATOR','←  SALES','SECURITY  →')
+  west(-1.65,3.65,'ELEVATOR  →','SERVER ROOM  →','←  RECEPTION')
+  south(12,2.6,'←  SECURITY','IT SERVICES  →')
+  south(12,10.93,'←  SALES','SERVER ROOM  →')
+  north(6,6.94,'←  RECEPTION','←  MAIN HALL')
+  north(1.5,7.45,'←  MAIN HALL','←  SALES')
+  // Crosshalls, including the two routes back from the east wing.
+  for(const x of [-8,8,14.1,20.15,27.8]) {
+    north(-1.5,x,'←  SERVER ROOM','SALES  →',x>0?'←  ELEVATOR':'ELEVATOR  →')
+    south(1.5,x,'←  SALES','SERVER ROOM  →',x>0?'ELEVATOR  →':'←  ELEVATOR')
+  }
+  north(-1.5,-14.45,'←  WAREHOUSE','←  SERVER ROOM','ELEVATOR  →')
+  north(-1.5,-24,'←  WAREHOUSE','DIRECTOR  →')
+  south(1.5,-20.13,'←  ELEVATOR','SERVER ROOM  →')
+  west(25.65,4.15,'SALES  →','←  SOUTH HALL')
+  east(22.35,4.15,'←  SALES','SERVER ROOM  →')
+  east(22.35,-3.46,'←  ATRIUM','MAIN HALL  →')
+  west(25.65,-3.46,'SALES  →','←  SERVER ROOM')
+  east(-22.35,3.84,'←  WAREHOUSE','SERVER ROOM  →')
+  west(-25.65,3.84,'←  SERVER ROOM','DIRECTOR  →')
+  for(const x of [-21,-13,-3,3,13,21,27]) {
+    south(15,x,'←  SALES','SERVER ROOM  →')
+    north(12,x,'←  SERVER ROOM','SALES  →',x>9?'←  SECURITY':'SECURITY  →')
+  }
+  // West service route to the director and the centre elevator.
+  north(12,-29,'WAREHOUSE  →','DIRECTOR  →')
+  south(15,-29,'←  WAREHOUSE','←  DIRECTOR')
+  east(-22.35,9.36,'←  DIRECTOR','←  WAREHOUSE')
+  south(-1.5,-20.1,'←  DIRECTOR','←  NORTH HALL')
+  east(-12,-11.2,'←  DIRECTOR','←  NORTH HALL')
+  east(-12,-16,'NORTH HALL  →','DIRECTOR  →')
+  north(-15,-10,'DIRECTOR  →','BOARDROOM  →')
+  north(-15,0,'←  DIRECTOR','ATRIUM  →')
+  north(-15,9.5,'←  DIRECTOR','ATRIUM  →')
+  south(-12,-6,'ELEVATOR  →','MANAGER  →')
+  south(-12,5.5,'←  ELEVATOR','←  OPEN OFFICE')
+  south(-6,-7.98,'←  ELEVATOR')
+  east(-1.65,-4.02,'←  ELEVATOR','MAIN HALL  →')
+  west(1.65,-4.02,'ELEVATOR  →','←  MAIN HALL')
+  north(-12,7,'←  ELEVATOR','NORTH HALL  →')
+  south(-12,20.43,'←  SALES','DIRECTOR  →')
+  south(-12,30.2,'←  SALES','DIRECTOR  →')
+  south(-1.5,27.88,'←  MAIN HALL','SERVER ROOM  →')
+  west(25.65,-9.51,'←  MAIN HALL','←  SERVER ROOM')
+  north(15,-33.4,'SOUTH HALL  →','DIRECTOR  →')
+  south(-15,-2.95,'NORTH HALL  →','ELEVATOR  →')
   const cols=Math.ceil(Math.sqrt(legends.length*96/512))
   const atlasWidth=cols*512, atlasHeight=Math.ceil(legends.length/cols)*96
-  const scale=Math.min(1,3072/Math.max(atlasWidth,atlasHeight))
+  const scale=Math.min(1,4096/Math.max(atlasWidth,atlasHeight))
   const signs=texture(Math.ceil(atlasWidth*scale),Math.ceil(atlasHeight*scale),(c,w,h)=>{
     c.scale(w/atlasWidth,h/atlasHeight)
     legends.forEach(({label},i)=>{
