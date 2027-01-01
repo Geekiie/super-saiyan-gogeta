@@ -55,7 +55,7 @@ async function bundle(t, recordings, dev = true) {
   return { dev, manifest: { ...current.manifest, files }, sources }
 }
 
-test('only dev pages omit supported recording bodies and keep the complete manifest', async t => {
+test('local launches omit supported recording bodies and keep the complete manifest', async t => {
   const game = await bundle(t, {
     [song]: 'song', [area]: 'area', 'audio/dunlin.json': 'road', 'audio/latch.json': 'jetty',
     'audio/haven.json': 'effects', 'haven/art/hero.json': 'art', 'haven/music/charts/intro.json': 'chart'
@@ -74,6 +74,28 @@ test('only dev pages omit supported recording bodies and keep the complete manif
   await assert.rejects(stage(null, page.manifest, null, { ...page, dev: false }), /Missing game file/)
   delete page.sources['audio/haven.json']
   await assert.rejects(stage(null, page.manifest, null, page), /Missing game file/)
+})
+
+test('hosted launches keep production endpoints and allow only specified recordings to be absent', async t => {
+  const dry='audio/dry.json'
+  const game=await bundle(t,{[song]:'song',[dry]:'mill','audio/night.json':'night'},false)
+  const hosted=initialGame({...game,streaming:true})
+  assert.equal(hosted.dev,false)
+  assert.equal(hosted.sources['audio/night.json'],'night')
+  assert.equal(hosted.sources[dry],undefined)
+  let calls=0
+  const fetch=async(hash,name)=>{calls++;return bytes(game.sources[name])}
+  const live=await stage(null,hosted.manifest,fetch,hosted)
+  assert.equal(calls,0)
+  const next=await stage(live,{...game.manifest,revision:'bcdef1234'},fetch)
+  const boot=await stage(null,next.manifest,fetch,{sources:next.sources,streaming:true})
+  assert.equal(calls,0)
+  assert.equal(await boot.readSource(dry),'mill')
+  assert.equal(calls,1)
+  await assert.rejects(stage(null,next.manifest,fetch,{sources:next.sources}),/Missing game file/)
+  delete hosted.sources['audio/night.json']
+  await assert.rejects(stage(null,hosted.manifest,fetch,hosted),/Missing game file/)
+  assert.equal(calls,1)
 })
 
 test('deferred reads validate bytes, retry failures and share one request across worlds and patches', async t => {

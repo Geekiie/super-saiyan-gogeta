@@ -35,15 +35,15 @@ const both=fn=>Promise.all(seats.map(({page},i)=>fn(page,i)))
 
 // Observe actual uploads from the deck without reading client state. A
 // healthy relay alone won't catch a renderer still bound to the causeway.
-function flightProbe({ruby,ice,gold,ember}) {
-  const probe=window.flight={keeper:0,ray:0,dredger:0,net:0,school:0,attack:0,guard:0,seal:0}
+function flightProbe({ruby,ice,gold,ember,five}) {
+  const probe=window.flight={keeper:0,ray:0,hart:0,dredger:0,net:0,school:0,attack:0,guard:0,seal:0}
   const gl=WebGL2RenderingContext.prototype
   const {texSubImage2D,bufferSubData}=gl
   gl.texSubImage2D=function(...args) {
     if(args[8] instanceof Uint8Array) {
       const width=args[4],height=args[5]
       if(width===168&&height===130)probe.keeper++
-      if(width===166&&height===164)probe.ray++
+      if(width===166&&height===164)probe[five?'hart':'ray']++
       if(width===208&&height===170)probe.dredger++
       if(width===44&&height===42)probe.school++
       if(width===32&&height===32) {
@@ -99,7 +99,7 @@ async function open(code) {
   // Measure starts from the actual audio source so the UI and judge can
   // be tested without accessing application state or rewriting the clock.
   if((ray||lock||five)&&code)await page.addInitScript(flightProbe,{
-    ruby:[...Buffer.from(windrayColors.ruby,'hex')],
+    five,ruby:[...Buffer.from(windrayColors.ruby,'hex')],
     ice:new Color(0x40baf9).toArray().map(Math.fround),
     gold:new Color(0xffb736).toArray().map(Math.fround),
     ember:new Color(0xff7142).toArray().map(Math.fround)
@@ -395,7 +395,7 @@ try {
       assert.ok(events.some(m=>m.event?.bonus&&m.event.defense))
       assert.ok(events.some(m=>m.event?.bonus&&!m.event.defense))
       assert.ok(events.some(m=>m.event?.lane===4))
-      assert.ok(flight.seal>0&&flight.guard>0&&flight.attack>0,JSON.stringify(flight))
+      assert.ok(flight.hart>0&&flight.seal>0&&flight.guard>0&&flight.attack>0,JSON.stringify(flight))
     }
     assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.codex.1.Rowan')),null)
     assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.hunter.1.Rowan')),null)

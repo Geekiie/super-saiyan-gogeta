@@ -25,7 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - run: npm run build -- --web
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
@@ -58,7 +58,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           file=Super-Saiyan-Gogeta.html
-          tar -xOf artifact.tar ./index.html > "$file"
+          tar -xOf artifact.tar "./$file" > "$file"
           test -s "$file"
           if gh release view play >/dev/null 2>&1; then
             gh release upload play "$file" --clobber

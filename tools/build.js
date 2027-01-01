@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { build } from 'esbuild'
+import { initialGame } from '../shell/deferred.js'
 
 const sha256 = text => createHash('sha256').update(text).digest('hex')
 
@@ -82,12 +83,18 @@ ${notices}
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const game = snapshot()
-  const html = await renderHTML(game)
+  const web = process.argv.includes('--web')
+  const portable = await renderHTML(game)
+  const html = web ? await renderHTML(initialGame({ ...game, streaming:true })) : portable
   mkdirSync('dist/files', { recursive: true })
   for (const [name, hash] of Object.entries(game.manifest.files)) {
     writeFileSync(`dist/files/${hash}`, game.sources[name])
   }
   writeFileSync('dist/index.html', html)
+  if (web) {
+    writeFileSync('dist/Super-Saiyan-Gogeta.html', portable)
+    console.log(`Portable game ${Math.ceil(Buffer.byteLength(portable) / 1024)} KiB`)
+  }
   writeFileSync('dist/manifest.json', JSON.stringify(game.manifest))
   console.log(`Built dist/index.html (${Math.ceil(Buffer.byteLength(html) / 1024)} KiB), revision ${game.manifest.revision}`)
 }

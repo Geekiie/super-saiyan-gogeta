@@ -43,7 +43,7 @@ function room(){
 test('Bellhart fifth lane survives every public weapon, all attacks and held releases without aliasing',()=>{
   for(const base of [chart,...['longsword','daggers','hammer'].map(weapon=>arrange(chart,{weapon,seed:47}))]){
     const score=arrangeFive(base),r=room()
-    assert.ok(r.actor.start({...solo,weapon:score.weapon}))
+    assert.ok(r.actor.start(base===chart?solo:{chart:score}))
     assert.equal(r.client.watching.keys,5)
     const judge=createJudge(score,{onJudge:e=>r.actor.strike(e)})
     let last=0

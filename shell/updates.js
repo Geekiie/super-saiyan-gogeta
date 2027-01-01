@@ -82,7 +82,7 @@ export async function stage(current, manifest, getFile, initial) {
     pending.set(hash, slot)
     // An edit or addition always goes through verification before commit.
     // Unchanged recordings share at most one request across live updates.
-    const omitted = !current && initial?.dev && !Object.hasOwn(initial.sources, name)
+    const omitted = !current && (initial?.dev || initial?.streaming===true) && !Object.hasOwn(initial.sources, name)
     if (isRecording(name) && !available.has(hash) && (omitted || unchanged && current.deferred?.has(hash))) {
       next.deferred.set(hash, slot)
       return
@@ -167,7 +167,9 @@ export function createUpdater({ embedded, install, refresh, toast }) {
       try {
         const cache = await readCache()
         if (cache.manifest && cache.manifest.builtAt > embedded.manifest.builtAt) {
-          commit(await stage(null, cache.manifest, getFile, { sources: cache }))
+          // Hosted builds persist a sparse journal. A download always
+          // requires the complete game, even on a shared storage origin.
+          commit(await stage(null, cache.manifest, getFile, { sources: cache, streaming:embedded.streaming }))
         }
       } catch (error) { console.warn('Using bundled game', error) }
     }
