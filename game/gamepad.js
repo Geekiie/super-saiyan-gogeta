@@ -123,6 +123,7 @@ export function createGamepad(state) {
     if (pressed(10)) controls().view()
     if (pressed(11)) controls().target()
     const { self } = state
+    if (rx || ry) state.aimUntil = performance.now() + 280
     const turn = dt * 3.1 * state.settings.sensitivity
     const yaw = self.yaw - rx * turn
     self.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))

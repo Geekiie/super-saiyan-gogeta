@@ -62,12 +62,11 @@ export function createRuntime(ctx) {
       if (cameraFraction < .17) { view.thirdPerson = false; return }
       camera.position.set(p.x,p.y+1.55,p.z).addScaledVector(boom,cameraFraction)
       camera.position.y = Math.max(.32,camera.position.y)
-      if (locked) {
-        focus.set(locked.x,locked.y+1.34,locked.z)
-      } else {
-        focus.set(0,0,-12).applyQuaternion(camera.quaternion)
-        focus.x+=p.x; focus.y+=p.y+1.55; focus.z+=p.z
-      }
+      // Aim the camera along the actual shot. The gold marker tracks the rival
+      // independently, so the player can see how far to steer the beam.
+      const range = locked ? Math.max(1,Math.hypot(locked.x-p.x,locked.y-p.y,locked.z-p.z)) : 12
+      focus.set(0,0,-range).applyQuaternion(camera.quaternion)
+      focus.x+=p.x; focus.y+=p.y+1.55; focus.z+=p.z
       camera.lookAt(focus)
     }
     function frame(dt, t) {

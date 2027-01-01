@@ -348,7 +348,7 @@ export function createUI(ctx) {
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
     $('footer').hidden = hideMenu
-    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead || !!state.targetLock
+    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead
     $('#view-key b').textContent = state.thirdPerson ? '3rd person' : '1st person'
     $('#lock-key b').textContent = state.targetLock ? 'Unlock' : 'Lock on'
     $('#lock-key').classList.toggle('active', !!state.targetLock)

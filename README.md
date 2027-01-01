@@ -27,6 +27,8 @@ A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim 
 
 The five moves in order are Punch, Ki Blast, Kamehameha, Galick Gun and Masenko. Each beam starts at level 1 and gains a level every half second. At 4.5 seconds you reach level 10, a massive beam with a three-metre hit radius. Hold as long as you like, then release to fire. Opening the move picker cancels a charge.
 
+Lock-on follows your opponent gradually and slows while charging. Mouse or right-stick input overrides the assist. Once you fire, steer the beam yourself until it ends. The gold marker follows the other player and the white dot shows your aim.
+
 Release opposing beams so they meet to start a struggle. Build a 12-tap lead or lead when five seconds run out.
 
 Room codes are the only access check. Share yours privately. The lobby relay carries display names and movement. A separate battle relay handles flight, combat, health and screen sharing signals. If a connection drops, the lobby reserves that player's slot for up to 90 seconds.

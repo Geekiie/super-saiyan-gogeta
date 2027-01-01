@@ -4,6 +4,21 @@ const limit = 17.5
 const bodyRadius = 0.34
 const ceiling = 18
 
+// Follow the shortest arc at a limited rate, so a quick dodge can beat the lock.
+export function followTarget(self, target, dt, charging) {
+  const dx = target.x-self.x, dz = target.z-self.z
+  const range = Math.hypot(dx,dz)
+  const turn = range > .05 ? Math.atan2(-dx,-dz) - self.yaw : 0
+  const yaw = Math.atan2(Math.sin(turn),Math.cos(turn))
+  const pitch = Math.max(-1.53, Math.min(1.53, Math.atan2(target.y-self.y,range))) - self.pitch
+  const rate = charging ? 1.65 : 3.8
+  const amount = Math.min(1-Math.exp(-dt*(charging ? 4.5 : 8)),
+    dt*rate / Math.max(.0001,Math.hypot(yaw,pitch)))
+  const next = self.yaw + yaw*amount
+  self.yaw = Math.atan2(Math.sin(next),Math.cos(next))
+  self.pitch += pitch*amount
+}
+
 export function createMovement({ canvas, camera, obstacles, self, settings, state = {}, onLockChange }) {
   // Local state survives a module swap but stays out of network packets.
   const motion = self[motionKey] ??= {
@@ -74,13 +89,14 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   }, { signal })
   window.addEventListener('keyup', event => keys.delete(event.code), { signal })
   document.addEventListener('mousemove', event => {
-    if (!locked() || !canControl() || state.gamepad || state.targetLock) return
+    if (!locked() || !canControl() || state.gamepad) return
     const { movementX: dx, movementY: dy } = event
     // Some drivers report a cursor warp when capture starts. Discard that
     // packet, keeping all normal mouse deltas linear and independent of FPS.
     const magnitude = Math.max(Math.abs(dx), Math.abs(dy))
     if (!Number.isFinite(magnitude) || magnitude > 640 ||
         (performance.now() - motion.lockTime < 70 && magnitude > 96)) return
+    if (magnitude > 0) state.aimUntil = performance.now() + 280
     const scale = 0.002 * settings.sensitivity
     const yaw = self.yaw - dx * scale
     self.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
@@ -137,11 +153,10 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     }
     if (!canControl()) clearInput()
     const target = state.targetLock && state.battle?.other
-    if (target && !state.frozen) {
-      const dx = target.x-self.x, dz = target.z-self.z
-      const range = Math.hypot(dx,dz)
-      if (range > .05) self.yaw = Math.atan2(-dx,-dz)
-      self.pitch = Math.max(-1.53,Math.min(1.53,Math.atan2(target.y-self.y,range)))
+    const cast = state.battle?.local
+    const shooting = cast?.firing || cast?.release != null
+    if (target && canControl() && !shooting && !(performance.now() < state.aimUntil)) {
+      followTarget(self, target, dt, cast?.started != null)
     }
     if (state.frozen) {
       motion.vx = motion.vz = self.vy = motion.lift = 0
