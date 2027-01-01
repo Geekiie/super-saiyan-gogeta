@@ -78,10 +78,14 @@ function drive(car,keys,track,pads,rival,dt,time) {
       const line=(Math.floor(old/length)+pad)*length
       if(old<line && k.dist>=line) k.turbo=1.32
     }
-    if(Math.floor(k.dist/length)>Math.floor(old/length)) {
-      const split=time-k.lapTime
+    // Compare metres directly. Dividing the finish distance by the lap
+    // length can round the third crossing down to 2.9999999999999996.
+    const line=(Math.floor(old/length)+1)*length
+    if(old<line && k.dist>=line) {
+      const crossing=time-h*(steps-i-1)-h*(k.dist-line)/(k.dist-old)
+      const split=crossing-k.lapTime
       k.best=Math.min(k.best??Infinity,split)
-      k.lapTime=time
+      k.lapTime=crossing
     }
   }
 }
