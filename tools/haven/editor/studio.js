@@ -1,8 +1,10 @@
-import {chart as original} from '/game/bellhart.js'
+import {chart as prelude} from '/game/bellhart.js'
+import {opening,encounters,campaignChart,validateChart} from '/game/catalog.js'
+import {chartInfo} from '/game/timing.js'
 import {loadLibrary} from '/game/library.js'
 import {player,practice,bindings} from './player.js'
 import {createRoll} from './roll.js'
-import {atTime,clamp,describe,format,history,normalize,paint,snap,span} from './model.js'
+import {atTime,clamp,describe,format,history,normalize,paint,recordingBytes,recordingFor,snap,span} from './model.js'
 
 const $=id=>document.getElementById(id)
 const icons={
@@ -26,8 +28,8 @@ for(const element of document.querySelectorAll('[data-icon]')) element.innerHTML
 
 const audio=player(), test=practice($('practice'),audio)
 const roll=createRoll($('lanes'),$('overview'))
-let stack=history(original), buffer, bundled, quantum, strain=[]
-let time=0, start=0, length=16300, range=span(original,0), loop=false
+let stack=history(prelude), buffer, source, quantum, strain=[]
+let time=0, start=0, length=16300, range=span(prelude,0), loop=false
 let selected=-1, guard=false, gesture, draft, phraseIndex=-1, currentTempo=-1, library=[]
 let saved=stack.chart, lastMessage, songToken=0
 const chart=()=>stack.chart
@@ -166,10 +168,10 @@ function showPhrases() {
     const title=document.createElement('span'), voice=document.createElement('em'), stamp=document.createElement('time')
     title.textContent=p.name
     voice.textContent=p.voice
-    stamp.textContent=format(p.start,false)
+    stamp.textContent=format(Math.round(p.start/1000)*1000,false)
     title.append(voice)
     button.className=p.defense?'guard':''
-    button.title=p.name+' · '+p.count+' notes'
+    button.title=format(p.start)+' · '+p.name+' · '+p.voice+' · '+p.count+' notes'
     button.append(document.createElement('b'),title,stamp)
     button.onclick=()=>{
       const [a,b]=span(chart(),i)
@@ -242,8 +244,10 @@ function refresh(index=-1) {
   $('layer').replaceChildren(new Option('All voices',''),...Array.from(voices,v=>new Option(v,v)))
   $('voices').replaceChildren(...Array.from(voices,v=>new Option(v,v)))
   if (voices.has(prev)) $('layer').value=prev
-  $('variant').hidden=!quantum || c.id!==original.id || buffer!==bundled
+  $('variant').hidden=!quantum || !source
   $('next').disabled=$('variant').hidden
+  $('source').textContent=source?.song.name??''
+  $('reset').hidden=!source
   if (c.seed!==undefined && c.algorithmVersion) {
     $('seed').value=c.seed
     $('weapon').value=c.weapon
@@ -359,7 +363,8 @@ $('deleteTempo').onclick=()=>change(c=>c.tempoMap.splice(+$('tempos').value,1))
 $('variant').onsubmit=e=>{
   e.preventDefault()
   safe(()=>{
-    const variant=quantum.arrange(original,{weapon:$('weapon').value,seed:+$('seed').value})
+    const variant=quantum.arrange(source.original,{weapon:$('weapon').value,seed:+$('seed').value})
+    validateChart(variant,source.song)
     change(c=>{
       for (const key of Object.keys(c)) delete c[key]
       Object.assign(c,variant)
@@ -476,30 +481,70 @@ $('export').onclick=()=>{
   refresh(selected)
   message('Chart exported. Keep the audio with your local files.')
 }
-const discard=()=>saved===chart() || confirm('Replace the current score? Export first to keep your changes.')
-function mount(input,recording) {
+const discard=()=>saved===chart() || confirm('Discard unsaved changes to “'+chart().title+'”? Cancel to export your edits first.')
+async function gameScore(song) {
+  if (source?.song===song) return source
+  const path=file=>file.replace(/^haven\//,'/game/')
+  const [module,response]=await Promise.all([import(path(song.chartModule)),fetch(path(song.music))])
+  if(!response.ok)throw new Error('The recording for '+song.name+' is unavailable.')
+  const original=campaignChart({[song.chartModule]:module,'haven/timing.js':{chartInfo}},song)
+  const recording=await audio.decode(await recordingBytes(song,await response.json()))
+  if (Math.abs(song.duration-recording.duration*1000)>260)throw new Error('Incomplete recording for '+song.name+'.')
+  return {song,original,recording}
+}
+function mount(input,recording,game) {
   if (Math.abs(input.duration-recording.duration*1000)>260)
     throw new Error('The recording length differs from this chart. Choose the matching song.')
   const next=history(input)
   stop()
   stack=next
   saved=chart()
+  source=game
   buffer=recording
+  gesture=draft=null
+  anchor=undefined
   time=start=0
   length=Math.min(16300,chart().duration)
+  mode(false)
+  $('layer').value=''
+  $('seed').value=0
+  $('weapon').value=game?.original.weapon??'longsword'
   roll.setAudio(buffer)
   phraseIndex=currentTempo=-1
-  bounds(...span(chart(),0),false)
+  // A short pickup can precede the first real phrase in an imported chart.
+  // Always clear the old loop, even if the pickup is too short to audition.
+  const first=span(chart(),0)
+  if (first[1]<100) first[1]=chart().duration
+  bounds(...first,false)
+  tab('score')
   refresh()
+  $('phrases').scrollTop=0
+  for (const section of document.querySelectorAll('aside section')) section.scrollTop=0
   message()
 }
-$('reset').onclick=()=>{if(bundled && discard()){mount(original,bundled);tab('score')}}
+$('reset').onclick=()=>{if(source && discard())mount(source.original,source.recording,source)}
+for (const song of encounters) {
+  const button=document.createElement('button')
+  const title=document.createElement('strong'),detail=document.createElement('span'),stamp=document.createElement('time')
+  title.textContent=song.title
+  detail.textContent=song.name+' · '+song.zone[0].toUpperCase()+song.zone.slice(1)+' · '+song.keys+'K'
+  stamp.textContent=format(song.duration,false)
+  button.append(title,detail,stamp)
+  button.dataset.song=song.id
+  button.onclick=()=>openScore({song})
+  $('scores').append(button)
+}
+function status(text,error=false) {
+  $('report').textContent=text
+  $('report').classList.toggle('error',error)
+}
 $('open').onclick=()=>{
   stop()
   library=[]
   $('choices').hidden=true
   $('load').disabled=true
-  $('report').textContent=$('file').value=''
+  $('file').value=''
+  status('')
   $('files').showModal()
 }
 $('file').onchange=async()=>{
@@ -507,15 +552,17 @@ $('file').onchange=async()=>{
   const json=files.find(f=>/\.json$/i.test(f.name)), song=files.find(f=>/\.(mp3|wav|ogg|flac|opus|m4a)$/i.test(f.name))
   $('load').disabled=true
   $('choices').hidden=true
-  $('report').textContent='Reading local files…'
+  status('Reading local files…')
   try {
     let results=[]
     if (json) {
       if (json.size>12*1024*1024) throw new Error('Choose a chart smaller than 12 MiB.')
       const c=normalize(JSON.parse(await json.text()))
-      if (!song && c.id!==original.id) throw new Error('Include the audio file alongside this chart.')
+      const bundled=!song && recordingFor(c,encounters)
+      if (!song && !bundled) throw new Error('Include the audio file alongside this chart.')
       if(song && song.size>48*1024*1024) throw new Error('Use a recording up to 48 MiB.')
-      results=[{chart:c,audio:song?await song.arrayBuffer():null}]
+      if(song)c.local=true
+      results=[{chart:c,audio:song?await song.arrayBuffer():null,song:bundled}]
     } else if (song && files.length===1) {
       if(song.size>48*1024*1024) throw new Error('Use a recording up to 48 MiB.')
       results=[{chart:{id:'local-'+song.lastModified,title:song.name.replace(/\.[^.]+$/,''),artist:'',difficulty:'Draft',local:true,
@@ -523,25 +570,31 @@ $('file').onchange=async()=>{
     } else results=(await loadLibrary(files)).map(entry=>({...entry,useLength:true}))
     if(token!==songToken)return
     library=results
-    $('choices').replaceChildren(...results.map((e,i)=>new Option(e.chart.title+' · '+e.chart.difficulty+' · '+e.chart.keys+'K',i)))
+    $('choices').replaceChildren(...results.map((e,i)=>new Option([e.chart.title,e.chart.difficulty,e.chart.keys+'K'].filter(Boolean).join(' · '),i)))
     $('choices').hidden=false
-    $('report').textContent=''
+    status('')
     $('load').disabled=false
-  } catch(error){if(token===songToken)$('report').textContent=error.message}
+  } catch(error){if(token===songToken)status(error.message,true)}
 }
-$('load').onclick=async()=>{
+$('load').onclick=()=>openScore(library[+$('choices').value])
+async function openScore(entry) {
   if(!discard())return
-  const token=++songToken,entry=library[+$('choices').value]
+  const token=++songToken
   $('load').disabled=true
+  status(entry.song?'Opening '+entry.song.title+'…':'Opening your score…')
   try {
-    const recording=entry.audio?await audio.decode(entry.audio):bundled
+    const game=entry.song?await gameScore(entry.song):undefined
+    const recording=game?.recording??await audio.decode(entry.audio)
     if (token!==songToken || !$('files').open)return
-    if(!recording)throw new Error('The opening recording has not loaded.')
     if (entry.useLength)entry.chart.duration=Math.round(recording.duration*1000)
-    mount(entry.chart,recording)
+    mount(entry.chart??game.original,recording,game)
     $('files').close()
-    tab('score')
-  } catch(error){$('report').textContent=error.message;$('load').disabled=false}
+  } catch(error){
+    if(token===songToken){
+      status(error.message,true)
+      $('load').disabled=$('choices').hidden
+    }
+  }
 }
 $('files').onclose=()=>{songToken++;library=[];$('file').value=''}
 addEventListener('beforeunload',e=>{if(saved!==chart()){e.preventDefault();e.returnValue=true}})
@@ -555,16 +608,21 @@ function frame(){
   requestAnimationFrame(frame)
 }
 roll.resize()
+bounds(...range)
 refresh()
 new ResizeObserver(()=>{roll.resize();redraw()}).observe($('roll'))
 document.fonts.ready.then(redraw)
 requestAnimationFrame(frame)
-try {
-  const r=await fetch('/game/music/bellhart.json')
-  const bytes=Uint8Array.from(atob((await r.json()).ogg),c=>c.charCodeAt(0))
-  bundled=await audio.decode(bytes.buffer)
-  if (!buffer)mount(original,bundled)
-} catch(error){message('The opening song failed to load. '+error.message,true)}
+// Only attach the recording. A new history here would erase edits made
+// before the decoder finished, or replace a faster song selection.
+gameScore(opening).then(game=>{
+  if (buffer) return
+  source=game
+  buffer=game.recording
+  roll.setAudio(buffer)
+  refresh(selected)
+  message()
+}).catch(error=>{if(!buffer)message('The opening song failed to load. '+error.message,true)})
 try {
   quantum=await import('/game/quantum.js')
   refresh(selected)

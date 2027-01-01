@@ -11,6 +11,21 @@ const check = (ok,message) => { if (!ok) throw new Error(message) }
 const label = value => typeof value==='string' && value.length<=160
 const timing = (time,duration) => Number.isFinite(time) && time>=0 && time<=duration
 
+// A draft's title and version may change. A local file with the same title
+// or a different time base must still supply its own audio.
+export function recordingFor(chart,catalog) {
+  if (!chart.local) return catalog.find(song=>song.id===chart.id && song.duration===chart.duration)
+}
+export async function recordingBytes(song,file) {
+  const error='The recording does not match '+song.title+'. Refresh the editor and try again.'
+  check(file?.title===song.title && file.version===song.version && file.duration===song.duration &&
+    file.sha256Wav===song.sha256Wav && typeof file.ogg==='string',error)
+  const bytes=Uint8Array.from(atob(file.ogg),c=>c.charCodeAt(0))
+  const hash=await crypto.subtle.digest('SHA-256',bytes)
+  check(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')===song.sha256Ogg,error)
+  return bytes.buffer
+}
+
 export function validate(chart) {
   check(chart && typeof chart==='object','Open a Rhythm Haven chart JSON.')
   const {keys,duration,notes,phrases,tempoMap} = chart

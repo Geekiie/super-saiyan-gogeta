@@ -24,7 +24,7 @@
     <button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
     <button id="help" title="Keyboard shortcuts" aria-label="Help"><i data-icon="help"></i></button>
     <b class="vr"></b>
-    <button id="open" title="Open a chart or local recording"><i data-icon="open"></i>Open</button>
+    <button id="open" title="Choose a game score or open local files"><i data-icon="open"></i>Open</button>
     <button id="export" class="border"><i data-icon="down"></i>Export <span class="wide">JSON</span></button>
   </div>
 </header>
@@ -121,12 +121,12 @@
       </form>
       <form id="variant">
         <h2>Quantum notes</h2>
-        <p>Try a practice arrangement from the original Bellhart score. Undo returns to your previous edit.</p>
+        <p>Try a practice arrangement from the original score for <strong id="source"></strong>. Undo returns to your previous edit.</p>
         <label>Weapon<select id="weapon"><option value="longsword">Longsword</option><option value="hammer">Hammer</option><option value="daggers">Daggers</option></select></label>
         <label>Seed<input id="seed" type="number" min="0" max="4294967295" value="0" required></label>
         <div class="buttons"><button type="submit" class="border">Generate</button><button type="button" id="next">Next seed</button></div>
       </form>
-      <div class="actions"><button id="reset">Restore opening score</button></div>
+      <div class="actions"><button id="reset">Restore original score</button></div>
     </section>
   </aside>
 </main>
@@ -171,9 +171,10 @@
 </dialog>
 <dialog id="files">
   <div class="line"><h2>Open a score</h2><button aria-label="Close files" data-close><i data-icon="close"></i></button></div>
-  <p>Choose a chart JSON and its recording, a 4–7K osu!mania archive, or an .osu file with the matching audio. A recording alone starts a blank score.</p>
-  <p>Bellhart JSON uses the bundled recording. Other songs stay on your device. An export contains just the chart.</p>
-  <input id="file" type="file" multiple accept=".json,.osu,.osz,.mp3,.wav,.ogg,.flac,.opus,.m4a">
+  <div id="scores" role="group" aria-label="Rhythm Haven scores"></div>
+  <h2>Local files</h2>
+  <p>Choose a chart JSON, an osu!mania archive or an .osu file. Include the recording for songs outside Rhythm Haven. A recording alone starts a blank score.</p>
+  <input id="file" aria-label="Local files" type="file" multiple accept=".json,.osu,.osz,.mp3,.wav,.ogg,.flac,.opus,.m4a">
   <select id="choices" aria-label="Select a difficulty" hidden></select>
   <p id="report" role="alert"></p>
   <button id="load" class="solid" disabled>Open selection</button>

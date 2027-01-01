@@ -119,14 +119,18 @@ export function createRoll(lanes,overview) {
         }
       }
     }
-    let lastX=-100
+    let freeX=left
     for (const mark of grid(chart,start,end,division)) {
       const px=x(mark.t)
       if (mark.beat || width/length>0.06) rect(g,mark.bar?'#3e5360':mark.beat?'#283b4a':'#1c2b38',px,top,1,h-top)
       if (mark.beat) rect(g,mark.bar?'#a28f70':'#70818a',px,waveY,1,mark.bar?9:5)
-      if (mark.bar && px-lastX>58) {
-        label(g,format(mark.t,false),px+3,34,mark.change?gold:dim)
-        lastX=px
+      if (mark.bar && px>=freeX) {
+        // Mark fractional bar lines exactly, including the small pickup
+        // on Bellhart and the Windray's alternating half-second markers.
+        const stamp=format(mark.t).replace(/\.?0{1,3}$/,'')
+        const right=px+3+stamp.length*7.25
+        if (right<=left+width) label(g,stamp,px+3,34,mark.change?gold:dim)
+        freeX=right+12
       }
     }
     for (const [i,p] of chart.phrases.entries()) {

@@ -1,22 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {chart} from '../game/haven/bellhart.js'
+import {chart as windray} from '../game/haven/windray.js'
+import {encounters,validateChart} from '../game/haven/catalog.js'
 import {createJudge,chartInfo} from '../game/haven/timing.js'
 import {analyze,arrange,weapons} from '../game/haven/quantum.js'
-import {atTime,grid,history,normalize,paint,snap,span,describe} from '../tools/haven/editor/model.js'
+import {atTime,grid,history,normalize,paint,snap,span,describe,recordingBytes,recordingFor} from '../tools/haven/editor/model.js'
 import {editorServer} from '../tools/haven/editor/serve.js'
 import {compile} from '../tools/haven/editor/compile.js'
 
-test('opening arrangement and every weapon preview survive an editor JSON round trip',()=>{
-  for(const input of [chart,...weapons.map(weapon=>arrange(chart,{weapon,seed:393}))]) {
+for(const base of [chart,windray])test(base.id+' and every weapon preview survive an editor JSON round trip',()=>{
+  const song=recordingFor(base,encounters)
+  for(const input of [base,...weapons.map(weapon=>arrange(base,{weapon,seed:393}))]) {
     const out=normalize(JSON.parse(JSON.stringify(input)))
+    validateChart(out,song)
     assert.deepEqual(chartInfo(out),chartInfo(input))
+    assert.equal(compile(out).report.chartChecksum,chartInfo(input).chartChecksum)
     assert.deepEqual(out.notes,input.notes)
     assert.deepEqual(out.phrases,input.phrases)
     assert.equal(createJudge(out).stats.total,describe(out).actions)
     assert.equal(analyze(out).metrics.peakNps,describe(out).peak)
-    assert.equal(out.finalImpact,chart.finalImpact)
+    assert.equal(out.finalImpact,base.finalImpact)
   }
+})
+
+test('bundled recordings are available to edited scores but never silently replace local songs',()=>{
+  const draft=normalize({...windray,version:2,title:'Second pass',keys:7})
+  assert.equal(recordingFor(draft,encounters)?.id,windray.id)
+  for (const changed of [{local:true},{id:'unknown'},{duration:chart.duration}])
+    assert.equal(recordingFor({...draft,...changed},encounters),undefined)
 })
 
 test('edits retain phrase anchors, sound offsets and release microtiming',()=>{
@@ -114,8 +126,17 @@ test('loopback server exposes only editor sources and selected game resources',a
   t.after(()=>server.close())
   const url='http://127.0.0.1:'+server.address().port
   for(const path of ['/','/studio.js','/model.js','/roll.js','/player.js','/studio.css','/favicon.svg',
-    '/game/bellhart.js','/game/music/bellhart.json','/game/quantum.js','/game/timing.js','/game/highway.js']) {
+    '/game/catalog.js','/game/quantum.js','/game/timing.js','/game/highway.js']) {
     assert.equal((await fetch(url+path,{method:'HEAD'})).status,200,path)
+  }
+  for (const song of encounters) {
+    const file=path=>url+path.replace(/^haven\//,'/game/')
+    assert.equal((await fetch(file(song.chartModule),{method:'HEAD'})).status,200)
+    const recording=await (await fetch(file(song.music))).json()
+    assert.ok((await recordingBytes(song,recording)).byteLength>0)
+    await assert.rejects(recordingBytes(song,{...recording,ogg:btoa('wrong recording')}),/does not match/)
+    await assert.rejects(recordingBytes(song,{...recording,version:song.version+1}),/does not match/)
+    assert.equal((await fetch(file(song.sprite))).status,404)
   }
   assert.equal((await fetch(url+'/package.json')).status,404)
   assert.equal((await fetch(url+'/',{method:'POST'})).status,405)
@@ -134,3 +155,98 @@ test('the compiler emits an importable, data-only chart with matching gameplay i
   assert.throws(()=>compile({...chart,notes:[]}))
   assert.throws(()=>compile({...chart,id:'../escape'}))
 })
+
+test('Chrome preserves drafts and switches audio, timing, arrangements and playtest together',
+  {skip:!process.env.HAVEN_BROWSER_EDITOR,timeout:40000},async t=>{
+    const {chromium}=await import('playwright')
+    const {readFile}=await import('node:fs/promises')
+    const server=editorServer()
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+    t.after(()=>server.close())
+    const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome'})
+    t.after(()=>browser.close())
+    const page=await browser.newPage({viewport:{width:1280,height:800}})
+    const errors=[]
+    page.setDefaultTimeout(6500)
+    page.on('pageerror',e=>errors.push(e.message))
+    const capture=name=>page.screenshot({path:'output/playwright/haven/editor/'+name+'.png'})
+    const row=id=>'#scores [data-song='+id+']'
+    const open=async id=>{
+      await page.click('#open')
+      await page.click(row(id))
+      await page.waitForSelector('#files',{state:'hidden'})
+    }
+
+    // A slow first response used to silently wipe edits at startup.
+    const delay=Promise.withResolvers()
+    await page.route('**/music/bellhart.json',async route=>{
+      await delay.promise
+      await route.continue()
+    },{times:1})
+    await page.goto('http://127.0.0.1:'+server.address().port)
+    await page.waitForSelector(row('windray'),{state:'attached'})
+    await page.keyboard.press('1')
+    delay.resolve()
+    await page.waitForSelector('#play:enabled')
+    assert.match(await page.textContent('#metrics'),/^91 notes/)
+    await page.click('#open')
+    await capture('open')
+    let prompt
+    page.once('dialog',async dialog=>{prompt=dialog.message();await dialog.dismiss()})
+    await page.click(row('windray'))
+    assert.match(prompt,/Discard unsaved/)
+    assert.equal(await page.textContent('#title'),chart.title+' *')
+    await page.click('#files [data-close]')
+    await page.click('#undo')
+    await page.click('#phrases button:last-child')
+    await page.click('#loop')
+    await page.click('#guard')
+    await page.click('#play')
+    await open('windray')
+    assert.equal(await page.textContent('#title'),windray.title)
+    assert.equal(await page.textContent('#duration'),' / 1:19.000')
+    assert.equal(await page.textContent('#now'),'0:00.000')
+    assert.equal(await page.textContent('#end'),'0:05.996')
+    assert.equal(await page.getAttribute('#loop','aria-pressed'),'false')
+    assert.equal(await page.getAttribute('#attack','aria-pressed'),'true')
+    assert.equal(await page.getAttribute('#play','aria-label'),'Play')
+    assert.equal(await page.isDisabled('#undo'),true)
+    assert.equal(await page.isDisabled('#redo'),true)
+    assert.equal(await page.locator('#phrases button').count(),12)
+    assert.equal(await page.textContent('#phrases button:nth-child(2) time'),'0:06')
+    assert.match(await page.getAttribute('#phrases button:nth-child(2)','title'),/^0:05\.996/)
+    assert.match(await page.textContent('#speed'),/160 BPM/)
+    await capture('windray')
+    await page.click('[data-tab=arrange]')
+    await page.selectOption('#weapon','daggers')
+    await page.fill('#seed','393')
+    await page.click('#variant [type=submit]')
+    assert.match(await page.textContent('#metrics'),/^317 notes/)
+    await page.click('#test')
+    assert.match(await page.textContent('#testTitle'),/Spindrift/)
+    await page.click('#closeTest')
+    const downloaded=page.waitForEvent('download')
+    await page.click('#export')
+    const payload=await readFile(await (await downloaded).path())
+    assert.deepEqual(chartInfo(JSON.parse(payload)),chartInfo(arrange(windray,{weapon:'daggers',seed:393})))
+
+    await open('bellhart')
+    assert.equal(await page.textContent('#duration'),' / 1:06.000')
+    assert.equal(await page.inputValue('#seed'),'0')
+    assert.equal(await page.inputValue('#weapon'),'longsword')
+    // An invalid transfer must leave the old waveform and chart usable.
+    await page.route('**/music/windray.json',route=>route.fulfill({json:{}}),{times:1})
+    await page.click('#open')
+    await page.click(row('windray'))
+    await page.waitForSelector('#report.error')
+    assert.equal(await page.textContent('#title'),chart.title)
+    await page.setInputFiles('#file',{name:'windray.json',mimeType:'application/json',buffer:payload})
+    await page.click('#load')
+    await page.waitForSelector('#files',{state:'hidden'})
+    assert.equal(await page.textContent('#title'),windray.title)
+    assert.equal(await page.inputValue('#seed'),'393')
+    await page.click('[data-tab=arrange]')
+    await page.click('#reset')
+    assert.match(await page.textContent('#metrics'),/^214 notes/)
+    assert.deepEqual(errors,[])
+  })

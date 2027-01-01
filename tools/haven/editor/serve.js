@@ -2,14 +2,17 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {encounters} from '../../../game/haven/catalog.js'
 
 // A read-only, loopback-only workbench. Opened songs and exports never pass
 // through the server. Keep the route list explicit to avoid serving the repo.
 const routes = new Map([['/', 'index.html']])
 for (const file of ['studio.css','studio.js','model.js','roll.js','player.js','favicon.svg'])
   routes.set('/'+file,file)
-for (const file of ['bellhart.js','music/bellhart.json','library.js','highway.js','timing.js','settings.js','quantum.js'])
+for (const file of ['catalog.js','library.js','highway.js','timing.js','settings.js','quantum.js'])
   routes.set('/game/'+file,'../../../game/haven/'+file)
+for (const {chartModule,music} of encounters)
+  for (const file of [chartModule,music]) routes.set(file.replace(/^haven\//,'/game/'),'../../../game/'+file)
 for (const weight of [400,500,600,700])
   routes.set('/'+weight+'.woff2','../../../node_modules/@fontsource/barlow/files/barlow-latin-'+weight+'-normal.woff2')
 const mime = {js:'text/javascript', html:'text/html', css:'text/css', json:'application/json', woff2:'font/woff2', svg:'image/svg+xml'}
