@@ -99,6 +99,7 @@ export function createRace(ctx) {
   const slot=state.self.slot,channel=state.channel
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,innerWidth/innerHeight,.1,1600)
   const map=modules['kartTrack.js'].createKartTrack(T,scene)
+  const landmarks=modules['kartLandmarks.js'].createLandmarks(T,scene,map.curve)
   const track=circuit(map.curve)
   const cars=[0,1].map(i=>modules['kartModel.js'].createKart(T,scene,i))
   const hud=modules['kartHud.js'].createKartHud(state,map.curve)
@@ -199,6 +200,7 @@ export function createRace(ctx) {
     camera.fov+=(62+.17*k.speed+(k.boost?5:0)-camera.fov)*(1-Math.exp(-dt*5))
     camera.updateProjectionMatrix()
     map.update(dt,t)
+    landmarks.update(dt,t)
     const progress=dist=>dist>=track.length*laps?1:fraction(dist/track.length)
     hud.update({lap:Math.min(laps,Math.floor(k.dist/track.length)+1),laps,time:r.time,
       rank:finished?(r.winner===slot?1:2):peer && peer.dist>k.dist?2:1,racers:peer?2:1,
