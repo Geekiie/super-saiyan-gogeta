@@ -32,7 +32,7 @@ function drive(car,keys,track,pads,rival,dt,time) {
     const k=car, old=k.dist
     const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
     const turn=keys.steer
-    k.steer+=(turn-k.steer)*(1-Math.exp(-h*10))
+    k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?38:26)))
     const sliding=keys.drift && k.speed>13 && Math.abs(k.steer)>.21
     if(sliding) k.charge=Math.min(1,k.charge+h*1.45)
     else if(k.drift) {
@@ -53,10 +53,9 @@ function drive(car,keys,track,pads,rival,dt,time) {
     // Track-relative heading and rear slip. Running straight through a bend
     // washes out toward its outside, while a drift lets the nose rotate faster.
     const speed=k.speed
-    const steerRate=k.steer*(sliding?2.38:1.67)*Math.min(1,speed/9)
-    const yawRate=steerRate-bend*speed*.73
-    k.angle=clamp(k.angle+(yawRate-k.angle*(sliding?3.5:5.6))*h,-.78,.78)
-    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?4.5:13)))
+    const desired=k.steer*(sliding?.7:.335)*Math.min(1,speed/7)-bend*speed*(sliding?.17:.125)
+    k.angle+= (clamp(desired,-.78,.78)-k.angle)*(1-Math.exp(-h*(sliding?8:16)))
+    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?7:31)))
     k.side+=Math.sin(k.slip)*speed*h
     if(rival && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
       const dir=k.side<rival.side?-1:1
@@ -187,7 +186,7 @@ export function createRace(ctx) {
     cars[1-slot].root.visible=!!peer
     if(peer)place(1-slot,peer,dt,t)
     const heading=pos.yaw-k.angle*.48
-    viewYaw=viewYaw==null?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*13))
+    viewYaw=viewYaw==null?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*20))
     const rear=5.5+k.speed*.012
     camera.position.set(pos.x+Math.sin(viewYaw)*rear,2.85+k.speed*.006,pos.z+Math.cos(viewYaw)*rear)
     camera.lookAt(pos.x-Math.sin(viewYaw)*6,.94,pos.z-Math.cos(viewYaw)*6)
