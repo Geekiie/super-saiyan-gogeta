@@ -51,6 +51,56 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
     await a.read('pong')
     const home = { x: 0, y: 9, z: 5, yaw: 0, pitch: 0, speed: 0, grounded: false, flying: true }
     const away = { ...home, z: 0, yaw: Math.PI }
+    for (const [code, late, description] of [
+      ['MISS25', false, 'a beam aimed 25 degrees off target cannot counter a direct hit'],
+      ['LATE01', true, 'a counter fired after a landed hit cannot turn it into a clash']
+    ]) {
+      await t.test(description, async () => {
+        const room = url.replace('LC1234', code)
+        const caster = connect(room + 0)
+        let defender
+        try {
+          await caster.read('ready')
+          await caster.read('health')
+          defender = connect(room + 1)
+          await defender.read('ready')
+          await caster.read('peer')
+          const pair = [caster, defender]
+          for (const player of pair) await player.read('health')
+          const fire = async (sender, receiver, kind, pose) => {
+            sender.send({ type: 'attack', kind, side: 1, pose })
+            sender.send({ type: 'fire', level: 1, pose })
+            await receiver.read('attack')
+            await receiver.read('fire')
+            for (const player of pair) await player.read('health')
+          }
+          const hit = async count => {
+            caster.send({ type: 'hit', kind: 'kame', dx: 0, dy: 0, dz: -1 })
+            assert.equal((await defender.read('hit')).kind, 'kame')
+            for (const player of pair) {
+              assert.deepEqual((await player.read('health')).hp, [100, 100 - profiles.kame.damage * count])
+            }
+          }
+          await fire(caster, defender, 'kame', home)
+          if (late) {
+            await wait(500)
+            await hit(1)
+          }
+          const counter = late ? away : { ...away, yaw: Math.PI - 25 * Math.PI / 180 }
+          await fire(defender, caster, 'galick', counter)
+          // Allow both fronts to pass the midpoint. A pose also forces the
+          // collision check if the alarm callback has been delayed.
+          await wait(500)
+          defender.send({ type: 'pose', ...away })
+          await caster.read('pose')
+          await hit(late ? 2 : 1)
+          for (const player of pair) assert.equal(player.inbox.some(m => m.type === 'clash'), false)
+        } finally {
+          caster.socket.close()
+          defender?.socket.close()
+        }
+      })
+    }
     a.send({ type: 'pose', ...home, y: 999 })
     a.send({ type: 'pose', ...home })
     assert.deepEqual(await b.read('pose'), { type: 'pose', ...home })

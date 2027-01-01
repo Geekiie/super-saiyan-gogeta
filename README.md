@@ -2,7 +2,7 @@
 
 [Play in your browser](https://geekiie.github.io/super-saiyan-gogeta/) · [Download the game](https://github.com/Geekiie/super-saiyan-gogeta/releases/download/play/Super-Saiyan-Gogeta.html)
 
-A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim opposing beams at each other to start a struggle. Each player starts with 100 HP. A knockout triggers a 3.5-second countdown, then a full-health respawn with a 1.5-second shield.
+Two friends, one lobby and two worlds. Fight in **Gogeta** or take the late shift together at **Relay 09**. Open the pause menu and pick a world to move both players together.
 
 ## Play together
 
@@ -17,6 +17,7 @@ A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim 
 | Lock onto your opponent or release | R | Right stick click (R3) |
 | Pick a move | Hold Q and click, or 1–5 | Y / Triangle, D-pad, A / Cross |
 | Punch or shoot ki blasts | Left mouse button | RT / R2 |
+| Block with fists equipped | Hold right click | Hold LB / L1 |
 | Charge and fire a beam | Hold left click, release to fire | Hold RT / R2, release to fire |
 | Toggle flight | F | B / Circle |
 | Jump or rise | Space | A / Cross |
@@ -24,12 +25,36 @@ A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim 
 | Sprint or boost | Shift | LT / L2 |
 | Win a beam struggle | Alternate A and D | Alternate LB and RB / L1 and R1 |
 | Open lobby controls | Esc | Start / Options |
+| Toggle full screen | Alt+Enter or pause menu | Pause menu |
+
+Full screen and keyboard access let supported browsers capture more game shortcuts. The browser or operating system can still reserve some keys.
+
+## Gogeta
+
+Each fighter starts with 100 HP and 100 Ki. Guard with fists to cut damage and knockback by about 80%. A knockout triggers a 3.5-second countdown followed by a full recovery and a 1.5-second shield.
 
 The five moves in order are Punch, Ki Blast, Kamehameha, Galick Gun and Masenko. Each beam starts at level 1 and gains a level every half second. At 4.5 seconds you reach level 10, a massive beam with a three-metre hit radius. Hold as long as you like, then release to fire. Opening the move picker cancels a charge.
 
-Lock-on follows your opponent gradually and slows while charging. Mouse or right-stick input overrides the assist. Once you fire, steer the beam yourself until it ends. The gold marker follows the other player and the white dot shows your aim.
+Lock-on follows your opponent gradually and slows while charging. Mouse or right-stick input overrides the assist. Aim with the white dot. The gold marker tracks your friend. Releasing the trigger fixes your position and the beam's direction until the blast ends. You can look around freely.
 
-Release opposing beams so they meet to start a struggle. Build a 12-tap lead or lead when five seconds run out.
+Masenko is quick and light, Kamehameha is balanced and Galick Gun is slow with heavy knockback. The beams cost 14, 18 and 24 Ki respectively, plus 3 per additional charge level. Small blasts cost 5 Ki. Ki returns at 4 per second after a one-second delay.
+
+Aim at each other and release before either beam lands. Higher charge levels and heavier beams give each alternating tap more weight. Build a 12-point lead or lead when five seconds run out.
+
+## Night Shift
+
+Open **Esc → Night Shift**. Clock in at Arrivals, check the security camera and figure out how to open the airlock. Both crew members can operate equipment and share progress. Sprinting draws attention. Use corners to break line of sight. Get close to a downed partner and use the interact button to revive them. Bring everyone to Discharge to escape.
+
+| Action | Keyboard and mouse | Standard controller |
+| --- | --- | --- |
+| Use equipment or revive | E or left click | A / Cross or RT / R2 |
+| Toggle flashlight | F or right click | B / Circle or LB / L1 |
+| Check floor plan | M or Q | Y / Triangle |
+| Run | Shift | LT / L2 |
+
+Use the interact button on the shift report to play again, or select **Gogeta** from the pause menu to return to the courtyard.
+
+## Connections
 
 Room codes are the only access check. Share yours privately. The lobby relay carries display names and movement. A separate battle relay handles flight, combat, health and screen sharing signals. If a connection drops, the lobby reserves that player's slot for up to 90 seconds.
 
