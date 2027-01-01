@@ -41,6 +41,7 @@ export function trace(p,length,target,radius,obstacles) {
 
 export function createCombat(ctx,movement,obstacles,energy,sound) {
   const {net,state,modules,toast} = ctx
+  const {profiles}=modules['blasts.js']
   const self = state.self
   const localServer = location.hostname === '127.0.0.1' && location.search.includes('localRooms')
   const channel = state.channel ??= modules['channel.js'].createChannel(localServer
@@ -141,7 +142,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       case 'stop': v.remote = null; break
       case 'hit':
         if (!net.other || state.clash) return
-        movement.shove(m.dx,m.dz,m.kind==='punch'?1.25:m.kind==='ki'?.68:.95,m.dy)
+        movement.shove(m.dx,m.dz,profiles[m.kind].force,m.dy)
         v.hurt=0
         sound.play('hurt')
         break
@@ -213,9 +214,17 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     const level = a.level || 1
     const radius = level === 10 ? 3 : .45 + (level-1)*.13
     const duration = level === 10 ? 2.85 : .53 + level*.14
-    const r=trace(path,48,target,radius,obstacles)
+    // Only the length already travelled can hurt someone. Keep the beam
+    // steerable, and let its front grow again if a fighter dodges away.
+    const speed = profiles[a.kind].speed
+    const travel = Math.min(dt,Math.max(0,a.fireAge-.1))
+    const reach = Math.min(48,(a.reach || 0)+travel*speed)
+    const r=trace(path,reach,target,radius,obstacles)
     a.end=r.point
-    if (a.fireAge >= .1 && (r.hit || r.blocked)) {
+    a.reach=Math.hypot(a.end.x-path.x,a.end.y-path.y,a.end.z-path.z)
+    if (reach >= 48) a.contact ??= a.fireAge
+    if (reach > 0 && (r.hit || r.blocked)) {
+      a.contact ??= a.fireAge
       if (!remote && r.hit && a.fireAge >= a.next) {
         hit(a.kind,path,r.point)
         a.next=a.fireAge+.26
@@ -226,7 +235,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         a.lastHit = !!r.hit
       }
     }
-    if (a.fireAge > (remote ? 6.5 : duration)) {
+    if (a.fireAge > 8.5 || (!remote && a.contact != null && a.fireAge-a.contact > duration)) {
       if (!remote) {send({type:'stop'}); v.cooldown=.24}
       return null
     }
@@ -270,10 +279,11 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.queued=Math.max(0,v.queued-dt)
     for (let i=v.balls.length-1;i>=0;i--) {
       const ball=v.balls[i]
-      const r=trace(ball,dt*26,ball.remote?self:v.other,.47,obstacles)
       ball.age+=dt
+      if (ball.age<=.08) continue
+      const r=trace(ball,Math.min(dt,ball.age-.08)*profiles.ki.speed,ball.remote?self:v.other,.47,obstacles)
       Object.assign(ball,r.point)
-      if (r.hit || r.blocked || ball.age>2) {
+      if (r.hit || r.blocked || ball.age>2.65) {
         if (r.hit && !ball.remote) hit('ki',ball,r.point)
         if (r.hit || r.blocked) impact('ki',r.point,ball.remote)
         v.balls.splice(i,1)
