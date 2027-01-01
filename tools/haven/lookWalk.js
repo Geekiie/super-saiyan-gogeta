@@ -128,6 +128,31 @@ async function turntable(p){
   const sheet=await sharp({create:{width:224,height:104,channels:4,background:'#13283a'}}).composite(frames).png().toBuffer()
   await sharp(sheet).resize(1344,624,{kernel:'nearest'}).toFile(path+'/topknot.png')
 }
+// The four actual starter looks at a common eye line, captured in one
+// task per turn so a blink never leaves a mismatched pair of eyes.
+async function lineup(p){
+  const looks=['000000','110111','221220','333333']
+  const photos=await p.locator(dialog).evaluate((root,looks)=>{
+    const pixels=root.querySelector('canvas')
+    const views=[]
+    for(const look of looks){
+      for(let i=0;i<6;i++)root.querySelector('[data-choice="'+i+'"][data-value="'+look[i]+'"]').click()
+      for(let i=0;i<8;i++){
+        if(i<=4)views.push(pixels.toDataURL())
+        root.querySelector('#rh-turn-right').click()
+      }
+    }
+    return views
+  },looks)
+  const out=[]
+  for(const [i,url] of photos.entries()){
+    const input=await sharp(Buffer.from(url.split(',')[1],'base64')).extract({left:34,top:22,width:44,height:40}).png().toBuffer()
+    out.push({left:(i%5)*45,top:Math.floor(i/5)*41,input})
+  }
+  const row=await sharp({create:{width:224,height:163,channels:4,background:'#13283a'}}).composite(out).png().toBuffer()
+  await sharp(row).resize(1120,815,{kernel:'nearest'}).toFile(path+'/cuts.png')
+  await choose(p,'110111')
+}
 async function leave(p){
   await p.keyboard.press('Escape')
   await p.click('#leave')
@@ -148,6 +173,7 @@ try {
   assert.ok(before!==await preview(),'Preview did not turn')
   await shot(a,'front')
   await turntable(a)
+  await lineup(a)
   await a.click('#rh-portrait')
   assert.equal(await a.locator(dialog+' canvas').evaluate(c=>c.width),41)
   await shot(a,'close')

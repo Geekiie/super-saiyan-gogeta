@@ -7,7 +7,7 @@ const districts={
   alder:{name:'Alder Run',x:-40,z:-38,w:80,h:73,road:'Kiln road'},
   latch:{name:'Latch',x:-40,z:-32,w:80,h:64,road:'Salt road'}
 }
-const indoor={mill:'mill',tavern:'tavern',resonator:'wick'}
+const indoor={dry:'ferry',mill:'mill',tavern:'tavern',resonator:'wick'}
 const scale=4
 const known=(o,k)=>Object.hasOwn(o,k)
 const clamp=(v,l,h)=>min(h,max(l,v))
@@ -1065,7 +1065,7 @@ export function createFolio(ctx,container,options) {
     find('h2').textContent=name
     find('.rf-index').textContent=districts[zone].road
     const places=page.landmarks.map(p=>p.name)
-    location.textContent=page.here?.room==='resonator'?'Under Wick End':page.here?.room?terrains.dunlin.landmarks.find(p=>p.id===page.here.room)?.name:
+    location.textContent=page.here?.room==='dry'?'Under the ferry landing':page.here?.room==='resonator'?'Under Wick End':page.here?.room?terrains.dunlin.landmarks.find(p=>p.id===page.here.room)?.name:
       page.here?'You are here':survey.current?'You are in '+districts[survey.current].name:'Visited ground'
     location.classList.toggle('rf-here',!!page.here)
     canvas.setAttribute('aria-label',[name,location.textContent,...places].join('. '))

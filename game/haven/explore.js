@@ -43,8 +43,21 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       for(const delay of [0,220,920])bells.play('copper',{at:knockAt+delay,rate:.68,gain:.64*settings.effects})
     }})
   let coast=openCoast()
-  const current=()=>journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
-  const chapters=fn=>[current(),...[town,wood,coast].filter(c=>c!==current())].flatMap(c=>c[fn]())
+  let cistern,peal=0,pealAt=-Infinity
+  const openDry=()=>mod('dryQuest').createDryQuest({...chapter('dry'),onAction(action,n){
+    const gain=.65*settings.effects
+    if(action==='peal'){
+      peal=n
+      pealAt=performance.now()
+      bells.play('shipbell',{rate:[0,.66,.92,1.32][n],pan:(n-2)*.39,gain})
+    }else if(action==='answer'){
+      const now=performance.now()+40
+      for(const [i,rate] of [.71,1.062,1.42].entries())bells.play('shipbell',{gain:gain*.71,at:now+i*302,rate})
+    }else bells.play('copper',{gain,rate:.59})
+  }})
+  let dry=openDry()
+  const current=()=>journey.zone==='dry'?dry:journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
+  const chapters=fn=>[current(),...[town,wood,coast,dry].filter(c=>c!==current())].flatMap(c=>c[fn]())
   const story={
     get dialogue(){return current().dialogue},
     get objective(){return current().objective},
@@ -85,6 +98,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       folio?.dispose()
       folio=openFolio()
       wood=openWood()
+      dry=openDry()
+      if(journey.zone==='dry')goto('dry')
       knockAt=-Infinity
       signalAt=-Infinity
       if(journey.zone==='resonator' && !town.snapshot().solved)goto('dunlin',journey.outside)
@@ -111,12 +126,19 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     if (!stages.has(zone)) {
       const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
         mod('alder').createAlder(ctx):zone==='resonator'?mod('resonator').createResonator(ctx):
+        zone==='dry'?mod('dry').createDry(ctx,dry.visual()):
         zone==='latch'?mod('latch').createLatch(ctx):mod('interiors').createInterior(ctx,zone)
       const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
       const duellists=site && mod('duellists').createDuellists(ctx,stage.scene,stage.camera,site.id)
       stages.set(zone,{stage,people,duellists})
     }
     ;({stage,people,duellists}=stages.get(zone))
+    if(zone==='dry'){
+      stage.reset(dry.visual())
+      pealAt=-Infinity
+      bells??=ctx.sfx.bank('haven')
+      cistern??=ctx.sfx.bank('dry')
+    }
     travel=mod('dunlinTravel').createTravel(stage,{spawn:pos})
     journey.zone=zone
     if(zone==='alder')kilns??=ctx.sfx.bank('alder')
@@ -178,6 +200,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     if(msg.op==='travel'&&mod('appearance').validLook(msg.look))s.partnerLook=msg.look
     if (msg.op==='travel' && msg.zone===journey.zone) {
       if (travel.receive(msg)) otherWeapon=msg.weapon
+      else if(journey.zone==='dry') travel.receive(null)
     } else if (msg.op==='travel'||msg.online===false) travel.receive(null)
   }
   function send(player) {
@@ -278,7 +301,9 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   function sound(player,sky,dt,playing) {
     const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
     const wild=journey.zone==='alder',coastal=journey.zone==='latch',outdoors=journey.zone==='dunlin'||wild||coastal
-    music.loop('theme','canal',{gain:playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    music.loop('theme','canal',{gain:journey.zone==='dry'||playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    const quiet=performance.now()-pealAt<1600
+    cistern?.loop('cistern','cup',{gain:journey.zone==='dry'?level*settings.music*(quiet?.26:.76):0,fade:quiet?.092:1.2})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
     const listening=performance.now()-knockAt<1810
     harbor?.loop('harbor','thimble',{gain:coastal&&!playing?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
@@ -332,7 +357,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       (!spectator||Math.hypot(player.x-site.origin.x,player.z-site.origin.z)>5)
     if (spectator && (near?.id==='causeway'||near?.id==='windray'))near=null
     const acting=!!(playing||spectator)
-    const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
+    const bell=journey.zone==='dry'?{...dry.visual(),peal:performance.now()-pealAt<360?peal:0}:
+      journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:tide!==null?
       {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:null
     const lesson=playing&&view.lesson
@@ -343,7 +369,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       partner:spectator||view.peer?null:camera.separateCast(site,cast.player,partner),reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && site && partner.z>=site.origin.z-.1 &&
         Math.abs(partner.x-site.origin.x)<3.85?.7:0,
-      ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})
+      ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?journey.zone==='dry'?{daylight:.6}:sky:{})})
     duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
       look:s.look,partnerLook:s.partnerLook,
       liberated:!acting && coast.liberated,brood:!acting && coast.brood,
@@ -366,6 +392,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     music?.dispose()
     kilns?.dispose()
     harbor?.dispose()
+    cistern?.dispose()
     bells?.dispose()
     foley?.dispose()
     rain?.dispose()
@@ -378,6 +405,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
     interrupt:echo.interrupt,
     enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},
+    enterDry:()=>{journey.outside={...travel.player,yaw:0};goto('dry')},
     enterLatch:()=>{journey.outside={...travel.player,yaw:0};goto('latch')},
     get pans(){return stage.practice},walkToPans,
     walkToEncounter,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}

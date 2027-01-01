@@ -6,11 +6,12 @@ import { createAlderTerrain } from '../game/haven/alder.js'
 import { validLook } from '../game/haven/appearance.js'
 import { createLatchTerrain } from '../game/haven/latchSurvey.js'
 import { createResonatorTerrain } from '../game/haven/resonator.js'
+import { createDryTerrain } from '../game/haven/dry.js'
 import { performanceEvent } from './haven-presence.js'
 import { relayProfile } from '../game/haven/callingCard.js'
 
 const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),
-  latch:createLatchTerrain(),alder:createAlderTerrain(),resonator:createResonatorTerrain()}
+  latch:createLatchTerrain(),alder:createAlderTerrain(),dry:createDryTerrain(),resonator:createResonatorTerrain()}
 const travelWeapons=new Set(['longsword','hammer','daggers'])
 // Presence only. Never use poses for rewards, story decisions or scoring.
 function travel(socket,p,peer,msg,now,send) {

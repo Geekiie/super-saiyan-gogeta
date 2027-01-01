@@ -183,6 +183,7 @@ export function createHaven(ctx) {
     if (action==='alder') return explore.enterAlder()
     if (action==='latch') return explore.enterLatch()
     if (action==='resonator') return explore.enterVault()
+    if (action==='dry') return explore.enterDry()
     if (action==='trial' && explore.pans){
       if(passport?.restoring)return ctx.toast('Checking keeper register…')
       const rehearsal=keys===5

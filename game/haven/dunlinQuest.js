@@ -439,6 +439,7 @@ function conversation(id,s,hunter) {
   if (id==='causeway'||id==='ferry') return {
     hello:()=>page(chain(s)?'Salt has worn a hollow in the wood. The mooring chain lies slack. A white shape turns between the reeds.':
       'A bell rings over the reeds. The chain stirs, one link at a time. Something at the other end is pulling hard.',
+      id==='ferry'&&opt('dry','Ride the lift to the Dry Bell.',null,null,['dry']),
       duel,practice(0,'Rehearse the opening.'),go)
   }
   if (id==='passenger') return {

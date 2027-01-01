@@ -122,13 +122,16 @@ export function createResonator(ctx) {
 // No change to the main camera, global clipping planes or materials.
 // The little portrait of the vault can be reused as the sky and water
 // change, and refreshed when a keeper moves or one of the bells swings.
-function pool(T,scene,camera,renderer,uniforms,keep) {
+export function pool(T,scene,camera,renderer,uniforms,keep,{height=waterY,plan}={}) {
+  const decks=plan?.map(d=>new T.Vector4((d.x0+d.x1)/2,(d.z0+d.z1)/2,(d.x1-d.x0)/2,(d.z1-d.z0)/2))
   const mirror=new T.PerspectiveCamera(),matrix=new T.Matrix4()
   const plane=new T.Plane(),normal=new T.Vector3(0,1,0)
   const p=new T.Vector4(),q=new T.Vector4(),saved=new T.Matrix4()
   const map=keep(new T.WebGLRenderTarget(672,384,{colorSpace:T.SRGBColorSpace}))
   const mat=keep(new T.ShaderMaterial({
-    uniforms:{...uniforms,reflection:{value:map.texture},mirror:{value:matrix},bellLine:{value:new T.Vector2(railX,railZ)}},
+    defines:plan?{CISTERN:plan.length}:{},
+    uniforms:{...uniforms,reflection:{value:map.texture},mirror:{value:matrix},
+      bellLine:{value:new T.Vector2(railX,railZ)},decks:{value:decks}},
     vertexShader:`
       varying vec3 ground;
       void main(){
@@ -140,6 +143,9 @@ function pool(T,scene,camera,renderer,uniforms,keep) {
       varying vec3 ground;
       uniform float clock,daylight;
       uniform vec2 bellLine;
+      #ifdef CISTERN
+        uniform vec4 decks[CISTERN];
+      #endif
       uniform vec4 singing;
       uniform sampler2D reflection;
       uniform mat4 mirror;
@@ -159,19 +165,32 @@ function pool(T,scene,camera,renderer,uniforms,keep) {
           glow+=singing[i]*exp(-1.8*dist)*(.85+2.*rim);
           ring+=rim*singing[i]*exp(-1.4*dist);
         }
+        #ifdef CISTERN
+        float shore=80.,post=80.;
+        for(int i=0;i<CISTERN;i++){
+          vec2 edge=abs(st-decks[i].xy)-decks[i].zw;
+          shore=min(shore,max(edge.x,edge.y));
+        }
+        #else
         float post=length(vec2(abs(d.x)-3.09,d.y));
         float chop=sin((post+t*.23+wave*.03)*28.);
         foam+=smoothstep(.85,.99,chop)*(1.-smoothstep(.4,1.1,post));
         vec2 a=abs(st-vec2(0.,1.3));
         float shore=max(max(a.x,a.y)-3.74,(a.x+a.y-5.4)*.707);
         if(z>4.8)shore=min(shore,abs(x)-1.31);
+        #endif
         foam+=smoothstep(.035,.13,shore)*(1.-smoothstep(.14,.18,shore+.036*ripple));
         vec4 coord=mirror*vec4(st.x,ground.y,st.y,1.);
         vec2 uv=.5+.5*coord.xy/coord.w;
         vec2 jitter=vec2(.005*wave,.0087*ripple+.007*wave+.014*ring);
         vec3 hull=texture2D(reflection,clamp(uv+jitter,.001,.999)).rgb;
+        #ifdef CISTERN
+        float path=pow(.5+.5*cos(.58*x-.23*z+.21*ripple),12.)*.58;
+        float wet=1.-smoothstep(0.,6.,shore);
+        #else
         float path=exp(-sq(.73*(x+3.54-.17*z+.18*ripple))-.022*sq(z+3.));
         float wet=exp(-sq(.27*(x+.38))-.19*sq(z+3.29));
+        #endif
         float current=sin(14.*x+3.*z+wave*1.4)+cos(9.*z+4.*x-t*.52);
         float caustic=smoothstep(1.52,2.,current);
         float lick=sin(z*76.8+4.*sin(x*4.2+t*.92)+t);
@@ -183,29 +202,33 @@ function pool(T,scene,camera,renderer,uniforms,keep) {
         color+=vec3(.7,.97,.88)*glint*(.11+.57*path+.42*wet);
         color+=vec3(.79,.37,.063)*glow;
         color+=vec3(.17,.36,.42)*foam*(.51+.27*wave);
+        #ifdef CISTERN
+        color*=mix(.26,1.,smoothstep(-.15,.67,shore))*(.82+.45*daylight);
+        #else
         color*=smoothstep(-.48,.36,min(shore,post-.37))*(.65+.43*daylight);
+        #endif
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`
   }))
-  const water=new T.Mesh(keep(new T.PlaneGeometry(39,52)),mat)
+  const water=new T.Mesh(keep(new T.PlaneGeometry(plan?83:39,plan?94:52)),mat)
   water.rotation.x=-PI/2
-  water.position.y=waterY
+  water.position.y=height
   scene.add(water)
   let last=-1
   return view=>{
     if(!renderer?.setRenderTarget)return
     const t=uniforms.clock.value
     const moving=!saved.equals(camera.projectionMatrix)||mirror.position.x!==camera.position.x||
-      mirror.position.y!==2*waterY-camera.position.y||mirror.position.z!==camera.position.z
+      mirror.position.y!==2*height-camera.position.y||mirror.position.z!==camera.position.z
     if(!moving && t-last<(view.resonance ? .095 : .35))return
     last=t
     saved.copy(camera.projectionMatrix)
-    mirror.position.set(camera.position.x,2*waterY-camera.position.y,camera.position.z)
+    mirror.position.set(camera.position.x,2*height-camera.position.y,camera.position.z)
     mirror.rotation.x=-camera.rotation.x
     mirror.updateMatrixWorld()
     mirror.projectionMatrix.copy(saved)
-    plane.set(normal,-waterY+.016).applyMatrix4(mirror.matrixWorldInverse)
+    plane.set(normal,-height+.016).applyMatrix4(mirror.matrixWorldInverse)
     p.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
     q.set(Math.sign(p.x),Math.sign(p.y),1,1).applyMatrix4(camera.projectionMatrixInverse)
     p.multiplyScalar(2/p.dot(q))
