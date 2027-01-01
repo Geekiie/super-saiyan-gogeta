@@ -1,0 +1,19 @@
+# Rhythm Haven · Progression
+
+## Demonstrated today
+
+The local record is a replay of the strongest standard Prelude performance for an exact chart and rules version. The score sorts first, then accuracy. Practice, variations and recordings imported by the player cannot replace the standard best. A score measures that play. It grants no account level, rank, gold or skill point.
+
+## Direction for persistent play
+
+| Player question | Record | Rule |
+| --- | --- | --- |
+| Can I clear this pattern? | Skill estimate per lane count and pattern class | Estimate from recent diverse, verified charts, include uncertainty and cap repeated evidence from an easy encounter. |
+| What can I wield? | Weapon proficiency | Require demonstrations of recognizably different mechanics including releases. Never earn hammer mastery with a sword. |
+| What have I discovered? | Codex, personal story and travel journal | Grant a permanent skill point once on first completion of a distinct canonical enemy. Preserve the claim through retries and migrations. |
+| Which commissions can I take? | Hunter rank from F− through SS+ | Offer a named advancement trial in a Hunter Tavern. Let a four-key specialist retain a high rating without requiring a seven-key chart. |
+| Can I help my friend? | Party contribution | Scale by arrangement and role, preserve the other player's opportunity to earn a clear. Track assistance separately in competitive records. |
+
+Build the eight profile axes from speed, accuracy, stamina, reading, coordination, technical control, chords and long notes. Treat unknown dimensions as unknown until enough distinct charts exist. Compare controlled playtests across key counts and devices. Distinguish access to harder material from cosmetic and story rewards.
+
+First implementation gate for permanent progression requires stable account authentication, versioned authoritative transactions and idempotent unique claims. Test a retry, disconnect after a commit, duplicate submissions, simultaneous tabs and a save migration before issuing anything with trade value. Details remain open in [the acceptance checklist](ACCEPTANCE_CRITERIA.md).

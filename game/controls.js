@@ -10,7 +10,7 @@ export function createControls(ctx, movement, combat, sound) {
   const { signal } = events
   const refresh = () => document.dispatchEvent(new Event('combatui'))
   const locked = () => document.pointerLockElement === canvas
-  const playing = () => state.inRoom && !state.paused && !state.settingsOpen &&
+  const playing = () => state.inRoom && state.world!=='haven' && !state.paused && !state.settingsOpen &&
     (locked() || state.gamepad) && !state.picker
   state.selected ??= 'punch'
   state.gamepad ??= false
@@ -87,7 +87,8 @@ export function createControls(ctx, movement, combat, sound) {
   }
   movement.fullscreen = fullscreen
   function protect() {
-    const need = !!(document.fullscreenElement && (playing() || (state.inRoom && state.picker)))
+    const need = !!(document.fullscreenElement && (playing() || (state.inRoom &&
+      (state.picker || (state.world==='haven' && !state.paused && !state.settingsOpen)))))
     if (need === captured) return
     captured = need
     if (!need) return navigator.keyboard?.unlock?.()
@@ -106,6 +107,7 @@ export function createControls(ctx, movement, combat, sound) {
     if (state.inRoom) { e.preventDefault(); e.returnValue = true }
   }, { signal })
   window.addEventListener('keydown', e => {
+    if (state.world==='haven') return
     if (e.altKey && e.code === 'Enter') return
     // Old downloadable shells have a global U shortcut. Keep installation explicit.
     if (e.code === 'KeyU' && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation()
@@ -143,7 +145,7 @@ export function createControls(ctx, movement, combat, sound) {
     if (e.code === 'KeyQ' && state.picker && !state.gamepad) menu(false)
   }, { signal })
   window.addEventListener('mousedown', e => {
-    if (state.world==='kart') return
+    if (state.world==='kart'||state.world==='haven') return
     if (state.world==='night') {
       if (locked() && playing()) {
         if (state.gamepad) gamepad(false)

@@ -1,0 +1,566 @@
+// Reedwake Causeway. The animation clock controls only visuals. Every
+// judgement spawns an impact immediately, even during a dense handstream.
+const {sin,cos,PI,exp,pow,min,max}=Math
+const clamp=x=>max(0,min(1,x))
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
+const mix=(a,b,r)=>a+(b-a)*r
+const PPM=36
+
+export function createDuellists(ctx,scene,camera) {
+  const {THREE:T,modules}=ctx
+  const {createRaster}=modules['haven/spriteRaster.js']
+  const {drawKeeper,keeperColors,partnerColors}=modules['haven/spriteKeeper.js']
+  const {drawBellhart,drawLooseBell,hartColors}=modules['haven/spriteBellhart.js']
+  const {drawFerry,ferryColors}=modules['haven/spriteFerry.js']
+  const group=new T.Group()
+  group.name='Bell keepers and Bellhart'
+  scene.add(group)
+  const resources=new Set()
+  function own(resource){resources.add(resource);return resource}
+  function mesh(geo,material) {
+    const m=new T.Mesh(own(geo),own(material))
+    group.add(m)
+    return m
+  }
+  function haloMap() {
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=64
+    const c=canvas.getContext('2d')
+    const g=c.createRadialGradient(32,32,0,32,32,32)
+    for(const [stop,col] of [[0,'#fff'],[.24,'#ffffffa0'],[.59,'#ffffff38'],[1,'#ffffff00']])g.addColorStop(stop,col)
+    c.fillStyle=g
+    c.fillRect(0,0,64,64)
+    return own(new T.CanvasTexture(canvas))
+  }
+  const halo=haloMap()
+  function makeActor(id,palette,artist,w,h,ox,oy,r,z,shadowWidth) {
+    const sheet=createRaster(T,w,h,ox,oy,palette)
+    const map=own(sheet.texture)
+    const rect=new T.PlaneGeometry(w/PPM,h/PPM)
+    rect.translate((w*.5-ox)/PPM,(oy-h*.5)/PPM,0)
+    const material=new T.MeshLambertMaterial({map,alphaTest:.5,
+      // Preserve the authored palette against the low sunset, while a
+      // fraction of reflected light binds it to the causeway lighting.
+      color:new T.Color(.34,.34,.34),emissive:new T.Color(.78,.76,.8),emissiveMap:map,
+      side:T.DoubleSide,fog:false})
+    const sprite=mesh(rect,material)
+    sprite.name=id
+    sprite.receiveShadow=true
+    sprite.scale.setScalar(r)
+    const ground=mesh(new T.PlaneGeometry(shadowWidth,.88),
+      new T.MeshBasicMaterial({map:halo,color:0x28162e,transparent:true,opacity:.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
+    ground.rotation.x=-PI/2
+    ground.renderOrder=2
+    // Project the actual cutout onto the paved surface. This works in the
+    // streamed background pass as well as on systems without shadow maps.
+    const projection=rect.clone().applyMatrix4(new T.Matrix4().set(
+      1,.24,0,0, 0,0,1,0, 0,.52,0,0, 0,0,0,1))
+    const cast=mesh(projection,new T.MeshBasicMaterial({map,color:0x241735,opacity:.4,
+      side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true}))
+    cast.scale.setScalar(r)
+    cast.renderOrder=1
+    const ghost=mesh(rect,new T.MeshBasicMaterial({map,color:0x5be6f9,transparent:true,opacity:0,depthWrite:false,fog:false}))
+    ghost.scale.copy(sprite.scale)
+    ghost.renderOrder=3
+    ghost.visible=false
+    return {sprite,ground,ghost,cast,z,r,elapsed:10,defense:false,miss:false,hurt:0,
+      x:0,move:0,strike:0,frame:-1,angle:-.48,held:new Map(),weapon:'longsword',
+      paint(pose) {return sheet.draw(artist,pose)}}
+  }
+  const keeper=makeActor('Keeper',keeperColors,drawKeeper,168,130,76,116,1,.06,1.96)
+  const ally=makeActor('Partner',partnerColors,drawKeeper,168,130,76,116,.98,-1.65,1.87)
+  const hart=makeActor('Bellhart',hartColors,drawBellhart,166,164,94,151,1,-.06,3.38)
+  const bell=makeActor('Ferry bell',hartColors,drawLooseBell,32,32,16,16,1,.12,.71)
+  bell.ground.scale.y=.5
+  // The ferry surfaces only on a winning Full Combo. A reflected cutout
+  // fits over the causeway's static water capture without another pass.
+  const hull=createRaster(T,136,88,68,84,ferryColors)
+  const ferry=mesh(new T.PlaneGeometry(5.44,3.52).translate(0,1.6,0),
+    new T.MeshBasicMaterial({map:own(hull.texture),transparent:true,depthWrite:false,fog:false}))
+  const mirror=mesh(new T.PlaneGeometry(5.7,10,1,36).translate(0,-5,0),
+    new T.MeshBasicMaterial({map:hull.texture,transparent:true,depthWrite:false,
+      side:T.DoubleSide,forceSinglePass:true,fog:false,color:0x70dacf}))
+  mirror.rotation.x=-PI/2
+  const waterUV=mirror.geometry.getAttribute('uv')
+  for(let i=0;i<waterUV.count;i++)waterUV.setY(i,1-waterUV.getY(i))
+  ferry.name='The Halfpenny'
+  ferry.renderOrder=1
+  ferry.visible=mirror.visible=false
+  const impacts=[]
+  let time=0,finishAge=0,ending=null,lastPhase='',reduced=false,quiet=false
+  let hartHit=10,dive=10,nextFrame=0,fullCombo=false
+  const attacks=[
+    {load:-1.37,follow:.47,arm:1,curve:-.52,reach:49,depth:1.36,rise:.12}, // cut
+    {load:.56,follow:-1.05,arm:-6,curve:.73,reach:47,depth:1.38,rise:.28}, // rising
+    {load:-.68,follow:-.1,arm:-2,curve:.02,reach:53,depth:1.49,rise:.04}, // thrust
+    {load:.5,follow:-.59,arm:-4,curve:.52,reach:49,depth:1.27,rise:.09}, // return
+    {load:-1.45,follow:.27,arm:-2,curve:-.27,reach:51,depth:1.4,rise:.4}, // airborne
+    {load:.31,follow:-.85,arm:-7,curve:.64,reach:49,depth:1.42,rise:.09}, // riposte
+  ]
+  // Alternate rising and descending cuts. The previous swing's follow-
+  // through becomes the start pose for the next, even at high densities.
+  function choose(o,lane) {
+    if(o.defense && !o.miss)return 5
+    const next=(o.strike+lane*2)%attacks.length
+    return next===o.attack?(next+1)%attacks.length:next
+  }
+  function poseActor(o,x,y,motion,pose,flash=0){
+    o.sprite.visible=o.ground.visible=o.cast.visible=true
+    o.sprite.position.set(x,y+.018,o.z)
+    o.sprite.quaternion.copy(camera.quaternion)
+    o.ground.position.set(x,.017,o.z+.03)
+    o.ground.material.opacity=.71-.33*clamp(y)
+    o.ground.scale.set(1+y*.2,1+y*.33,1)
+    o.cast.position.set(x+y*.24,.004,o.z+.52*y)
+    o.cast.material.opacity=.39-.14*clamp(y)
+    o.sprite.material.emissive.setRGB(.78+.68*flash,.76+.47*flash,.8+.16*flash)
+    if(o.frame!==nextFrame || o.elapsed===0){
+      o.tip=o.paint(pose)
+      o.frame=nextFrame
+    }
+    const trail=!reduced && Math.abs(motion)>.03
+    o.ghost.visible=trail
+    if(trail) {
+      o.ghost.position.set(x-motion,y+.015,o.z-.08)
+      o.ghost.quaternion.copy(camera.quaternion)
+      o.ghost.material.opacity=clamp(Math.abs(motion)*1.26)*.35
+    }
+    o.x=x
+  }
+  // All ribbons, shards, stars and pinprick glints share one dynamic draw.
+  const geo=new T.BufferGeometry()
+  const pos=new T.BufferAttribute(new Float32Array(24000*3),3).setUsage(T.DynamicDrawUsage)
+  const tint=new T.BufferAttribute(new Float32Array(24000*4),4).setUsage(T.DynamicDrawUsage)
+  geo.setAttribute('position',pos);geo.setAttribute('color',tint)
+  const light=mesh(geo,new T.MeshBasicMaterial({transparent:true,depthWrite:false,
+    side:T.DoubleSide,vertexColors:true,forceSinglePass:true,fog:false}))
+  light.frustumCulled=false
+  light.renderOrder=5
+  const color=n=>new T.Color(n)
+  const aqua=color(0x6fffe4),ice=color(0x40baf9),gold=color(0xffb736),red=color(0xff5538)
+  const ember=color(0xff7142),white=color(0xfff7da),violet=color(0xcbb5ff)
+  let count=0
+  function point(x,y,z,c,alpha) {
+    if(count>=pos.count)return
+    pos.setXYZ(count,x,y,z)
+    tint.setXYZW(count++,c.r,c.g,c.b,clamp(alpha))
+  }
+  function lozenge(x,y,z,angle,len,width,c,alpha=1) {
+    const dx=cos(angle),dy=sin(angle)
+    const ax=x-dx*len,ay=y-dy*len,bx=x+dx*len,by=y+dy*len
+    for(const sign of [-1,1]) {
+      point(ax,ay,z,c,alpha*.32)
+      point(bx,by,z,c,alpha)
+      point(x+dy*width*sign,y-dx*width*sign,z,c,alpha)
+    }
+  }
+  function gleam(x,y,z,s,c,alpha=1){
+    lozenge(x,y,z,0,s*.8,s*.15,c,alpha)
+    lozenge(x,y,z,PI*.5,s,s*.14,c,alpha)
+    lozenge(x,y,z,0,s*.32,s*.24,white,alpha)
+  }
+  function sweep(x,y,z,angle,span,r,w,c,opacity) {
+    for(let i=0;i<24;i++){
+      const a=i/24,b=(i+1)/24
+      const ax=cos(angle+a*span),ay=sin(angle+a*span)
+      const bx=cos(angle+b*span),by=sin(angle+b*span)
+      const u=r-w*sin(a*PI),v=r-w*sin(b*PI)
+      point(x+ax*r,y+ay*r,z,c,opacity)
+      point(x+ax*u,y+ay*u,z,c,opacity*.07)
+      point(x+bx*r,y+by*r,z,c,opacity)
+      point(x+bx*r,y+by*r,z,c,opacity)
+      point(x+ax*u,y+ay*u,z,c,opacity*.07)
+      point(x+bx*v,y+by*v,z,c,opacity*.07)
+    }
+  }
+  const lights=Array.from({length:3},()=> {
+    const mat=own(new T.SpriteMaterial({map:halo,color:0x52f4dd,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
+    const sprite=new T.Sprite(mat)
+    sprite.renderOrder=4;group.add(sprite)
+    return sprite
+  })
+  function spirits(){
+    for(let j=0;j<lights.length;j++) {
+      const rate=reduced?.12:1
+      const a=time*rate*(1.02+j*.18)+j*2
+      const x=hart.x+cos(a)*(1.44+j*.13)
+      const y=1.63+.65*j+sin(a*1.5)*.18
+      const z=hart.z+sin(a)*.53
+      const radius=.094+.022*sin(a*2)
+      const alpha=ending==='rescue'?1-ease(finishAge-.44):
+        ending==='retreat'?1-ease((finishAge-.8)/1.35):1
+      const sprite=lights[j]
+      sprite.position.set(x,y,z)
+      sprite.scale.setScalar(radius*5.5)
+      sprite.material.opacity=alpha*.72
+      gleam(x,y,z,radius,aqua,alpha)
+      for(let i=1;i<6;i++)lozenge(
+        hart.x+cos(a-i*.022)*(1.44+j*.13),y+.03*i+sin(i*.6+a)*.034,z,-a*.25,
+        .023,.018,aqua,alpha*(1-i/6))
+    }
+  }
+  function strike(event) {
+    if(ending!=null)return
+    const o=event.remote?ally:keeper
+    const miss=event.grade==='miss'
+    if(event.phase==='head' && !miss)o.held.set(event.lane,!!event.defense)
+    else o.held.delete(event.lane)
+    // Multiple notes in one chord add sparks without restarting a swing.
+    const chord=o.elapsed<.068 && o.defense===!!event.defense && o.miss===miss
+    if(!chord) {
+      o.attack=choose(o,event.lane)
+      o.strike++
+      o.dodge=!!event.defense && o.strike%3!==1
+      o.from=o.angle
+      o.elapsed=0
+      o.defense=!!event.defense
+      o.miss=miss
+      o.hurt=o.miss && o.defense?1:0
+      if(o.defense)dive=0
+      if(!o.miss && !o.defense)hartHit=0
+    }
+    const phase=event.lane+o.strike*1.61
+    const x=o.defense||miss?(o.x+.69):(hart.x-.9)
+    const y=1.2+.18*sin(phase)+.26*(event.remote?1:0)
+    impacts.push({age:0,x,y,phase,miss,defense:o.defense,chord,remote:event.remote,weapon:o.weapon,
+      perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve})
+    if(impacts.length>14)impacts.shift()
+  }
+  function finish(won,survived=false) {
+    ending=won?'rescue':survived?'retreat':'defeat'
+    finishAge=0
+    keeper.held.clear()
+    ally.held.clear()
+    if(won){
+      keeper.from=keeper.angle
+      keeper.attack=1
+      keeper.defense=keeper.miss=false
+      keeper.elapsed=0
+      keeper.hurt=0
+      dive=hartHit=10
+    }
+  }
+  // A bowed note keeps drawing a bright thread between blade and brass.
+  // Key releases and broken holds both cut their own thread immediately.
+  function sustain(o,x,y) {
+    if(!o.tip)return
+    const ox=x+o.tip.x*o.r/PPM,oy=y+o.tip.y*o.r/PPM,oz=o.z+.11
+    for(const [lane,guard] of o.held) {
+      const ink=guard?gold:o===ally?violet:aqua
+      const dx=hart.x-.94,dy=1.21+.09*lane,dz=hart.z+.17
+      let px=ox,py=oy,pz=oz
+      for(let j=1;j<=20;j++){
+        const u=j/20,wave=sin(PI*u)
+        const tx=mix(ox,dx,u),tz=mix(oz,dz,u)
+        const ty=mix(oy,dy,u)+wave*(guard?-.33:.31)+(reduced?0:wave*sin(time*9-u*9+lane)*.04)
+        point(px,py+.013,pz,ink,.95)
+        point(px,py-.013,pz,ink,.49)
+        point(tx,ty+.013,tz,ink,.95)
+        point(tx,ty+.013,tz,ink,.95)
+        point(px,py-.013,pz,ink,.49)
+        point(tx,ty-.013,tz,ink,.49)
+        if(!reduced && (Math.floor(time*31)+lane)%20===j-1)gleam(tx,ty,tz,.091,white)
+        px=tx;py=ty;pz=tz
+      }
+      gleam(dx,dy,dz,.11,ink)
+      gleam(ox,oy,oz,.15,ink)
+    }
+  }
+  function animateKeeper(o,dt,view,remote) {
+    const weapon=(remote && view.partnerWeapon)||view.weapon||'longsword'
+    if(weapon!==o.weapon) {
+      o.weapon=weapon
+      o.frame=-1
+    }
+    if(remote&&!view.peer){
+      o.sprite.visible=o.ground.visible=o.cast.visible=o.ghost.visible=false
+      o.held.clear()
+      return
+    }
+    const rest=remote?-3.53:(view.peer?-1.79:-2)
+    o.z=remote?-1.65:(view.peer?.49:.06)
+    const e=o.elapsed
+    const action=attacks[o.attack??0]
+    const knives=weapon==='daggers',heavy=weapon==='hammer'
+    const fall=ending==='defeat'?ease(finishAge*2.9):0
+    const final=ending==='rescue' && !remote
+    const anticipation=!remote && !reduced && ending===null && view.upcoming && view.upcoming.inMs>=-130 ?
+      1-ease(view.upcoming.inMs/235):0
+    const recovery=1-ease((e-(heavy?.18:knives?.07:.105))/(knives?.2:.26))
+    const power=reduced?.28:1
+    const burst=recovery*power
+    const lift=power*clamp(sin(min(PI,e*PI/.27)))
+    const incoming=!!view.upcoming?.defense
+    const guard=o.defense && !o.miss
+    const evade=guard && o.dodge
+    const target=fall?0:o.miss?-.29:o.defense?(evade?-.39:.12):
+      action.depth+(knives?.44:heavy?.1:0)
+    const preStep=anticipation*(incoming?-.16:.95)
+    const goal=final?(knives?1.44:1.18)*power*(1-ease((e-.28)/.42)):
+      mix(preStep,target,1-ease((e-.11)/.28))*power
+    const old=o.move
+    o.move=mix(o.move,goal,1-exp(-dt*(e<.1?39:17)))
+    const move=o.move
+    const travel=clamp(move/1.18)
+    const angle=evade?-.72:guard?-1.39:o.miss?.56:
+      heavy?.18:knives?(o.strike%2?-.58:.25):action.follow
+    const ready=fall?.38:(heavy?(remote?-1.14:-.63):knives?.24:remote?-.79:-.43)+.04*sin(time*2.8)
+    const prep=incoming?-1.03:heavy?-1.35:attacks[choose(o,view.upcoming?.lane??0)].load
+    const follow=mix(o.from??ready,angle,ease((e+.033)/.115))
+    o.angle=mix(mix(ready,prep,anticipation),follow,recovery)
+    o.angle=mix(o.angle,.43,fall)
+    if(final){
+      const up=mix(.49,-1.37,ease((e-.06)/.123))
+      o.angle=mix(up,-.24,ease((e-.27)/.39))
+    }
+    const bob=sin(time*3.5+(remote?2:0))
+    const y=final?(knives?.8:.51)*power*sin(PI*clamp(finishAge/.45)):
+      lift*(evade?.44:o.defense?.08:heavy?.07:action.rise)*(1-fall)
+    const x=rest+move
+    const pose={
+      t:time*(reduced?.4:1)+(remote?2:0),blink:fall>.5||(time+1.1+(remote?1.9:0))%4.1<.083,
+      lean:2+travel*6-guard*burst*(evade?9:4)-o.hurt*burst*7+fall*6-anticipation*2,
+      drop:bob*1.25+travel*(heavy?6:3)+guard*burst*5+fall*13+anticipation*2,
+      wake:travel+burst*.27,step:travel,arm:action.arm*burst-guard*burst*11+fall*5,
+      angle:o.angle,reach:mix(49,action.reach,burst),fall,together:view.peer,weapon
+    }
+    poseActor(o,x,y,(o.move-old)*1.8,pose,quiet?0:o.hurt*burst)
+    if(o.held.size)sustain(o,x,y)
+    else if(!quiet && Math.abs(bob)>.7 && !burst && !fall && o.tip) {
+      gleam(x+o.tip.x*o.r/PPM,y+o.tip.y*o.r/PPM,o.z+.15,.072,white,(Math.abs(bob)-.7)*2.8)
+    }
+    o.elapsed+=dt
+  }
+  function animateBell(){
+    if(ending!=='rescue' || finishAge<.18) {
+      bell.sprite.visible=bell.ground.visible=bell.cast.visible=false
+      return
+    }
+    const t=finishAge-.18
+    // The first descending bell rings off the paving, then settles.
+    const y=t<.61?2.14*(1-(t/.61)**2):t<.91?.34*sin(PI*(t-.61)/.30):
+      t<1.07?.08*sin(PI*(t-.91)/.16):0
+    const angle=(reduced?.08:.58)*cos(17*t)*(1-ease((t-.72)/.45))
+    poseActor(bell,.28+.48*ease(t/1.1),y,0,{angle})
+    bell.ground.scale.y=.48
+    bell.ground.material.opacity=.65*(1-clamp(y*2))
+  }
+  function animateHart(dt,upcoming){
+    const t=ending==='rescue'?finishAge:0
+    // With stamina remaining, the hart keeps the chain and retreats
+    // facing the standing keeper. Reverse its gait for the backsteps.
+    const retreat=ending==='retreat'
+    const back=retreat?ease((finishAge-.37)/2.1):0
+    const trot=retreat&&!reduced?ease((finishAge-.31)/.43):0
+    const freed=t>=.18
+    const escape=retreat?back:ease((t-1.24)/1.32)
+    const bow=ease((t-.48)/.32)*(1-ease((t-.96)/.31))
+    const run=retreat?trot*.52:reduced?0:ease((t-1.22)/.23)
+    const gait=retreat?-(finishAge-.35)*9.5:(t-1.27)*13
+    // When motion is reduced, dissolve the stag in place after its bow.
+    // A full-width leap would cross the keeper and the note highway.
+    const dissolve=reduced && escape>0
+    const material=hart.sprite.material
+    if(material.transparent!==dissolve){
+      material.transparent=dissolve
+      material.depthWrite=!dissolve
+      material.alphaTest=dissolve?.005:.5
+      material.needsUpdate=true
+    }
+    material.opacity=dissolve?1-escape:1
+    animateBell()
+    if(escape===1){
+      hart.sprite.visible=hart.ground.visible=hart.cast.visible=hart.ghost.visible=false
+      return
+    }
+    const lead=ending===null && upcoming?.defense && upcoming.inMs>=-130 ?
+      1-ease(upcoming.inMs/275):0
+    const headbutt=mix(lead*.84,1,1-ease((dive-.08)/.3))*(reduced?.38:1)
+    const freeLift=freed?sin(PI*clamp((t-.18)/.46)):0
+    const hurt=(1-ease(hartHit/.32)+freeLift*.76)*(reduced?.28:1)
+    const step=headbutt+hurt*.25
+    const target=-1.63*headbutt+.24*hurt
+    const old=hart.move
+    hart.move=mix(old,target,1-exp(-dt*26))
+    const pose={t:time*(reduced?.32:1),dip:headbutt*.79-hurt*.17+bow*.28-trot*.09,freed,
+      step,rear:hurt*.52,fall:bow*.3,run,gait,blink:bow>.48 || (time+2.8)%5.6<.09}
+    hart.z=-.06-(reduced?0:retreat?.63*back:.94*ease((t-1.22)/.46))
+    const leap=run*(retreat?.057:.21)*(1+sin(gait))
+    const travel=reduced?0:escape*(retreat?6.8:-11)
+    poseActor(hart,2+hart.move+travel,leap,(hart.move-old)*1.42,pose,quiet?0:hurt)
+    hart.cast.material.opacity*=material.opacity
+    hart.ground.material.opacity*=material.opacity
+    hartHit+=dt;dive+=dt
+  }
+  function crossing(){
+    ferry.visible=mirror.visible=fullCombo && finishAge>.8 && finishAge<3.65
+    if(!ferry.visible)return
+    const t=finishAge-.8
+    const u=ease(t/2.24)
+    const appear=ease((t-.37)/.78)*(1-ease((t-2.05)/.8))
+    const x=reduced?.43:mix(-.8,.88,u)
+    const z=-16
+    const y=-1.13+(reduced?0:.023*sin(t*4.5))
+    ferry.position.set(x,y,z)
+    ferry.material.opacity=appear*(quiet?.81:.94)
+    mirror.position.set(x,-1.115,z)
+    mirror.material.opacity=appear*.41
+    const surface=mirror.geometry.getAttribute('position')
+    for(let i=0;i<surface.count;i+=2){
+      const v=i/(surface.count-2)
+      const warp=.2*v*sin(v*55+(reduced?0:6*t))
+      const half=2.74+.37*v
+      surface.setX(i,warp-half)
+      surface.setX(i+1,warp+half)
+    }
+    surface.needsUpdate=true
+    const frame=reduced?0:Math.floor(t*10)
+    if(ferry.userData.frame!==frame){
+      hull.draw(drawFerry,frame*.1)
+      ferry.userData.frame=frame
+    }
+    // Loose lights return to the canopy line, one for every soul aboard.
+    // With motion reduced, fade the lit ferry into place without flight.
+    if(reduced)return
+    for(let i=0;i<23;i++) {
+      const s=i/22
+      const a=(t-.23*s)/(.98+.27*sin(PI*s))
+      if(a<=0 || a>=1.13)continue
+      const v=ease(a),lift=sin(PI*v)
+      const endX=x+.04*mix(-48,42,s)
+      const endY=y+.04*(28+4*s-4*sin(PI*s))
+      const px=mix(.57,endX,v)+(s-.5)*3.9*lift
+      const py=mix(.19,endY,v)+(1.2+.53*sin(1.7*i))*lift
+      const pz=mix(.15,z+.09,v)
+      const alpha=ease(a/.23)*(1-ease((a-.88)/.25))
+      gleam(px,py,pz,.102+v*.028,i%2?gold:aqua,alpha)
+      if(!quiet)lozenge(px,py-.04,pz,PI*.5,.18*lift,.025,white,alpha)
+    }
+  }
+  function effects(dt){
+    spirits()
+    crossing()
+    for(let j=impacts.length-1;j>=0;j--){
+      const e=impacts[j],age=e.age
+      e.age+=dt
+      if(age>.45){impacts.splice(j,1);continue}
+      const {x,y,phase}=e
+      const z=e.remote?-.2:keeper.z+.24
+      const fade=1-ease(age/.32)
+      const tint=e.miss?red:e.defense?gold:e.remote?violet:
+        e.weapon==='hammer'?ember:e.weapon==='daggers'?aqua:ice
+      const span=e.remote?.67:1
+      const r=span*(reduced?.43:1)
+      if(!e.chord && !e.miss){
+        const u=ease(age/.29)
+        if(e.defense) {
+          sweep(x-.78*r,y,z,-1.08+u*.16,2.16-u*.3,(.89+u*.22)*r,.13,tint,fade)
+          sweep(x-.78*r,y,z,-.85,1.7,(.87+u*.22)*r,.04,white,fade)
+        }else if(e.weapon==='daggers'){
+          for(const side of [-1,1]) {
+            const offset=side>0?u:clamp(u-.18)
+            lozenge(x,y-.11*side,z,side*.49,.96*r,.083*r,tint,fade)
+            lozenge(x,y-.11*side,z,side*.49,1.17*r,.03*r,white,fade)
+            sweep(x-.78*r,y,z,side*(-.1+offset*.8),side*.89,1.1*r,.16*r,tint,fade)
+          }
+        }else if(e.weapon==='hammer'){
+          for(let i=0;i<6;i++) {
+            const rad=(.35+u*.64)*r
+            sweep(x,y,z,i*PI/3+u*.22,.92,rad,rad*.38,i%2?gold:ember,fade)
+            sweep(x,y,z,i*PI/3+u*.22,.92,rad+.04,.06,white,fade)
+          }
+          lozenge(x,y,z,PI*.5,.94*r,.2*r,gold,fade)
+        }else if(e.attack===2) {
+          lozenge(x-.3,y,z,.1,1.5*r,.11*r,tint,fade)
+          lozenge(x-.3,y,z,.1,1.7*r,.045*r,white,fade)
+          lozenge(x-.5,y+.18,z,.12,1.35*r,.03*r,aqua,fade)
+        }else{
+          const up=e.angle>0
+          const a=(up?-.55:-.7)+e.angle*.34+u*(up?.55:-.19)
+          const cx=x-1.49*r,cy=y+(up?.05:.15)
+          sweep(cx,cy,z,a,1.69-u*.43,1.72*r,.38*r,tint,fade*.91)
+          sweep(cx,cy,z,a,1.69-u*.43,1.76*r,.11*r,white,fade)
+          sweep(cx,cy,z,a-.04,1.31-u*.28,1.82*r,.042*r,aqua,fade)
+        }
+      }
+      const n=e.chord?5:e.perfect?14:9
+      for(let i=0;i<n;i++){
+        const a=phase+i*2.39,u=age*(2.2+.5*cos(i*3))
+        const d=(.13+(1-pow(1-u,2))*(.4+.82*(.5+.5*sin(i*1.4))))*r
+        lozenge(x+cos(a)*d,y+sin(a)*d-2.4*age*age,z,a,.19*r*(1-u),.035*r,i%3===0?white:tint,1-u)
+      }
+      if(!quiet) {
+        const flash=1-ease(age/.18)
+        gleam(x,y,z,(e.chord?.43:.62)*r*flash,e.miss?ember:tint,flash)
+        lozenge(x,y,z,e.angle-.8,.76*r*flash,.04*r,white,flash)
+      }
+    }
+    if(ending==='rescue' && finishAge<1.87){
+      const k=max(0,finishAge-.15),u=ease(k/.41),v=1-ease((k-.2)/1.35)
+      const x=.32,y=2.36
+      const r=reduced?.44:1
+      for(let i=0;i<3;i++) {
+        sweep(x,y,.74,i*PI*.66+u*2.2,1.8,(.1+u*1.48)*r,.145,i===1?aqua:gold,v)
+      }
+      if(k>0){
+        const flare=1-ease(k/.45)
+        if(!quiet) {
+          lozenge(x,y,.77,.82,3.26*ease(k/.14),.085,white,flare)
+          gleam(x,y,.78,.71,gold,flare)
+        }
+        sweep(-.69,1.8,.77,-.22+u*.94,1.82,1.51,.32,aqua,flare)
+        sweep(-.69,1.8,.77,-.22+u*.94,1.82,1.55,.1,white,flare)
+      }
+      for(let i=0;i<36;i++){
+        const a=2.4*i,d=r*(1.04+.9*sin(i*7))*u
+        gleam(x+d*cos(a),y+d*sin(a)*.86+.32*k,.78,.12,i%3===0?aqua:i%3===1?white:gold,v)
+      }
+      if(k>.64){
+        const age=k-.64
+        for(let i=0;i<16;i++){
+          const a=i*PI/15,d=r*(.37+.93*age)
+          lozenge(.57+d*cos(a),.04+.48*d*sin(a),.51,a,.14,.027,gold,1-ease(age/.42))
+        }
+      }
+    }
+    geo.setDrawRange(0,count)
+    if(count){
+      pos.clearUpdateRanges();pos.addUpdateRange(0,count*3);pos.needsUpdate=true
+      tint.clearUpdateRanges();tint.addUpdateRange(0,count*4);tint.needsUpdate=true
+    }
+  }
+  function reset() {
+    ending=null;fullCombo=false;finishAge=0;impacts.length=0
+    hartHit=dive=10
+    for(const o of [keeper,ally,hart]) {
+      o.move=o.hurt=o.strike=0
+      o.held.clear()
+      o.attack=undefined
+      o.defense=o.miss=o.dodge=false
+      o.elapsed=10
+      o.frame=-1
+    }
+  }
+  function update(dt,t,view={}) {
+    if((view.phase!==lastPhase && (view.phase==='ready'||view.phase==='intro')) ||
+      (ending!==null && view.phase==='playing' && (view.phase!==lastPhase || t<time-.25)))reset()
+    lastPhase=view.phase
+    reduced=!!view.reduceMotion
+    if(ending==='rescue' && view.fullCombo)fullCombo=true
+    quiet=reduced || view.reduceFlashes || view.flashes===false
+    time=t
+    nextFrame=Math.floor(t*(reduced?20:48))
+    count=0
+    animateKeeper(keeper,dt,view,false)
+    animateKeeper(ally,dt,view,true)
+    animateHart(dt,view.upcoming)
+    effects(dt)
+    if(ending!==null)finishAge+=dt
+  }
+  function dispose(){
+    group.removeFromParent()
+    for(const resource of resources)resource.dispose()
+    resources.clear()
+  }
+  return {update,strike,finish,dispose}
+}

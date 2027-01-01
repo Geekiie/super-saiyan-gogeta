@@ -1,0 +1,26 @@
+{
+  "bellhart": {
+    "seconds": 66,
+    "caption": {
+      "description": "Original instrumental orchestral fantasy battle cue “A Bell Beneath the Reeds” for a duel with an elusive stag on a ruined tidal causeway at sunset. Entire piece in 4/4 at a strict, unwavering 120 BPM. An immediately audible regular pulse, physical hits on the beats, strong downbeats, spacious detailed studio sound. Two bars of dry low frame drum, pizzicato cello and bronze handbell establish the meter. An agile solo fiddle plays a memorable rising and answering modal folk melody in D minor over dancing short strings and crisp drum accents. At sixteen seconds the oboe and horns answer the fiddle, with displaced stomps and sharply accented rests. Build through a bright lyrical B-flat phrase with rippling harp and rising strings at 32 seconds. Triumphant full string ensemble reprises the opening fiddle theme over martial drums and brass from 48 seconds, driving into a decisive ringing orchestral final chord at 64 seconds with two seconds of natural room decay. Clear defined beats throughout, a complete tune with drama and air. No voices, no ambient sound effects, no vocals.",
+      "genres": [
+        "orchestral",
+        "chamber folk",
+        "fantasy game score"
+      ],
+      "instruments": [
+        "solo fiddle",
+        "frame drums",
+        "chamber strings",
+        "bronze bells",
+        "French horns"
+      ]
+    }
+  },
+  "shipbell": {
+    "seconds": 8,
+    "caption": {
+      "description": "A sound effects library recording of a single small antique bronze ship's bell struck once then dropping onto a flagstone. Isolated glassy metallic D resonance on the first contact with faint clank of loose chain, followed by a softer bounce and a long, lovely ringing decay into complete silence. Very clean studio foley, no music or ambient bed. The bell hits immediately."
+    }
+  }
+}

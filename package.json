@@ -6,6 +6,10 @@
   "scripts": {
     "build": "node tools/build.js",
     "dev": "node tools/dev.js",
+    "haven": "node tools/haven/dev.js",
+    "haven:play": "node tools/haven/play.js",
+    "haven:editor": "node tools/haven/editor/serve.js",
+    "haven:coverage": "node tools/haven/coverage.js",
     "test": "node --test",
     "rooms": "wrangler dev --port 8787"
   },
@@ -14,6 +18,8 @@
     "@fontsource/barlow": "6.0.2",
     "@fontsource/barlow-condensed": "6.0.2",
     "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "playwright": "1.61.1",
     "three": "0.180.0",
     "wrangler": "4.177.0"
   },

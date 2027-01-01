@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { profiles, kiCost, recharge } from '../game/blasts.js'
+import { handleHaven } from './haven.js'
+import { discardInputs } from './haven-verdict.js'
 
 const allowed = /^(?:null|https:\/\/geekiie\.github\.io|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/
 const moves = new Set(Object.keys(profiles))
@@ -189,6 +191,7 @@ export class Battle extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       const p = socket.deserializeAttachment()
       if (!p || socket.readyState !== WebSocket.OPEN) continue
+      if (p.haven?.upload) discardInputs(this.ctx.storage)
       if (p.beam || p.clash) stop = true
       socket.serializeAttachment({
         slot: p.slot, world, synced: p.synced, signalAt: p.signalAt, nightAt: p.nightAt,
@@ -323,15 +326,19 @@ export class Battle extends DurableObject {
       socket.serializeAttachment(p)
       return send(peer, { type: 'rtc', data: msg.data })
     }
+    // Oversized duet submissions are ignored without taking down the
+    // room socket. Legitimate headers and 32-edge chunks fit in 512 bytes.
+    if (msg.type === 'haven' && (text.length > 512 || encoder.encode(text).length > 512)) return
     if (msg.type === 'kartExtras') {
       if (p.world !== 'kart' || text.length > 4600 || encoder.encode(text).length > 4600) return
     } else if (text.length > 512) return socket.close(4000, 'Invalid packet')
     if (msg.type === 'world') {
-      if (['night', 'arena', 'kart'].includes(msg.world) && msg.world !== (p.world || 'arena')) {
+      if (['night', 'arena', 'kart', 'haven'].includes(msg.world) && msg.world !== (p.world || 'arena')) {
         this.changeWorld(msg.world)
       }
       return
     }
+    if (p.world === 'haven') return handleHaven(socket, p, peer, msg, now, send, this.ctx.storage)
     if (p.world === 'kart') return this.kart(socket, p, peer, msg, now)
     if (p.world === 'night' && msg.type !== 'pose') return
     if (p.hp === 0) return
@@ -429,6 +436,7 @@ export class Battle extends DurableObject {
 
   alarm() {
     const now = Date.now()
+    discardInputs(this.ctx.storage, now)
     for (const socket of this.ctx.getWebSockets()) {
       const p = socket.deserializeAttachment()
       if (p?.respawn && now >= p.respawn) {
@@ -454,10 +462,12 @@ export class Battle extends DurableObject {
   remove(socket) {
     const p = socket.deserializeAttachment()
     if (!p) return
+    if (p.world === 'haven') discardInputs(this.ctx.storage)
     socket.serializeAttachment(null)
     const peer = this.player(1-p.slot)
     if (peer) {
       const other = peer.deserializeAttachment()
+      delete other.haven
       other.clash = other.beam = null
       other.hp = 100
       other.ki = 100

@@ -1,0 +1,586 @@
+// Time always comes from the encounter clock. No timer, animation loop or
+// hit testing lives here. Both replays and previews use this same renderer.
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+const serif = 'Georgia, "Times New Roman", serif'
+const sans = 'Barlow, Arial, sans-serif'
+const labels = {
+  Space:'SP', Semicolon:';', Quote:"'", Comma:',', Period:'.', Slash:'/',
+  Backslash:'\\', Backquote:String.fromCharCode(96), Minus:'−', Equal:'=',
+  BracketLeft:'[', BracketRight:']', ArrowLeft:'←', ArrowRight:'→',
+  ArrowUp:'↑', ArrowDown:'↓', IntlBackslash:'<>', IntlRo:'Ro', IntlYen:'¥',
+  NumpadAdd:'N+', NumpadSubtract:'N−', NumpadMultiply:'N×', NumpadDivide:'N÷', NumpadDecimal:'N.'
+}
+const grades = {
+  perfect:['PERFECT','#ffe5a3'], great:['GREAT','#92efff'],
+  good:['GOOD','#d8d2ff'], miss:['MISS','#ff9483']
+}
+const severity = {perfect:0,great:1,good:2,miss:3}
+const color = (hex, fallback) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback
+function tint(hex, amount) {
+  const shade = hex.slice(1).match(/../g).map(byte => {
+    const value = parseInt(byte,16)
+    return Math.round(value * (1 - Math.abs(amount)) + 255 * Math.max(0,amount))
+  })
+  return 'rgb(' + shade.join(',') + ')'
+}
+function swatch(hex, fallback) {
+  const result = color(hex,fallback)
+  const [r,g,b] = result.slice(1).match(/../g).map(value => parseInt(value,16))
+  // Preserve the selected hue, lifting its floor to keep it legible on ink.
+  const brightness = .213*r+.715*g+.072*b
+  if (brightness>=125) return result
+  const lift = (125-brightness)/(255-brightness)
+  return '#' + [r,g,b].map(channel =>
+    Math.round(channel+(255-channel)*lift).toString(16).padStart(2,'0')).join('')
+}
+
+function path(g, points) {
+  g.beginPath()
+  g.moveTo(points[0], points[1])
+  for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1])
+}
+function fill(g, style, points) {
+  path(g, points)
+  g.closePath()
+  g.fillStyle = style
+  g.fill()
+}
+function line(g, style, points, width = 1) {
+  path(g, points)
+  g.strokeStyle = style
+  g.lineWidth = width
+  g.stroke()
+}
+function rect(g, style, x, y, w, h) {
+  g.fillStyle = style
+  g.fillRect(x, y, w, h)
+}
+function diamond(g, style, x, y, w, h = w) {
+  fill(g, style,[x-w,y, x,y-h, x+w,y, x,y+h])
+}
+function wash(g, x1, y1, x2, y2, ...colors) {
+  const gradient = g.createLinearGradient(x1,y1,x2,y2)
+  colors.forEach((stop,i) => gradient.addColorStop(i/(colors.length-1), stop))
+  return gradient
+}
+function text(g, value, x, y, size, style, font, maxWidth, align = 'center') {
+  g.fillStyle = style
+  g.font = 'bold ' + size + 'px ' + font
+  g.textAlign = align
+  g.textBaseline = 'middle'
+  g.fillText(value, x, y, maxWidth)
+}
+function layer(w, h, scale, paint) {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil(w * scale)
+  canvas.height = Math.ceil(h * scale)
+  const g = canvas.getContext('2d')
+  g.scale(canvas.width / w, canvas.height / h)
+  paint(g)
+  return canvas
+}
+
+// A wind rose etched into the glass. Kept entirely below the note artwork.
+function rose(g, x, y, radius) {
+  g.save()
+  g.translate(x,y)
+  g.scale(radius,radius)
+  g.globalAlpha = .12
+  const ink = '#98abd0'
+  for (const r of [.45,.8,.84]) {
+    g.beginPath()
+    g.arc(0,0,r,0,2*Math.PI)
+    g.strokeStyle = ink
+    g.lineWidth = .006
+    g.stroke()
+  }
+  for (let i=0; i<8; i++) {
+    line(g, ink,[0,-.19, -.12,-.29, 0,-.88, .12,-.29, 0,-.19], .007)
+    diamond(g,ink,0,-.97,.012,.06)
+    for (let j=0; j<6; j++) {
+      if (j) line(g,ink,[0,-.8,0,j===3?-.73:-.77],.007)
+      g.rotate(Math.PI/24)
+    }
+  }
+  g.restore()
+}
+
+function backdrop(g, box) {
+  const {w,h,u,edge,lanes,lane,top,hit,keyH,footer} = box
+  const mid = w / 2
+  rect(g, wash(g,0,0,0,h,'#070d1cf9','#0d162ae5','#081126f0','#070e1dfd'), 0,0,w,h)
+  rose(g,mid,top+(hit-top)*.40,Math.min(w*.35,(hit-top)*.32))
+  for (let i=0; i<lanes; i++) {
+    const x = edge + i * lane
+    if (Math.min(i,lanes-1-i)%2) rect(g,'#6074a217',x,top,lane,hit-top)
+    if (i) {
+      const center = 2*i === lanes
+      line(g,center?'#bbc6e14f':'#bbc6e132',[x,top,x,hit+keyH],center?1.25:1)
+    }
+  }
+  rect(g,wash(g,0,top,0,top+40*u,'#070c19cf','#070c1900'),edge,top,w-2*edge,40*u)
+  rect(g,wash(g,0,hit-100*u,0,hit,'#2c639100','#29689631'),edge,hit-100*u,w-2*edge,100*u)
+  rect(g,'#071121ed',edge,hit,w-edge*2,h-hit)
+  const rail = wash(g,0,0,0,h,'#f6d795','#785939','#c89959','#7f684a','#efc482')
+  line(g,'#97774e',[0,.5,w,.5])
+  line(g,'#c9904759',[edge,top-.5,w-edge,top-.5])
+  line(g,'#bea26b63',[edge,hit+keyH,w-edge,hit+keyH])
+  const base = hit+keyH+footer
+  if (h-base>35*u) {
+    // Keep the timing meter close to a raised receptor. Continue the rails
+    // to the bottom of the viewport, leaving the extra glass quiet.
+    const rule = wash(g,0,base,w,base,'#b89b6e00','#b89b6eaa','#b89b6e00')
+    line(g,rule,[edge,base,w-edge,base])
+    diamond(g,'#b89b6e',mid,base,5*u)
+    diamond(g,'#071121',mid,base,3*u)
+    line(g,wash(g,mid,base,mid,h,'#b89b6e88','#b89b6e00'),[mid,base+7*u,mid,h])
+  }
+  for (const side of [1,-1]) {
+    g.save()
+    g.translate(side===1?0:w,0)
+    g.scale(side,1)
+    rect(g,'#060b14eb',0,0,edge,h)
+    rect(g,rail,2*u,0,1.4*u,h)
+    rect(g,'#b3915e91',edge-1,0,1,h)
+    for (const y of [top,hit]) {
+      diamond(g,'#d7b47b',edge*.55,y,edge*.44,12*u)
+      diamond(g,'#12223d',edge*.55,y,edge*.22,7*u)
+    }
+    g.scale(u,u)
+    line(g, '#f4d697',[2,27,2,14,15,1,58,1])
+    line(g, '#987850',[8,22,8,15,18,5,34,5])
+    diamond(g, '#f1c780',37,5,4,1.5)
+    diamond(g, '#e9c482',5.6,5.5,2.8)
+    g.restore()
+  }
+}
+
+// Cache the faceted head and its glyph once per size / palette. The paired
+// silhouettes encode initiative even if both custom swatches are identical.
+function jewel(g, width, height, shape, ink, guard) {
+  const a = width/2, b = height/2
+  g.translate(a,b)
+  g.lineJoin = 'round'
+  const r = b * .73
+  if (shape === 'circle') {
+    g.beginPath()
+    g.arc(0,0,r,0,2*Math.PI)
+  } else if (shape === 'bar') {
+    path(g,[-a+2,-r*.72,a-2,-r*.72,a-2,r*.72,-a+2,r*.72])
+  } else {
+    const x = a-2
+    const cut = Math.min(x*.32, r*.82)
+    if (guard) {
+      path(g,[-x,-r*.81, x,-r*.81, x-cut,r*.28,0,r, -x+cut,r*.28])
+    } else {
+      path(g,[-x,0, -x+cut,-r*.72,-cut,-r*.72,0,-r, cut,-r*.72,
+        x-cut,-r*.72, x,0, x-cut,r*.72,-x+cut,r*.72])
+    }
+  }
+  g.closePath()
+  g.fillStyle = wash(g,0,-r,0,r,tint(ink,.85),ink,tint(ink,-.31))
+  g.strokeStyle = tint(ink,-.6)
+  g.lineWidth = 3
+  g.stroke()
+  g.fill()
+  g.strokeStyle = tint(ink,.55)
+  g.lineWidth = 1
+  g.stroke()
+  g.clip()
+  fill(g, '#ffffff3e',[-a,-r,a,-r,a,-r*.5,0,0,-a,-r*.3])
+  if (shape !== 'circle') {
+    for (const side of [-1,1]) {
+      g.save()
+      g.scale(side,1)
+      fill(g, '#ffffff66',[a*.54,-r,a,-r,a*.85,r])
+      fill(g, '#09194033',[a*.8,-r,a,r,a*.57,r])
+      line(g, '#ffffff99',[r*.95,0,a*.78,0],.85)
+      g.restore()
+    }
+  }
+  regalia(g,0,0,Math.min(r,a*.6)/17,guard,tint(ink,-.82),tint(ink,.48))
+}
+
+function regalia(g, x, y, u, guard, ink, inset = '#0e162a') {
+  g.save()
+  g.translate(x,y)
+  g.scale(u,u)
+  if (guard) {
+    fill(g,ink,[0,-12,10,-9,9,3,6,8,0,13,-6,8,-9,3,-10,-9])
+    fill(g,inset,[0,-9,7,-6,6,2,4,5,0,9,-4,5,-6,2,-7,-6])
+    fill(g,ink,[0,-8,6,-6,5,2,0,7])
+  } else {
+    g.rotate(.55)
+    fill(g,ink,[0,-15,4,-9,3,5,-3,5,-4,-9])
+    line(g,inset,[0,-10,0,4])
+    line(g,ink,[-7,3,-4,5,4,5,7,3],2.4)
+    line(g,ink,[0,6,0,11],3)
+    diamond(g,ink,0,12,2)
+  }
+  g.restore()
+}
+
+function crown(g, box, next, change, combo) {
+  const {w,u,edge,top,colors} = box
+  const y = top*.52
+  const x = edge+21*u
+  const right = w-edge-16*u
+  regalia(g,x,y,u, next, colors[+next])
+  text(g,next?'Guard':'Strike',x+19*u,y+1*u,21*u,colors[+next],serif,72*u,'left')
+  const split = right - 121*u
+  if (change != null) {
+    const center = (x+84*u+split)/2
+    line(g,'#c4ad82',[center-22*u,y,center-2*u,y],1.2*u)
+    line(g,'#c4ad82',[center-6*u,y-4*u,center-1*u,y,center-6*u,y+4*u],1.2*u)
+    regalia(g,center+17*u,y,.78*u,change,colors[+change])
+  }
+  line(g,'#cfb37965',[split,y-11*u,split,y+11*u])
+  diamond(g,'#cdb284',split,y,2.5*u)
+  text(g, String(combo),right-61*u,y+u,29*u,'#fff1d0',serif,54*u,'right')
+  text(g, 'COMBO',right,y+u,14*u,'#d9be8c',sans,53*u,'right')
+}
+
+function dimensions(width, height, dpr, lanes, preview, settings) {
+  const area = preview ? width : width*.44
+  const w = Math.round((preview?width*.80:width*.35)*clamp(settings.laneWidth ?? 1,.7,1.25))
+  const position = clamp(settings.highwayPosition ?? 0,0,1)
+  const left = Math.max(0,Math.round((area-w)*position))
+  const origin = preview ? 0 : Math.round(.08*height)
+  const u = Math.min(w/330, height/780)
+  const edge = 11*u, top = 51*u, lane = (w-edge*2)/lanes
+  const hit = Math.round(clamp(settings.hitPosition ?? .8,.6,.9)*height)-origin
+  const keyH = Math.min(53*u, (height-origin-hit)*.5)
+  const h = height-origin
+  const footer = Math.min(h-hit-keyH,112*u)
+  const shape = settings.noteShape || 'gem'
+  const noteH = Math.min(lane * (shape==='circle' ? .95 : 1.18),
+    u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? 1,.6,1.5))
+  const noteW = Math.max(1,lane - Math.min(lane*.06,4*u))
+  const colors = settings.colorblind ? ['#61dcff','#ffbf45'] :
+    [swatch(settings.offenseColor,'#51ceff'),swatch(settings.defenseColor,'#ff766c')]
+  const box = {w,h,u,left,origin,edge,lanes,lane,top,hit,keyH,footer,noteW,noteH,colors}
+  box.base = layer(w,h,dpr,g => backdrop(g,box))
+  box.jewels = colors.map((ink,i) => layer(noteW,noteH,2*dpr,g => jewel(g,noteW,noteH,shape,ink,!!i)))
+  return box
+}
+
+function keys(g,box,bindings,pressed,bursts,now,settings) {
+  const {w,u,edge,lane,lanes,hit,keyH,colors} = box
+  for (let i=0; i<lanes; i++) {
+    const x = edge + (i+.5)*lane
+    const down = pressed?.has(i)
+    const event = bursts[i], age = now - event?.time
+    const glow = age>=0 ? Math.max(0,1-age/300) : 0
+    const ink = !glow && event?.phase!=='head' ? colors[0] :
+      event?.grade==='miss' ? '#ff5e50' : colors[+!!event?.defense]
+    const strength = down?1:glow
+    if (strength && !settings.reduceFlashes) {
+      g.globalAlpha = strength * .45
+      rect(g,wash(g,0,hit-180*u,0,hit,ink+'00',ink),x-lane/2,hit-180*u,lane,180*u)
+      g.globalAlpha = 1
+    }
+    const a = lane*.46, b = keyH*.34
+    const y = hit+keyH*.53, cut = Math.min(6*u,a*.22)
+    const face = [x-a,y-b+cut, x-a+cut,y-b, x+a-cut,y-b, x+a,y-b+cut,
+      x+a,y+b-cut, x+a-cut,y+b, x-a+cut,y+b, x-a,y+b-cut, x-a,y-b+cut]
+    fill(g,down ? ink+'55' : wash(g,0,y-b,0,y+b,'#243552','#111d34'),face)
+    line(g,down?ink:'#70819a99',face,down?1.6*u:1)
+    line(g,down?'#ffffff':'#dfbe8299',[x-a+cut,y-b,x+a-cut,y-b])
+    const binding = bindings?.[i] ?? ['D','F','J','K'][i] ?? String(i+1)
+    const label = labels[binding] ?? binding.replace(/^(Key|Digit)/,'').replace('Numpad','N')
+    text(g,label,x,y+u,Math.min(23*u,b*1.45),down?'#fff':'#ffedcb',serif,a*1.65)
+  }
+  rect(g,'#0b1224',edge,hit-4*u,w-2*edge,8*u)
+  rect(g,'#af8450',edge,hit-2.5*u,w-2*edge,5*u)
+  rect(g,'#fff3bf',edge,hit-1.2*u,w-2*edge,2.4*u)
+  for (let i=1; i<lanes; i++) {
+    const x = edge+lane*i
+    diamond(g,'#f8dc9e',x,hit,5*u,7*u)
+    diamond(g,'#273956',x,hit,3*u,4*u)
+  }
+}
+
+function hitFX(g, box, bursts, now, settings) {
+  if (settings.reduceFlashes) return
+  const {edge,u,lane,hit,colors} = box
+  for (let i=0; i<bursts.length; i++) {
+    const event = bursts[i]
+    if (!event) continue
+    const age = (now-event.time)/320
+    if (age<0 || age>1) continue
+    const x = edge+(i+.5)*lane
+    const ink = event.grade==='miss' ? '#ff755e' : colors[+!!event.defense]
+    g.globalAlpha = 1-age
+    rect(g,ink,x-lane*.5,hit-4*u,lane,8*u)
+    rect(g,'white',x-lane*.5,hit-u,lane,2*u)
+    if (!settings.reduceMotion && event.grade!=='miss') {
+      for (let k=0; k<7; k++) {
+        const dx = (k-3)*lane*.13
+        const rise = (44+Math.sin(k*9+1)*20)*(2*age-age*age)
+        diamond(g,k%2?ink:'#fff6c8',x+dx,hit-rise*u,2.6*u,(5-age*3)*u)
+      }
+      diamond(g,ink,x,hit,lane*.49*(1-age),10*u*(1-age))
+      diamond(g,'#fffdea',x,hit,lane*.39*(1-age),6*u*(1-age))
+    }
+  }
+  g.globalAlpha = 1
+}
+
+function hold(g,box,x,y1,y2,ink,held) {
+  const {lane,top,u,noteH} = box
+  const half = lane*.34
+  // Clip the long body geometrically even across multi-minute practice holds.
+  const y = Math.max(top,y1)
+  if (y2>y) {
+    const side = ink + (held?'bc':'75')
+    rect(g,wash(g,x-half,0,x+half,0,side,ink+'38',side),x-half,y,half*2,y2-y)
+    for (const direction of [-1,1]) {
+      const rim = x+direction*half
+      line(g,ink,[rim,y,rim,y2],u*1.75)
+      line(g,ink+'99',[rim-direction*4*u,y,rim-direction*4*u,y2],u)
+    }
+  }
+  if (y1+noteH<top) return
+  const r = Math.min(7*u,noteH*.23)
+  const a = half*1.2
+  fill(g,'#091832',[x-a,y1, x-a+r,y1-r, x+a-r,y1-r, x+a,y1, x+a-r,y1+r, x-a+r,y1+r])
+  line(g,ink,[x-a,y1, x-a+r,y1-r, x+a-r,y1-r, x+a,y1, x+a-r,y1+r, x-a+r,y1+r, x-a,y1],2*u)
+  const liftInk = held?'#ffffff':ink
+  if (held) {
+    const v = Math.min(a*.35,r*.8)
+    line(g,liftInk,[x-a*.77,y1,x-1.8*v,y1],2*u)
+    line(g,liftInk,[x+a*.77,y1,x+1.8*v,y1],2*u)
+    line(g,liftInk,[x-v,y1+v*.48,x,y1-v*.48,x+v,y1+v*.48],2*u)
+  } else line(g,liftInk,[x-a*.65,y1,x+a*.65,y1],2*u)
+}
+
+// Draw faint beat ticks and full bar lines from red timing points. Density
+// and iteration caps also bound work for extreme user-provided tempo maps.
+function beats(g,box,points,time,end,yAt) {
+  if (!points?.length) return
+  const {w,edge,u} = box
+  let lo = 0, hi = points.length
+  while (lo < hi) {
+    const mid = (lo+hi) >>> 1
+    if (points[mid].time <= time) lo = mid+1
+    else hi = mid
+  }
+  let budget = 48
+  for (let i=Math.max(0,lo-1); i<points.length && points[i].time<end && budget>0; i++) {
+    const {time:start,beatLength,meter=4} = points[i]
+    const until = Math.min(end,points[i+1]?.time ?? Infinity)
+    budget--
+    if (beatLength < 80) continue
+    const first = Math.max(0,Math.ceil((time-start)/beatLength))
+    for (let j=first; start+j*beatLength<until && budget>0; j++,budget--) {
+      const y = yAt(start+j*beatLength)
+      const down = j%meter===0
+      if (down) line(g,'#cfe6ff20',[edge,y,w-edge,y])
+      const width = (down ? 18 : 8)*u
+      const shade = down ? '#d7b27d99' : '#99c5e777'
+      line(g,shade,[edge,y,edge+width,y])
+      line(g,shade,[w-edge-width,y,w-edge,y])
+    }
+  }
+}
+
+function feedback(g,box,events,time) {
+  const {w,u,hit,keyH,footer:area} = box
+  const compact = area < 75*u
+  const mid = compact ? w*.26 : w/2
+  let event = events.at(-1)
+  // A simultaneous perfect must not erase a missed chord component. Afford
+  // the weakest judgement in each chord a short, consistent reading window.
+  if (event) {
+    const latest = event
+    for (let i=events.length-2; i>=0 && latest.time-events[i].time<120; i--) {
+      const candidate = events[i]
+      const sameChord = Number.isFinite(latest.target)
+        ? candidate.target===latest.target
+        : Math.abs(latest.inputTime-candidate.inputTime)<55
+      if (sameChord && severity[candidate.grade]>severity[event.grade]) event = candidate
+    }
+  }
+  const active = event && time-event.time < 900
+  const y = hit+keyH + area*(compact ? .52 : .32)
+  const [label,ink] = active ? grades[event.grade] : ['','#b89b6e']
+  const size = Math.min((compact?18:25)*u,area*.44)
+  if (active) {
+    const delta = Math.round(event.delta)
+    const timed = event.grade!=='miss' && Number.isFinite(delta)
+    const wide = timed && !compact
+    text(g,label,mid-(wide?29*u:0),y+u,size,ink,serif,w*.43)
+    if (wide) {
+      text(g,(delta>0?'+':'')+delta+' ms',mid+73*u,y+u,14*u,'#ddd7c8',sans,55*u)
+    }
+  } else {
+    const a = w*.17
+    const gleam = wash(g,mid-a,y,mid+a,y,'#c5a36100','#c5a361','#c5a36100')
+    line(g,gleam,[mid-a,y,mid+a,y])
+    diamond(g,ink,mid,y,8*u,6*u)
+    diamond(g,'#11192a',mid,y,4*u,3*u)
+    for (const side of [-1,1]) diamond(g,ink,mid+15*u*side,y,2.5*u)
+  }
+  const cx = compact?w*.73:w/2, cy = compact?y:hit+keyH+area*.72
+  const a = Math.min(w*(compact ? .19 : .26),123*u)
+  rect(g,'#864d55',cx-a,cy-2*u,a*2,4*u)
+  rect(g,'#548dad',cx-a*.5,cy-2*u,a,4*u)
+  rect(g,'#daba7d',cx-a*.22,cy-2*u,a*.44,4*u)
+  line(g,'#ffefca',[cx,cy-6*u,cx,cy+6*u],1.5*u)
+  if (!compact) {
+    text(g,'EARLY',cx-a-10*u,cy+u,12*u,'#b1bbca',sans,44*u,'right')
+    text(g,'LATE',cx+a+10*u,cy+u,12*u,'#b1bbca',sans,44*u,'left')
+  }
+  for (const mark of events) {
+    const age = time-mark.time
+    if (age<0 || age>2200 || mark.grade==='miss' || !Number.isFinite(mark.delta)) continue
+    const x = cx + a*clamp(mark.delta/(mark.phase==='release'?125:100),-1,1)
+    g.globalAlpha = 1-age/2200
+    if (mark===event) diamond(g,'#fffbeb',x,cy,3.5*u,9*u)
+    else line(g,'#f4f9ff',[x,cy-6*u,x,cy+6*u],u)
+  }
+  g.globalAlpha = 1
+}
+
+// Holds may span thousands of intervening notes in other lanes. Each lane
+// is independently sorted by *both* start and end (no in-lane overlap).
+function indexLanes(notes,count) {
+  const lanes = Array.from({length:count},()=>[])
+  notes.forEach((n,i) => lanes[n.lane].push(i))
+  return lanes
+}
+function lowerBound(notes,indices,t) {
+  let lo = 0, hi = indices.length
+  while (lo < hi) {
+    const mid = (lo+hi) >>> 1
+    const n = notes[indices[mid]]
+    if ((n.end || n.time) < t) lo = mid+1
+    else hi = mid
+  }
+  return lo
+}
+
+export function createHighway(ctx,parent) {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'position:absolute;display:none;pointer-events:none'
+  canvas.setAttribute('aria-label','Rhythm lanes, initiative, combo and timing')
+  parent.appendChild(canvas)
+  const g = canvas.getContext('2d')
+  let box, layoutID, notes, chartSize, columns, previousTime = -Infinity
+  const preview = !!ctx?.preview
+  const events = [], bursts = [], queued = []
+  const visible = []
+  function reset() {
+    events.length = bursts.length = 0
+    previousTime = -Infinity
+  }
+  function hit(event) {
+    // Calibration may separate the input and visual clocks by hundreds
+    // of ms. Start the response on the next visual frame regardless.
+    if (queued.length>=24) queued.shift()
+    queued.push(event)
+  }
+  function draw(view) {
+    const {phase,chart,time,pressed,judge,settings = {}} = view
+    if ((phase!=='playing' && phase!=='intro') || !chart) {
+      queued.length = 0
+      if (canvas.style.display!=='none') {
+        canvas.style.display = 'none'
+        reset()
+      }
+      return
+    }
+    const width = parent.clientWidth, height = parent.clientHeight
+    if (!width || !height) return
+    const dpr = Math.min(2,window.devicePixelRatio || 1)
+    const lanes = chart.keys
+    const id = [width,height,dpr,lanes,settings.laneWidth,settings.highwayPosition,
+      settings.hitPosition,settings.noteSize,settings.noteShape,settings.colorblind,
+      settings.offenseColor,settings.defenseColor].join('|')
+    if (id!==layoutID) {
+      layoutID = id
+      box = dimensions(width,height,dpr,lanes,preview,settings)
+      canvas.width = box.base.width
+      canvas.height = box.base.height
+      Object.assign(canvas.style,{left:box.left+'px',top:box.origin+'px',
+        width:box.w+'px',height:box.h+'px'})
+      g.setTransform(canvas.width/box.w,0,0,canvas.height/box.h,0,0)
+    }
+    if (canvas.style.display!=='block') canvas.style.display = 'block'
+    if (notes !== chart.notes || chartSize !== chart.notes.length || columns.length !== lanes) {
+      notes = chart.notes
+      chartSize = notes.length
+      columns = indexLanes(notes, lanes)
+      reset()
+    }
+    if (time<previousTime) reset()
+    previousTime = time
+    for (const event of queued) {
+      const mark = {...event,inputTime:event.time,time}
+      events.push(mark)
+      bursts[event.lane] = mark
+    }
+    queued.length = 0
+    if (events.length>24) events.splice(0,events.length-24)
+    const {w,h,edge,lane,top,hit:lineY,keyH,noteW,noteH,colors} = box
+    const velocity = (lineY-top)/Math.max(1,settings.approach ?? 1600)
+    const yAt = ms => lineY-(ms-time)*velocity
+    const cutoff = time+(lineY-top+noteH)/velocity
+    let next, first = Infinity, change
+    visible.length = 0
+    for (const indices of columns) {
+      const start = lowerBound(notes,indices,time-175)
+      for (let k=start; k<indices.length; k++) {
+        const i = indices[k], n = notes[i]
+        if (n.time>cutoff) break
+        const state = judge?.status?.(i) ?? 'pending'
+        if (state!=='pending' && state!=='held') continue
+        const guard = !!(judge?.defense?.(i) ?? n.defense)
+        const target = state==='held' ? n.end : n.time
+        if (target<=cutoff && target<first) {
+          next = guard
+          first = target
+        }
+        visible.push({n,guard,held:state==='held'})
+      }
+    }
+    g.clearRect(0,0,w,h)
+    g.drawImage(box.base,0,0,w,h)
+    if (next!=null && visible.some(note=>note.guard!==next)) change = !next
+    crown(g,box,next ?? visible[0]?.guard ?? events.at(-1)?.defense ?? false,
+      change,judge?.stats?.combo ?? 0)
+    keys(g,box,view.keys,pressed,bursts,time,settings)
+    g.save()
+    g.beginPath()
+    g.rect(edge,top,w-2*edge,lineY-top+keyH*.38)
+    g.clip()
+    if (!settings.reduceMotion) beats(g,box,chart.tempoMap,time,cutoff,yAt)
+    hitFX(g,box,bursts,time,settings)
+    // Draw upcoming notes back to front so a dense stream can't obscure
+    // the next required input. Judged holds stay pinned to the line.
+    for (let j=visible.length-1; j>=0; j--) {
+      const {n,guard,held} = visible[j]
+      const x = edge+(n.lane+.5)*lane
+      const y = held ? lineY : yAt(n.time)
+      const end = yAt(n.end)
+      if (n.end>n.time) hold(g,box,x,end,y,colors[+guard],held)
+      if (held && end<lineY-noteH*.43) {
+        const cap = Math.min(noteH*.23,lane*.14)
+        diamond(g,colors[+guard],x,lineY,lane*.48,cap)
+        diamond(g,'#feffed',x,lineY,lane*.32,cap*.65)
+      } else if (!held) {
+        g.drawImage(box.jewels[+guard],x-noteW/2,y-noteH/2,noteW,noteH)
+      }
+    }
+    g.restore()
+    feedback(g,box,events,time)
+  }
+  function dispose() {
+    reset()
+    visible.length = queued.length = 0
+    notes = columns = box = layoutID = undefined
+    canvas.remove()
+    canvas.width = canvas.height = 0
+  }
+  return {draw,hit,dispose}
+}

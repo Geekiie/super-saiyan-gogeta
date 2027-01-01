@@ -4,8 +4,9 @@ export function createRuntime(ctx) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 400)
   scene.add(camera)
-  let movement, controls, sound, screens, night, kart
+  let movement, controls, sound, screens, night, kart, haven
   function dispose() {
+    haven?.dispose()
     night?.dispose()
     kart?.dispose()
     controls?.dispose()
@@ -47,7 +48,7 @@ export function createRuntime(ctx) {
         return
       }
       state.paused=false
-      if (!state.gamepad) movement.lock()
+      if (destination!=='haven' && !state.gamepad) movement.lock()
     }
     function exitNight() {
       night?.dispose()
@@ -60,6 +61,11 @@ export function createRuntime(ctx) {
       kart=null
       state.race=state.kartInput=state.kartPacket=state.racePacket=null
     }
+    function exitHaven() {
+      haven?.dispose()
+      haven=null
+      state.havenPacket=state.havenPad=state.havenSession=null
+    }
     state.setWorld = destination => {
       if (destination===state.world || !state.inRoom) return
       combat.cancel()
@@ -69,7 +75,10 @@ export function createRuntime(ctx) {
       battle.hurt=battle.landed=Infinity
       state.clash=null
       state.dead=state.targetLock=state.frozen=state.picker=battle.dead=false
+      if (state.world==='haven') exitHaven()
       state.world=destination
+      state.paused=false
+      if (destination==='haven' && document.pointerLockElement) document.exitPointerLock()
       sound.update(battle)
       movement.respawn()
       if (destination!=='kart') exitKart()
@@ -114,6 +123,18 @@ export function createRuntime(ctx) {
     }
     function frame(dt, t) {
       sfx.update()
+      if (state.world==='haven' && !state.inRoom) {
+        exitHaven()
+        state.world='arena'
+      }
+      if (state.world==='haven') {
+        haven ??= modules['haven/world.js'].createHaven(ctx)
+        controls.update(dt)
+        combat.update(dt)
+        share.sync(net)
+        haven.frame(dt,t)
+        return
+      }
       if (!state.inRoom && state.world==='kart') {
         exitKart()
         state.world='arena'

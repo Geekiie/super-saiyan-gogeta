@@ -152,7 +152,8 @@ section small { color: #bac9e0 }
 }
 .world-menu h2 { font-size: 1.36em; letter-spacing: .02em }
 .world-menu small { color: #d0e3fc; font-size: .8em }
-.world-list { margin-top: .65em; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5em }
+.world-list { margin-top: .65em; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5em }
+#escape .world-list button:is(#arena-world,#night-world,#kart-world,#haven-world) { aspect-ratio: 2.58 }
 #escape #kart-world { background: linear-gradient(#2a9cec,#a2f4ff 45%,#00cfc0) }
 #escape .world-list button {
   position: relative; padding: 0; overflow: hidden; border: 2px solid #657999; box-shadow: none;

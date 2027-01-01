@@ -1,0 +1,454 @@
+// Runtime boundary for the encounter. The session survives live module swaps.
+// Only the last mounted view owns the song and its player input journal.
+export function createHaven(ctx) {
+  const {state,modules,renderer,sources}=ctx
+  const mod=name=>modules['haven/'+name+'.js']
+  if (!state.settings.haven || typeof state.settings.haven!=='object' || Array.isArray(state.settings.haven))
+    state.settings.haven=mod('settings').defaults()
+  const settings=state.settings.haven
+  const session=state.havenSession ??= {
+    tracks:[{chart:mod('bellhart').chart}], index:0, phase:'ready',
+    audio:mod('transport').createTransport(), pressed:new Set(), holds:new Map(),
+    owner:null, frozen:false, selecting:false, weapon:'longsword'
+  }
+  const s=session, {audio,pressed,holds}=s
+  const active=()=>s.phase==='intro'||s.phase==='playing'
+  const entry=()=>s.tracks[s.index]
+  const events=new AbortController()
+  const {signal}=events
+  const stage=mod('causeway').createCauseway(ctx)
+  const actors=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
+  const bank=ctx.sfx.bank('arena')
+  const bell=ctx.sfx.bank('haven')
+  const records=mod('records').createRecords(mod('timing'))
+  const root=document.createElement('div')
+  root.className='rh-root'
+  document.body.insertBefore(root,document.getElementById('ui'))
+  const ensemble=mod('ensemble').createEnsemble(state,{
+    practiceProof:mod('library').practiceProof,
+    verdict:result=>{
+      if (!current() || !s.plan?.duet) return
+      s.verdict=result
+      if (s.phase==='results' && s.result) {
+        s.result.duet=result
+        results.duet(result)
+      }
+    },
+    start:at=>launch(s.plan,at),
+    cancel:reason=>{ if (s.plan?.duet) back(); hud.status(reason) },
+    status:text=>{ if (active() && text.startsWith('Partner left')) ctx.toast(text); else hud.status(text) },
+    peerHit:event=>{ if (active() && s.plan.duet) actors.strike({...event,remote:true}) }
+  })
+  const hud=mod('hud').createHud(ctx,root,{
+    start:begin,back,select,practice,import:importSongs,
+    learn:()=>{
+      const chart=mod('tutor').lesson(entry().chart)
+      prepare({chart,practice:true,lesson:true,end:chart.duration})
+    },
+    weapon:id=>{ if (!s.selecting && !ensemble.waiting) {s.weapon=id;select(s.index)} },
+    duet:()=>prepare({chart:entry().chart,practice:true,duet:true}),
+    decline:()=>{ensemble.decline();hud.status('')},
+    settings:()=>tuning.open(entry().chart.keys),
+    best:()=>s.best && prepare({chart:entry().chart,replay:s.best.replay})
+  })
+  const highway=mod('highway').createHighway(ctx,root)
+  const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
+  const results=mod('results').createResults(ctx,root,{
+    retry:()=>{const {replay,...plan}=s.plan; back(); prepare(plan)},
+    replay:()=>{const plan={...s.plan,duet:false,loop:false,replay:s.judge.replay()}
+      back(); prepare(plan)},
+    rehearse:ms=>{
+      const {chart,lesson}=s.plan
+      const idx=chart.phrases?.findIndex(p=>p.start===ms)??-1
+      back()
+      if (lesson || idx<0) return prepare({chart,lesson,practice:true})
+      practice(ms,chart.phrases[idx+1]?.start??chart.duration,false,'',chart)
+    },
+    back,practice:()=>{back(); hud.rehearse()}
+  })
+  const owner=s.owner={}
+  const current=()=>s.owner===owner
+  const paired=()=>!!(state.channel?.online && state.channel.peer)
+  const keyCodes=()=>settings.bindings[(s.plan?.chart??entry().chart).keys]
+  const padButtons=n=>({4:[6,4,5,7],5:[6,4,0,5,7],6:[6,4,14,2,5,7],7:[6,4,14,0,2,5,7]})[n]
+  const padKeys=n=>state.gamepad?padButtons(n).map(i=>['A','','X','','LB','RB','LT','RT'][i]??'←'):null
+  let focus, shaking=0, zoom=0, lastSound=-Infinity, previousPad=state.gamepad
+  const clear=()=>{pressed.clear();holds.clear();focus=null}
+  function phase(name) {
+    s.phase=name
+    hud.phase(name)
+    if (name!=='results') results.hide()
+  }
+  function arrangement(chart,weapon=s.weapon) {
+    if (!weapon || chart.local || weapon==='longsword') return chart
+    return mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
+  }
+  function select(index) {
+    s.index=index
+    const track=entry()
+    s.best=null
+    const chart=s.selected=s.phase==='ready' && ensemble.waiting ? s.plan.chart : arrangement(track.chart)
+    hud.select(s.tracks,index,settings,padKeys(chart.keys),chart)
+    if (!chart.local && !chart.practice) records.get(chart).then(best=>{
+      if (current() && chart===s.selected) s.best=best
+    })
+  }
+  async function importSongs(files) {
+    s.selecting=true
+    hud.status('Reading local beatmaps…')
+    try {
+      const notices=[]
+      const tracks=await mod('library').loadLibrary(files,{onWarning:text=>notices.push(text)})
+      if (!current()) return
+      if (!tracks.length) throw Error(notices[0]||'Choose a 4–7 key osu!mania map and its recording.')
+      s.tracks=[s.tracks[0],...tracks]
+      select(1)
+      hud.status('Private practice · '+tracks.length+' arrangement'+(tracks.length===1?'':'s')+' on this device.')
+    } catch(error) {hud.status(error.message)}
+    finally {if (current()) s.selecting=false}
+  }
+  function back() {
+    s.request=null
+    s.selecting=false
+    s.frozen=false
+    s.retake=null
+    ensemble.cancel()
+    audio.stop()
+    clear()
+    phase('ready')
+    s.plan=s.judge=s.result=s.verdict=null
+    s.tracks[0]={chart:mod('bellhart').chart}
+    select(s.index)
+  }
+  function begin() {
+    if (ensemble.waiting) { ensemble.cancel();s.plan=null;hud.status('');return }
+    if (s.selecting) return
+    const chart=s.selected
+    prepare({chart,practice:!!chart.local,duet:!chart.local && paired() && !ensemble.privateInvite})
+  }
+  function practice(start,end,loop,weapon,source=entry().chart) {
+    try {
+      let chart=source
+      if (weapon && !chart.local) chart=mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
+      if (start>0 || end<chart.duration) {
+        const notes=chart.notes.filter(n=>n.time>=start && n.time<end)
+        if (!notes.length) throw Error('This section has no notes.')
+        chart={...chart,notes,phrases:chart.phrases?.filter(p=>p.start>=start && p.start<end),
+          finalImpact:notes.reduce((last,n)=>Math.max(last,n.end??n.time),0)}
+      }
+      prepare({chart,start,end,practice:true,loop})
+    } catch(error) {hud.status(error.message)}
+  }
+  async function prepare(plan) {
+    const token=s.request={}
+    s.selecting=true
+    s.plan=plan
+    hud.status('')
+    try {
+      await audio.prepare(entry(),sources)
+      if (!current()||s.request!==token) return
+      if (plan.duet && paired()) {
+        if (!ensemble.ready(plan.chart)) throw Error('Could not request a duet. Try again.')
+      } else {
+        ensemble.decline()
+        plan.duet=false
+        launch(plan)
+      }
+    } catch(error) {
+      if (current() && s.request===token) {
+        back()
+        hud.status(error.message || 'Unable to decode this recording.')
+      }
+    } finally {if (current() && s.request===token) s.selecting=false}
+  }
+  function judgeEvent(event) {
+    if (!active() || !current() || !s.judge) return
+    const hit={...event,combo:s.judge.stats.combo}
+    highway.hit(hit)
+    actors.strike(hit)
+    if (s.plan.duet) ensemble.strike(hit)
+    shaking=Math.max(shaking,event.grade==='miss'?.28:event.defense?.14:.19)
+    const now=performance.now()
+    if (now-lastSound<48) return
+    lastSound=now
+    const missed=event.grade==='miss'
+    bank.play(missed?'block':event.defense?'guard':'swish'+(event.index%3),
+      {gain:settings.effects*(missed?.24:.29),rate:.93+(event.lane%4)*.07,pan:event.lane===0?-.17:.09})
+  }
+  function launch(plan,at) {
+    clear()
+    s.ending=false
+    s.finalPose=false
+    s.retake=null
+    s.verdict=null
+    s.cursor=0
+    s.frozen=false
+    s.plan=plan
+    const timeline=mod('timing'), options={onJudge:event=>s.onJudge(event)}
+    s.judge=plan.replay ? timeline.createPlayback(plan.chart,plan.replay,options) :
+      timeline.createJudge(plan.chart,options)
+    const from=plan.start||0
+    s.lead=from
+    s.impact=plan.chart.finalImpact??plan.chart.duration
+    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.loop?800:3200))
+    s.until=Math.max(s.until,s.impact+500)
+    const pickup=Math.min(from,2000)
+    const beginAt=at??performance.now()+Math.max(settings.approach+400,2200)
+    audio.play(beginAt-pickup,from-pickup)
+    phase('intro')
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (state.paused && !plan.duet) pause(true)
+  }
+  function finish() {
+    const {chart,practice,replay}=s.plan
+    const judge=s.judge
+    if (!s.ending) {
+      s.ending=true
+      judge.finish()
+      if (s.plan.duet && !chart.local && ensemble.active && ensemble.submit(judge.replay()))
+        s.verdict ??= {pending:true}
+      if (!practice && !replay && !chart.local && !chart.practice) {
+        s.record=records.submit(chart,judge.stats,judge.replay())
+      } else s.record=null
+    }
+    if (!s.finalPose && !s.plan.loop && s.until-s.impact>=2100) {
+      // Allow the two journals to meet before presenting a shared rescue.
+      if (s.verdict?.pending && audio.position()<s.impact+950) return
+      s.finalPose=true
+      const won=s.verdict?.verified?s.verdict.victory:judge.stats.hp>0 && judge.stats.stamina<=0
+      actors.finish(won,judge.stats.hp>0)
+      if (won) {
+        bank.play('flash',{gain:settings.effects*.42,rate:.9})
+        bank.play('slam',{gain:settings.effects*.32,delay:.18})
+        bell.play('shipbell',{gain:settings.effects*.85,delay:.79})
+        shaking=.9
+      }
+    }
+  }
+  async function resolve() {
+    const {chart,practice,replay}=s.plan
+    const judge=s.judge
+    if (practice) audio.stop()
+    clear()
+    if (!ensemble.verifying) ensemble.cancel()
+    phase('results')
+    const outcome=await s.record
+    if (s.judge!==judge || s.phase!=='results') return
+    s.result={chart,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
+      won:judge.stats.hp>0 && judge.stats.stamina<=0,saved:!!outcome?.saved,
+      duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
+    s.show(s.result)
+  }
+  function press(lane,on,stamp,source) {
+    if (lane<0 || !active() || s.ending || s.plan.replay || state.paused) return
+    if (s.frozen) {
+      if (!s.retake?.has(lane)) return
+      if (on) { holds.set(source,lane); pressed.add(lane) }
+      else { holds.delete(source); if (![...holds.values()].includes(lane)) pressed.delete(lane) }
+      if (pressed.size===s.retake.size) {
+        s.retake=null
+        pause(false)
+      }
+      return
+    }
+    if (on===holds.has(source)) return
+    const time=audio.position(stamp)-settings.audioOffset-settings.inputOffset
+    if (on) {
+      holds.set(source,lane)
+      if (pressed.has(lane)) return
+      pressed.add(lane)
+      s.judge.press(lane,time)
+    } else {
+      holds.delete(source)
+      if ([...holds.values()].includes(lane)) return
+      pressed.delete(lane)
+      s.judge.release(lane,time)
+    }
+  }
+  function release() {
+    if (s.frozen) return clear()
+    if (active() && !s.plan.replay && pressed.size) s.judge.releaseAll(audio.position()-settings.audioOffset-settings.inputOffset)
+    clear()
+  }
+  function pause(paused) {
+    if (!active()) return
+    if (s.plan.duet && ensemble.active) {
+      if (paused && pressed.size) release()
+      return
+    }
+    if (paused===s.frozen) return
+    if (paused) {
+      audio.pause()
+      if (!s.ending && !s.plan.replay && pressed.size) {
+        // Keep active hold heads in the judgement journal. A key lifted
+        // while the pause overlay is up must never count as an early tail.
+        const held=new Set()
+        s.plan.chart.notes.forEach((n,i)=>{if(s.judge.status(i)==='held') held.add(n.lane)})
+        for (const lane of pressed) if (!held.has(lane))
+          s.judge.release(lane,audio.position()-settings.audioOffset-settings.inputOffset)
+        s.retake=held.size?held:null
+        clear()
+      }
+    } else {
+      if (s.retake?.size) return
+      audio.unlock()
+      audio.resume()
+    }
+    s.frozen=paused
+  }
+  function togglePause() {
+    state.controls.pause()
+    pause(state.paused)
+  }
+  function key(event) {
+    if (!current()||state.settingsOpen||tuning.isOpen||hud.modal||event.isComposing) return
+    const down=event.type==='keydown'
+    if (event.code==='Escape' && down && !event.repeat) {
+      event.preventDefault()
+      togglePause()
+      return
+    }
+    if (state.paused || (down && (event.metaKey||event.altKey||event.ctrlKey))) return
+    if (down && !event.repeat && event.code==='Enter' && s.phase==='ready' &&
+        !event.target.closest?.('button,select,input')) {
+      event.preventDefault();begin();return
+    }
+    if (!active()) return
+    const lane=keyCodes().indexOf(event.code)
+    if (lane<0) return
+    event.preventDefault()
+    if (!event.repeat) press(lane,down,event.timeStamp,event.code)
+  }
+  function pad(buttons,prev,dir) {
+    if (!current()) return
+    if (tuning.isOpen) return tuning.pad(buttons,prev,dir)
+    if (hud.modal) {
+      if (buttons[1]&&!prev[1]) root.querySelector('.rh-dialog').close()
+      else if (buttons[0]&&!prev[0]) root.querySelector('#rh-rehearse').click()
+      else if (dir) {
+        const select=root.querySelector('#rh-phrase')
+        select.selectedIndex=Math.max(0,Math.min(select.length-1,select.selectedIndex+dir))
+        select.focus()
+      }
+      return
+    }
+    if (active()) {
+      padButtons(s.plan.chart.keys).forEach((i,lane)=>{
+        if (!!buttons[i]!==!!prev[i]) press(lane,!!buttons[i],performance.now(),i)
+      })
+      return
+    }
+    if (s.phase==='results' && buttons[1] && !prev[1]) return back()
+    const available=s.phase==='results'?results.buttons():hud.buttons()
+    if (!available.length) return
+    const pos=available.indexOf(focus)
+    const defaultIndex=available.findIndex(button=>button.id==='rh-start')
+    const idx=pos<0?(s.phase==='results'?available.length-1:Math.max(0,defaultIndex)):pos
+    focus=available[(idx+dir+available.length)%available.length]
+    if (dir) focus.focus({preventScroll:true})
+    if (buttons[0]&&!prev[0]) focus.click()
+  }
+  for (const name of ['keydown','keyup']) window.addEventListener(name,key,{capture:true,signal})
+  for (const name of ['pointerdown','keydown']) window.addEventListener(name,audio.unlock,{signal})
+  function loseFocus() {
+    if (active() && !state.paused && !(s.plan.duet && ensemble.active)) togglePause()
+    else release()
+  }
+  window.addEventListener('blur',loseFocus,{signal})
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) loseFocus()
+  },{signal})
+  state.havenPad=pad
+  state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
+  state.havenModal=()=>tuning.isOpen||hud.modal
+  state.havenPacket=ensemble.receive
+  s.onJudge=judgeEvent
+  s.show=result=>results.show(result)
+  if (s.selecting) {s.selecting=false;s.request=null}
+  if (s.phase==='ready' && !ensemble.waiting) s.tracks[0]={chart:mod('bellhart').chart}
+  select(s.index)
+  phase(s.phase)
+  if (s.phase==='results' && s.result) s.show(s.result)
+
+  function frame(dt,t) {
+    ensemble.update(dt)
+    root.hidden=!!state.paused
+    if (previousPad!==state.gamepad) {
+      release()
+      previousPad=state.gamepad
+      if (s.phase==='ready') select(s.index)
+    }
+    audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
+    const ambient=s.phase==='ready'&&!state.paused&&!tuning.isOpen
+    bank.loop('river','surf1',{gain:ambient?settings.effects*.24:0,rate:.79})
+    bank.loop('gulls','birds',{gain:ambient?settings.effects*.12:0,rate:.91})
+    let upcoming=null
+    if (s.phase==='ready') hud.readyView({peer:paired(),waiting:ensemble.waiting,
+      invited:ensemble.invited,privateInvite:ensemble.privateInvite,
+      canSync:entry().chart.local && mod('library').canPracticeSync?.(entry().chart),
+      busy:s.selecting,best:!!s.best})
+    if (active()) {
+      if (audio.state!=='running' && !state.paused && !s.plan.duet) togglePause()
+      pause(!!state.paused)
+      const pos=audio.position()-settings.audioOffset
+      const {chart,replay,practice,duet,loop}=s.plan
+      if (s.phase==='intro' && pos>=s.lead) phase('playing')
+      if (!s.frozen) {
+        const judgedTime=pos-(replay?0:settings.inputOffset)
+        s.judge.advance(judgedTime)
+        if (Math.min(pos,judgedTime)>s.impact+200) finish()
+      }
+      const notes=chart.notes
+      while (s.cursor<notes.length && s.judge.status(s.cursor)!=='pending') s.cursor++
+      const note=notes[s.cursor]
+      if (note) upcoming={inMs:note.time-pos,lane:note.lane,defense:s.judge.defense(s.cursor)}
+      const phrase=chart.phrases?.findLast(p=>p.start<=Math.max(pos,s.lead))
+      const clock=pos-s.lead
+      const total=Math.max(1,s.impact-s.lead)
+      const labels=padKeys(chart.keys)??keyCodes()
+      const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
+        s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
+        !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
+      hud.battle({stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),
+        hint,total,mode:replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
+      if (!s.frozen && pos>=s.until) {
+        if (loop) launch(s.plan)
+        else resolve()
+      }
+    }
+    const {reduceMotion,reduceFlashes}=settings
+    const paused=s.frozen && active()
+    const view={phase:s.phase,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+      partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.judge?.stats.fullCombo??false,
+      upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
+      reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom}
+    shaking*=Math.exp(-dt*16)
+    zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
+    stage.update(dt,t,view)
+    actors.update(paused?0:dt,t,view)
+    renderer.render(stage.scene,stage.camera)
+    const chart=s.plan?.chart??entry().chart
+    highway.draw({chart,phase:s.phase,settings,pressed,keys:padKeys(chart.keys)??keyCodes(),
+      judge:s.judge,time:active()?audio.position()-settings.audioOffset+settings.visualOffset:0})
+  }
+  function dispose() {
+    events.abort()
+    if (current()) {
+      ensemble.dispose()
+      audio.dispose()
+      s.owner=null
+      state.havenSession=state.havenPacket=state.havenPad=state.havenModal=state.havenInDuet=null
+    }
+    records.dispose()
+    bell.dispose()
+    bank.dispose()
+    results.dispose()
+    tuning.dispose()
+    hud.dispose()
+    highway.dispose()
+    actors.dispose()
+    stage.dispose()
+    root.remove()
+  }
+  return {frame,dispose}
+}

@@ -1,0 +1,246 @@
+// Run npm run haven first. This suite only touches loopback. Every browser
+// context has private storage and no permission to reach the public game.
+import { chromium } from 'playwright'
+import { mkdir,writeFile } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import { chart } from '../../game/haven/bellhart.js'
+import { arrange } from '../../game/haven/quantum.js'
+import { readFileSync } from 'node:fs'
+const duet=process.argv.includes('--duet')
+const quick=process.argv.includes('--quick')
+const imported=process.argv.includes('--import')
+const holds=process.argv.includes('--holds')
+const movie=process.argv.includes('--video')
+const mixed=duet && !imported && process.argv.includes('--mixed')
+const path='output/playwright/haven/'+(holds?'holds':imported?'import':quick?'quick':'bellhart')+(duet?'-duet':'')
+await mkdir(path,{recursive:true})
+const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
+  '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows']})
+const errors=[]
+const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
+const shot=(page,id)=>page.screenshot({path:path+'/'+id+'.png'})
+async function open(code) {
+  const viewport=duet?{width:1056,height:660}:{width:1440,height:900}
+  const page=await browser.newPage({viewport,...movie&&{recordVideo:{dir:path,size:viewport}}})
+  page.setDefaultTimeout(18000)
+  page.on('pageerror',e=>{if(errors.length<3) console.error(e); errors.push(e.message)})
+  page.on('websocket',socket=>{
+    if (!socket.url().startsWith('ws://127.0.0.1:')) errors.push('Unexpected external socket')
+  })
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
+  // Observe the scheduled source time, not internal judge state. Synthetic
+  // timing is a regression fixture. It says nothing about human play feel.
+  await page.addInitScript(mixed=>{
+    if (mixed) {
+      const random=crypto.getRandomValues.bind(crypto)
+      crypto.getRandomValues=b=>b instanceof Uint32Array && b.length===1?b.fill(123):random(b)
+    }
+    const real=AudioBufferSourceNode.prototype.start
+    window.songs=[]
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer?.duration===66) window.songs.push({context:this.context,when:args[0],offset:args[1]||0})
+      return real.apply(this,args)
+    }
+    window.elapsed=()=>{
+      const {context,when,offset}=window.songs.at(-1)
+      const output=context.getOutputTimestamp()
+      return (output.contextTime-when+offset)*1000+performance.now()-output.performanceTime
+    }
+    window.frameTimes=[]
+    let last
+    function sample(t) {
+      if (last) window.frameTimes.push(t-last)
+      last=t
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  },mixed)
+  await page.goto(url)
+  await page.fill('#nickname',code?'Rowan':'Aster')
+  if (code) {
+    await page.click('#join')
+    await page.fill('#code',code)
+    await page.click('#connect')
+  } else await page.click('#create')
+  await page.waitForSelector('#hud:not([hidden])',{state:'attached'})
+  await page.waitForTimeout(800)
+  await page.evaluate(()=>document.exitPointerLock())
+  await page.waitForSelector('#haven-world')
+  return page
+}
+async function loadSong(p) {
+  const recording=JSON.parse(readFileSync('game/haven/music/bellhart.json','utf8'))
+  const body=`osu file format v14
+
+[General]
+AudioFilename: Bell.ogg
+Mode: 3
+
+[Metadata]
+Title:Bellhart <local>
+Artist:Rhythm Haven
+Creator:QA
+Version:Test
+
+[Difficulty]
+CircleSize:7
+
+[TimingPoints]
+12,500,4,2,0,100,1,0
+
+[HitObjects]
+34,192,1504,1,0,0:0:0:0:
+183,192,2005,1,0,0:0:0:0:
+328,192,2515,128,0,3010:0:0:0:0:
+477,192,3515,1,0,0:0:0:0:
+`
+  await p.setInputFiles('#rh-files',[
+    {name:'Bell.osu',mimeType:'text/plain',buffer:Buffer.from(body)},
+    {name:'Bell.ogg',mimeType:'audio/ogg',buffer:Buffer.from(recording.ogg,'base64')}
+  ])
+  await p.waitForSelector('#rh-track')
+  assert.match(await p.locator('#rh-track option:checked').textContent(),/Bellhart <local>/)
+}
+async function play(p,number){
+  await p.waitForFunction(()=>window.songs.length>0)
+  const notes=imported?[{time:1504,lane:0},{time:2005,lane:2},{time:2515,lane:4,end:3010},{time:3515,lane:6}]:
+    mixed?arrange(chart,{weapon:number?'hammer':'daggers',seed:123}).notes:
+    quick?chart.notes.slice(0,chart.phrases[0].count):chart.notes
+  await p.evaluate(({notes,keys})=>{
+    window.frameTimes.length=0
+    window.scheduled=[]
+    for(const n of notes) for(const [type,at] of [['keydown',n.time],['keyup',n.end??n.time+75]]) {
+      const code='Key'+keys[n.lane]
+      setTimeout(()=>{
+        window.scheduled.push(window.elapsed()-at)
+        window.dispatchEvent(new KeyboardEvent(type,{code,key:code.at(-1).toLowerCase(),bubbles:true}))
+      },Math.max(0,at-window.elapsed()))
+    }
+  },{notes,keys:imported?'SDF JKL':'DFJK'})
+  if (!number) {
+    await p.waitForFunction(()=>window.elapsed()>860)
+    await shot(p,'onset')
+    if (!quick && !imported) {
+      for (const [t,id] of [[8100,'attack'],[12600,'guard'],[33200,'hold'],[53500,'coda'],[55530,'finish'],[56500,'release']]) {
+        await p.waitForFunction(t=>window.elapsed()>t,t,{timeout:30000})
+        await shot(p,id)
+      }
+    }
+  }
+  await p.locator('.rh-root #retry').waitFor({timeout:80000})
+  const stats=await p.evaluate(()=>{
+    function pc(values,p){
+      const a=values.map(Math.abs).sort((a,b)=>a-b)
+      return (a[Math.floor(p*a.length)]??0).toFixed(2)
+    }
+    return {frames:window.frameTimes.length,p50:pc(window.frameTimes,.5),p95:pc(window.frameTimes,.95),
+      inputP95:pc(window.scheduled,.95)}
+  })
+  for(const key of ['grade','accuracy','score','combo','outcome','best'])
+    stats[key]=await p.locator('.rh-root #'+key).textContent()
+  console.log(number,stats)
+  await writeFile(path+'/performance-'+number+'.json',JSON.stringify(stats,null,2))
+  await shot(p,'results-'+number)
+  assert.ok(Number.parseFloat(stats.accuracy)>0)
+  if (!quick && !imported && !mixed) assert.match(stats.best,/best/i)
+  if (duet && !imported) {
+    await p.locator('.rh-root #duet.verified').waitFor({timeout:9000})
+    console.log('Team',await p.locator('.rh-root #team').textContent())
+    await shot(p,'verified-'+number)
+  }
+  return stats
+}
+try {
+  const p=await open()
+  const code=await p.locator('#copy strong').textContent()
+  const q=duet?await open(code):null
+  const pages=[p,q].filter(Boolean)
+  await shot(p,'worlds')
+  await p.click('#haven-world')
+  await Promise.all(pages.map(x=>x.waitForSelector('#rh-start')))
+  await p.waitForTimeout(1100)
+  if (imported) for (const x of pages) await loadSong(x)
+  if (mixed) {
+    await p.click('[data-weapon=daggers]')
+    await q.click('[data-weapon=hammer]')
+  }
+  await shot(p,'ready')
+  if (holds) {
+    await p.click('#rh-learn')
+    await p.waitForSelector('.rh-hint')
+    await p.waitForFunction(()=>window.elapsed()>350)
+    await shot(p,'lesson')
+    await p.click('#rh-stop')
+    await p.click('#rh-practice')
+    await p.selectOption('#rh-phrase','4')
+    await p.click('#rh-rehearse')
+    await p.waitForFunction(()=>window.songs.length>1)
+    assert.match(await p.locator('.rh-foot').textContent(),/Brass on the wind/)
+    await p.waitForFunction(()=>window.elapsed()>24010)
+    await p.keyboard.down('f')
+    await p.waitForTimeout(100)
+    await p.keyboard.press('Escape')
+    await p.keyboard.up('f')
+    await p.click('#resume')
+    await p.waitForSelector('.rh-hint')
+    assert.match(await p.locator('.rh-hint').textContent(),/Hold F to resume/)
+    await shot(p,'suspended')
+    await p.keyboard.down('f')
+    await p.waitForFunction(()=>window.songs.length>2 && window.elapsed()>24755)
+    await p.keyboard.up('f')
+    await p.waitForSelector('.rh-root #retry')
+    await p.locator('.rh-root #inspect').click()
+    const first=await p.locator('.rh-root #notes tr').allTextContents()
+    console.log(first.slice(0,2))
+    assert.doesNotMatch(first[1],/miss/i)
+    await shot(p,'released')
+    await p.locator('.rh-root #log button').first().click()
+    await p.locator('.rh-root #replay').click()
+    await p.waitForSelector('.rh-play')
+    await p.waitForSelector('.rh-root #retry')
+    await p.locator('.rh-root #retry').click()
+    await p.waitForSelector('.rh-play')
+    assert.match(await p.locator('.rh-foot').textContent(),/Brass on the wind/)
+    await p.click('#rh-stop')
+    assert.deepEqual(errors,[])
+    console.log('Hold, retake, release, replay and phrase retry OK.')
+  } else {
+  if (quick && !duet && !imported) {
+    await p.click('#rh-settings')
+    await p.waitForTimeout(350)
+    await shot(p,'tuning')
+    await p.keyboard.press('Escape')
+    await p.click('#rh-practice')
+    await p.selectOption('#rh-phrase',{index:1})
+    await p.click('#rh-rehearse')
+  } else for(const x of pages) await x.click(imported&&duet?'#rh-duet':'#rh-start')
+  await Promise.all(pages.map(play))
+  await Promise.all(pages.map(x=>x.locator('.rh-root #back').click()))
+  if (!quick && !imported && !mixed) await p.waitForSelector('#rh-best')
+  if (!duet) {
+    if (!quick && !imported) await p.click('#rh-best')
+    else await p.click('#rh-start')
+    await p.waitForSelector('.rh-play')
+    await p.waitForTimeout(3600)
+    await p.keyboard.press('Escape')
+    await p.waitForSelector('#resume')
+    const pos=await p.locator('.rh-foot small').textContent()
+    await p.waitForTimeout(1150)
+    assert.equal(await p.locator('.rh-foot small').textContent(),pos)
+    await p.click('#resume')
+    await p.waitForTimeout(1250)
+    assert.notEqual(await p.locator('.rh-foot small').textContent(),pos)
+    await p.click('#rh-stop')
+  }
+  }
+  await p.keyboard.press('Escape')
+  await p.click('#arena-world')
+  await Promise.all(pages.map(x=>x.locator('.rh-root').waitFor({state:'detached'})))
+  assert.equal(await p.locator('#copy strong').textContent(),code)
+  assert.deepEqual(errors,[])
+  console.log('Returned to same arena room.',pages.length,'client(s).')
+} finally {
+  for (const context of browser.contexts()) await context.close()
+  await browser.close()
+}

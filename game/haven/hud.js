@@ -1,0 +1,186 @@
+const crest = `<svg viewBox="0 0 82 62" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+ <path d="M29 36C15 35 6 27 4 18M27 31Q12 25 14 6M20 26Q14 24 11 13M29 24Q22 20 23 10M53 36C67 35 76 27 78 18M55 31Q70 25 68 6M62 26Q68 24 71 13M53 24Q60 20 59 10"/>
+ <path d="M41 9l4 7-4 6-4-6zM28 42c8-8 1-20 13-20s5 12 13 20Z M28 46h26M36 46q5 12 10 0M18 42l23 17 23-17"/>
+ <path fill="currentColor" d="M41 0l1 5-1 1-1-1zM36 39q3-10 1-12l3-1-1 13Z"/></svg>`
+const glyph = paths=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">${paths}</svg>`
+const tune = glyph('<path d="M3 5h7m4 0h7M3 12h11m4 0h3M3 19h3m4 0h11"/><circle cx="12" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="19" r="2"/>')
+const note = glyph('<path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.45"/><ellipse cx="17" cy="15" rx="3" ry="2.45"/>')
+const sword = glyph('<path d="M4 20l5-5m-4-4 8 8m-6-6 11-11 4 0v4L11 17M3 19l2 2"/>')
+const shield = glyph('<path d="M12 2l8 3v6q-1 7-8 11-7-4-8-11V5zM12 7v9"/>')
+const plus = glyph('<path d="M4 12h16M12 4v16"/>')
+const time = t=>Math.floor(Math.max(0,t)/60000)+':'+String(Math.floor(Math.max(0,t)/1000)%60).padStart(2,'0')
+const legend = k=>k.replace(/^(Key|Digit)/,'').replace('Arrow','').replace('Numpad','N')
+export function createHud(ctx,parent,actions) {
+  const style = document.createElement('style')
+  style.textContent = ctx.sources['haven/haven.css']
+  const ui = document.createElement('div')
+  ui.className = 'rh-stage'
+  ui.innerHTML = `
+  <div class="rh-ready" role="region" aria-label="Encounter">
+    <div class="rh-intro">
+      <div class="rh-brand">${crest}Rhythm Haven</div>
+      <div class="rh-chapter">Floor 01 <i></i> Reedwake Causeway</div>
+      <h1>The Bellhart</h1>
+      <p>The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.</p>
+      <div class="rh-rule"></div>
+      <div class="rh-song">${note}<span></span></div>
+      <select id="rh-track" aria-label="Choose a song" hidden></select>
+      <div class="rh-detail"></div>
+      <div class="rh-loadout" role="group" aria-label="Weapon arrangement">
+        <button data-weapon="longsword" title="Prelude · 90 notes, six holds" aria-pressed="true">Longsword</button>
+        <button data-weapon="hammer" title="Anvil · 142 notes, heavy chords" aria-pressed="false">Hammer</button>
+        <button data-weapon="daggers" title="141 notes, rapid alternation" aria-pressed="false">Daggers</button>
+      </div>
+      <div class="rh-instruct">
+        <div class="rh-keys"></div>
+        <span>${sword} Strike</span><span>${shield} Guard</span>
+      </div>
+      <div class="rh-how">Tap either color on the line. Release holds at the tip.</div>
+      <div class="rh-actions">
+        <button id="rh-start"><span>Begin duel</span><b>↵</b></button>
+        <button id="rh-practice">Practice</button>
+      </div>
+      <div class="rh-options">
+        <button id="rh-learn">${shield} Learn</button>
+        <button id="rh-settings">${tune} Tuning</button>
+        <button id="rh-import" title="Choose local osu!mania beatmaps and audio">${plus} Import song</button>
+        <button id="rh-best" hidden>Best replay</button>
+        <button id="rh-duet" hidden title="Both players choose the same private beatmap. No music is shared.">Practice duet</button>
+        <button id="rh-decline" hidden>Decline</button>
+      </div>
+      <input type="file" id="rh-files" multiple hidden accept=".osz,.osu,.mp3,.ogg,.wav,.flac,.m4a,.opus">
+      <div class="rh-status" role="status"></div>
+    </div>
+    <div class="rh-corner"><kbd>Esc</kbd> World menu</div>
+  </div>
+  <div class="rh-play" hidden role="region" aria-label="Battle">
+    <div class="rh-stats"><span>Score <b></b></span><span>Accuracy <b></b></span></div>
+    <div class="rh-vitals">
+      <div><span>Bell keeper</span><b></b><i></i></div>
+      <div><span>The Bellhart</span><b></b><i></i></div>
+    </div>
+    <div class="rh-count"></div>
+    <div class="rh-hint" hidden></div>
+    <div class="rh-foot"><span></span><small></small><button id="rh-stop">Return</button><div><i></i></div></div>
+  </div>
+  <dialog class="rh-dialog"><form method="dialog">
+    <button class="rh-x" value="cancel" aria-label="Close">×</button>
+    <div class="rh-chapter">Rehearsal</div>
+    <h2>Practice a phrase</h2>
+    <label>Section<select id="rh-phrase"></select></label>
+    <label class="rh-weapon">Arrangement<select id="rh-arrange">
+      <option value="">Original · Longsword</option>
+      <option value="longsword">Longsword · Variation</option>
+      <option value="daggers">Daggers</option>
+      <option value="hammer">Hammer</option>
+    </select></label>
+    <label class="rh-check"><input type="checkbox" id="rh-loop"> Repeat this section</label>
+    <button type="button" class="rh-gold" id="rh-rehearse">Start practice</button>
+  </form></dialog>`
+  parent.append(style,ui)
+  const $ = selector=>ui.querySelector(selector)
+  const ready = $('.rh-ready'), play = $('.rh-play'), modal = $('dialog')
+  const start = $('#rh-start'), picker = $('#rh-track'), file = $('#rh-files')
+  const buttons = [...ready.querySelectorAll('button')]
+  const fields = ui.querySelectorAll('.rh-stats b,.rh-vitals b')
+  const bars = ui.querySelectorAll('.rh-vitals i,.rh-foot i')
+  const foot = $('.rh-foot span'), stamp = $('.rh-foot small'), count = $('.rh-count')
+  const set = (el,value)=>{if (el.textContent!==value) el.textContent=value}
+  let chart, phrases, disabled=false
+  function status(text) { $('.rh-status').textContent=text }
+  function select(tracks,idx,settings,padKeys,arrangement) {
+    chart=arrangement??tracks[idx].chart
+    const width=35*settings.laneWidth
+    $('.rh-stats').style.width=width+'%'
+    $('.rh-stats').style.left=(44-width)*settings.highwayPosition+'%'
+    $('.rh-song span').textContent = chart.title
+    $('#rh-learn').hidden=!!chart.local || !ctx.modules['haven/tutor.js']
+    $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
+    for (const button of ui.querySelectorAll('[data-weapon]')) {
+      button.setAttribute('aria-pressed', String(chart.weapon===button.dataset.weapon))
+      button.onclick=()=>actions.weapon(button.dataset.weapon)
+    }
+    $('#rh-arrange').value=chart.seed==null?'':chart.weapon
+    picker.hidden = tracks.length===1
+    $('.rh-song').hidden = !picker.hidden
+    picker.replaceChildren(...tracks.map(({chart:c},i)=>new Option(
+      c.title+' · '+c.keys+'K '+c.difficulty, String(i))))
+    picker.selectedIndex=idx
+    $('.rh-detail').textContent = [chart.local?'Local practice':chart.difficulty,chart.keys+' keys',
+      chart.bpm ? Math.round(chart.bpm)+' BPM' : chart.artist, time(chart.finalImpact??chart.duration),
+      chart.notes.length+' notes'].map(s=>s.replaceAll(' ','\u00a0')).join('  ·  ')
+    $('.rh-how').textContent=chart.seed!=null?'Variable chart · Unranked, no personal best saved.':
+      'Tap either color on the line. Release holds at the tip.'
+    $('.rh-keys').replaceChildren(...(padKeys??settings.bindings[chart.keys].map(legend)).map(k=>{
+      const key=document.createElement('kbd')
+      key.textContent=k
+      return key
+    }))
+    const hints=ui.querySelectorAll('.rh-instruct span')
+    hints[0].style.color=settings.colorblind?'#61dcff':settings.offenseColor
+    hints[1].style.color=settings.colorblind?'#ffbf45':settings.defenseColor
+    phrases=chart.phrases ?? Array.from({length:Math.ceil(chart.duration/20000)},(_,i)=>({start:i*20000,name:'Section '+(i+1)}))
+    $('#rh-phrase').replaceChildren(new Option('Whole song','-1'),
+      ...phrases.map((p,i)=>new Option(time(Math.round(p.start/1000)*1000)+'   '+p.name,String(i))))
+    $('#rh-best').hidden = true
+    $('#rh-loop').checked = false
+    status('')
+  }
+  start.onclick=actions.start
+  $('#rh-practice').onclick=()=>modal.showModal()
+  $('#rh-rehearse').onclick=()=>{
+    const index=Number($('#rh-phrase').value)
+    modal.close()
+    actions.practice(phrases[index]?.start??0,index<0?chart.duration:phrases[index+1]?.start??chart.duration,$('#rh-loop').checked,$('#rh-arrange').value)
+  }
+  $('#rh-settings').onclick=actions.settings
+  $('#rh-learn').onclick=actions.learn
+  $('#rh-import').onclick=()=>file.click()
+  $('#rh-best').onclick=actions.best
+  $('#rh-duet').onclick=actions.duet
+  $('#rh-decline').onclick=actions.decline
+  $('#rh-stop').onclick=actions.back
+  file.onchange=()=>{
+    const files=Array.from(file.files)
+    file.value=''
+    if (files.length) actions.import(files)
+  }
+  picker.onchange=()=>actions.select(picker.selectedIndex)
+  function lock(value) {
+    if (value===disabled) return
+    disabled=value
+    for (const button of buttons) if (button!==start) button.disabled=value
+    picker.disabled=value
+  }
+  function readyView({peer,waiting,invited,busy,best,canSync,privateInvite}) {
+    start.disabled=busy
+    lock(busy||waiting)
+    $('#rh-best').hidden = !best
+    $('#rh-duet').hidden = !(peer && canSync && !waiting)
+    set($('#rh-duet'),privateInvite?'Join duet':'Practice duet')
+    $('#rh-decline').hidden = !invited || waiting
+    set(start.firstElementChild,busy?'Preparing…':waiting?'Cancel request':chart.local?'Play locally':
+      privateInvite?'Begin duel':invited?'Join duet':peer?'Ready for duet':'Begin duel')
+  }
+  function phase(name) {
+    ready.hidden=name!=='ready'
+    play.hidden=name!=='playing' && name!=='intro'
+  }
+  function battle({stats,song,title,clock,total,mode,loop,hint}) {
+    $('.rh-hint').hidden=!hint
+    set($('.rh-hint'),hint)
+    set(fields[0],String(stats.score).padStart(7,'0'))
+    set(fields[1],(100*stats.accuracy).toFixed(2)+'%')
+    set(fields[2],Math.ceil(stats.hp)+' HP')
+    set(fields[3],Math.ceil(stats.stamina)+' STA')
+    bars[0].style.transform='scaleX('+stats.hp/100+')'
+    bars[1].style.transform='scaleX('+stats.stamina/100+')'
+    bars[2].style.transform='scaleX('+Math.min(1,Math.max(0,clock/total))+')'
+    set(foot,(mode?mode+'   /   ':'')+(title||song))
+    set(stamp,time(clock)+'  /  '+time(total))
+    set(count,clock<0?String(Math.ceil(-clock/1000)):'')
+    set($('#rh-stop'),loop?'End loop':'Return')
+  }
+  return {select,phase,battle,status,readyView,get modal(){return modal.open},
+    rehearse:()=>modal.showModal(),buttons:()=>buttons.filter(b=>!b.closest('[hidden]')&&!b.disabled), dispose(){ui.remove();style.remove()}}
+}

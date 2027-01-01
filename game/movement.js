@@ -31,7 +31,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   const events = new AbortController()
   const { signal } = events
   const locked = () => document.pointerLockElement === canvas
-  const canControl = () => motion.active && state.world!=='kart' && (locked() || state.gamepad) && !state.paused &&
+  const canControl = () => motion.active && state.world!=='kart' && state.world!=='haven' && (locked() || state.gamepad) && !state.paused &&
     !state.frozen && !state.picker && !state.settingsOpen
 
   function clearInput() {
@@ -63,6 +63,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   }
 
   canvas.addEventListener('click', () => {
+    if (state.world==='haven') return
     if ((motion.active || state.world==='kart') && !state.picker) lock()
   }, { signal })
   document.addEventListener('pointerlockchange', lockChanged, { signal })

@@ -88,6 +88,19 @@ function worldMenu() {
         </svg>
         <strong>Go Karts</strong>
       </button>
+      <button type="button" id="haven-world" title="Rhythm Haven · Reedwake Causeway">
+        <svg aria-hidden="true" viewBox="0 0 200 92" preserveAspectRatio="xMidYMid slice">
+          <defs><linearGradient id="havenDusk" x2="0" y2="1"><stop stop-color="#655479"/><stop offset=".48" stop-color="#f29466"/><stop offset="1" stop-color="#ffde88"/></linearGradient></defs>
+          <path fill="url(#havenDusk)" d="M0 0H200V92H0Z"/>
+          <circle cx="121" cy="41" r="23" fill="#fff6bf"/>
+          <path fill="#af6a6d" d="M0 50 30 22 58 56 89 40 120 66 161 26 200 56V92H0Z"/>
+          <path fill="#463553" d="M0 56Q44 49 76 54T152 48L200 36V92H0Z"/>
+          <path fill="#211e38" d="M9 0H58V7H53V13H50V60H30V13H25V8H9ZM169 0H200V92H185V12H169ZM77 1H81V48H77ZM65 19L79 4 94 19 88 18V22H72V18ZM71 23H87L91 36H67Z"/>
+          <path d="M36 4Q83 67 199 -9M43 0Q123 54 191 4" stroke="#32243b" stroke-width="2" fill="none"/>
+          <path d="M110 19V39L106 47H114L110 39M141 16V32L137 40H145L141 32" stroke="#462c40" fill="#39263d"/>
+        </svg>
+        <strong>Rhythm Haven</strong>
+      </button>
     </div>
   </div>`
 }
@@ -205,6 +218,7 @@ export function createUI(ctx) {
         <div class="mash"><kbd data-key="a">A</kbd> Alternate rapidly <kbd data-key="d">D</kbd></div>
       </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
+        <small id="duet-warning" hidden>The duet keeps playing while this menu is open.</small>
         <div id="pause-update" hidden></div>
         ${worldMenu()}
         <div class="row" style="gap:10px;white-space:nowrap">
@@ -270,7 +284,7 @@ export function createUI(ctx) {
   }
   $('#leave').onclick = ctx.leave
   $('#share').onclick = () => state.share?.toggle()
-  const worlds = ['arena', 'night', 'kart']
+  const worlds = ['arena', 'night', 'kart', 'haven']
   for (const world of worlds) {
     $('#' + world + '-world').onclick = () => {
       if (state.inRoom && (state.world || 'arena') !== world) state.switchWorld?.(world)
@@ -283,7 +297,11 @@ export function createUI(ctx) {
       toast('Invite link copied')
     } catch { toast('Share the six-character lobby code instead') }
   }
-  $('#resume').onclick = ctx.lock
+  $('#resume').onclick = () => {
+    if (state.world!=='haven') return ctx.lock()
+    state.paused=false
+    refresh()
+  }
   $('#pause-full').onclick = $('#fullscreen').onclick = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
@@ -407,7 +425,7 @@ export function createUI(ctx) {
     const outsideArena = inRoom && world !== 'arena'
     const clash = !outsideArena && state.clash
     const pad = !!state.gamepad
-    const locked = inRoom && (state.locked || pad) && !state.paused
+    const locked = inRoom && (state.locked || pad || world==='haven') && !state.paused
     if (pad !== lastPad) {
       lastPad = pad
       lastMove = null
@@ -431,6 +449,7 @@ export function createUI(ctx) {
     $('.vitals').hidden = outsideArena
     $('.room').classList.toggle('share-only', outsideArena && hideMenu)
     $('#escape').hidden = hideMenu
+    $('#duet-warning').hidden = world!=='haven' || !state.havenInDuet?.()
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
     $('.toolbar').classList.toggle('in-game', inRoom && !outsideArena)

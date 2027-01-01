@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score editor · Rhythm Haven</title>
+<link rel="stylesheet" href="/studio.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M24 2 46 24 24 46 2 24Z" opacity=".5"/>
+      <path d="M14 12Q4 14 13 28Q19 37 24 40Q29 37 35 28Q44 14 34 12L36 18H12Z"/>
+      <path d="M16 16V26L24 35 32 26V16M20 18V30M24 18V34M28 18V30"/>
+      <path fill="currentColor" d="M24 5 26 10 31 11 26 12 24 16 22 12 17 11 22 10Z"/>
+    </g></svg>
+    <div>Rhythm Haven<small>Score editor</small></div>
+  </div>
+  <div id="track"><h1 id="title">A Bell Beneath the Reeds</h1><span id="byline"></span></div>
+  <div class="buttons">
+    <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+    <button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+    <button id="help" title="Keyboard shortcuts" aria-label="Help"><i data-icon="help"></i></button>
+    <b class="vr"></b>
+    <button id="open" title="Open a chart or local recording"><i data-icon="open"></i>Open</button>
+    <button id="export" class="border"><i data-icon="down"></i>Export <span class="wide">JSON</span></button>
+  </div>
+</header>
+<main>
+  <div id="workspace">
+    <div class="toolbar">
+      <div class="buttons">
+        <button id="attack" aria-pressed="true" title="Draw attack notes (A)"><i data-icon="attack"></i>Attack</button>
+        <button id="guard" aria-pressed="false" title="Draw defense notes (G)"><i data-icon="guard"></i>Guard</button>
+      </div>
+      <label><select id="brush" aria-label="Pattern brush">
+        <option value="tap">Tap / hold</option><option value="chord">Chord</option><option value="stair">Staircase</option><option value="trill">Trill</option>
+      </select></label>
+      <b class="vr"></b>
+      <label><i data-icon="grid"></i><select id="division" aria-label="Snap to musical grid">
+        <option value="1">1/4</option><option value="2" selected>1/8</option><option value="3">1/12</option>
+        <option value="4">1/16</option><option value="6">1/24</option><option value="8">1/32</option><option value="0">Free</option>
+      </select></label>
+      <label title="Emphasize an instrument"><i data-icon="layers"></i><select id="layer" aria-label="Instrument layer"></select></label>
+      <div class="buttons push">
+        <button id="out" title="Zoom out (−)" aria-label="Zoom out"><i data-icon="minus"></i></button>
+        <button id="fit" title="Fit arrangement" aria-label="Fit to window"><i data-icon="fit"></i></button>
+        <button id="in" title="Zoom in (+)" aria-label="Zoom in"><i data-icon="plus"></i></button>
+      </div>
+    </div>
+    <canvas id="overview" tabindex="0" role="slider" aria-label="Song overview" aria-valuemin="0"></canvas>
+    <div id="roll">
+      <canvas id="lanes" tabindex="0" aria-label="Note timeline. Select, drag to create a hold, or right click to erase."></canvas>
+    </div>
+    <div class="tips">
+      <span id="message" role="status" aria-live="polite">Loading the score…</span>
+      <span id="integrity"></span>
+    </div>
+  </div>
+  <aside>
+    <nav>
+      <button aria-pressed="true" data-tab="score">Phrases</button>
+      <button aria-pressed="false" data-tab="edit">Inspector</button>
+      <button aria-pressed="false" data-tab="arrange">Arrange</button>
+    </nav>
+    <section id="score">
+      <div id="phrases"></div>
+      <div id="analysis">
+        <h2>Finger load <button type="button" id="peak" title="Jump to peak input density"></button></h2>
+        <div id="loads"></div>
+        <div id="metrics"></div>
+        <div id="warnings"></div>
+      </div>
+    </section>
+    <section id="edit" hidden>
+      <form id="note">
+        <h2>Note <span id="position"></span></h2>
+        <p id="none">Select a note on the timeline to edit its timing, lane or instrument.</p>
+        <div id="details" hidden>
+          <div class="fields">
+            <label>Start · ms<input id="head" required type="number" min="0" step="any"></label>
+            <label>End · ms<input id="tail" type="number" min="0" step="any" placeholder="Tap"></label>
+            <label>Lane<input id="lane" required type="number" min="1"></label>
+            <label>Action<select id="kind"><option value="0">Attack</option><option value="1">Guard</option></select></label>
+          </div>
+          <label>Instrument<input id="instrument" type="text" maxlength="80" list="voices"></label>
+          <datalist id="voices"></datalist>
+          <div class="buttons"><button class="border" type="submit">Apply note</button><button id="erase" type="button">Delete</button></div>
+        </div>
+      </form>
+      <form id="phrase">
+        <h2>Current phrase</h2>
+        <label>Name<input id="phraseName" maxlength="64" required></label>
+        <label>Instrument<input id="voice" maxlength="80" list="voices" required></label>
+        <div class="buttons"><button type="submit" class="border">Apply</button><button type="button" id="split">Split here</button><button type="button" id="join">Join</button></div>
+      </form>
+      <form id="tempo">
+        <h2>Tempo map</h2>
+        <label>Grid origin<select id="tempos"></select></label>
+        <label>Start · ms<input id="origin" required type="number" step="any"></label>
+        <div class="fields">
+          <label>BPM<input id="bpm" required type="number" min="10" max="1000" step="any"></label>
+          <label>Beats per bar<input id="meter" required type="number" min="1" max="32"></label>
+        </div>
+        <div class="buttons"><button type="submit" class="border">Apply</button><button type="button" id="addTempo">Add here</button><button type="button" id="deleteTempo">Delete</button></div>
+      </form>
+    </section>
+    <section id="arrange" hidden>
+      <form id="chart">
+        <h2>Score details</h2>
+        <label>Title<input id="name" maxlength="128" required></label>
+        <label>Artist<input id="artist" maxlength="128"></label>
+        <label>Difficulty<input id="difficulty" maxlength="80"></label>
+        <div class="fields">
+          <label>Lanes<select id="keys"><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+          <label>Version<input id="version" required type="number" min="1"></label>
+        </div>
+        <button type="submit" class="border">Apply details</button>
+      </form>
+      <form id="variant">
+        <h2>Quantum notes</h2>
+        <p>Try a practice arrangement from the original Bellhart score. Undo returns to your previous edit.</p>
+        <label>Weapon<select id="weapon"><option value="longsword">Longsword</option><option value="hammer">Hammer</option><option value="daggers">Daggers</option></select></label>
+        <label>Seed<input id="seed" type="number" min="0" max="4294967295" value="0" required></label>
+        <div class="buttons"><button type="submit" class="border">Generate</button><button type="button" id="next">Next seed</button></div>
+      </form>
+      <div class="actions"><button id="reset">Restore opening score</button></div>
+    </section>
+  </aside>
+</main>
+<footer>
+  <div class="buttons">
+    <button id="rewind" title="Return to start (Home)" aria-label="Return to start"><i data-icon="back"></i></button>
+    <button id="play" title="Play or pause (Space)" aria-label="Play" disabled><i data-icon="play"></i></button>
+    <button id="loop" title="Loop current phrase (L)" aria-label="Loop phrase" aria-pressed="false"><i data-icon="loop"></i></button>
+  </div>
+  <div id="time"><strong id="now">0:00.000</strong><small id="duration"></small></div>
+  <button id="gridEdit" title="Edit tempo"><i data-icon="tempo"></i><span id="speed"></span></button>
+  <b class="vr"></b>
+  <div id="range" class="buttons">
+    <button id="setStart" title="Mark loop start ([)">In <span id="start"></span></button>
+    <button id="setEnd" title="Mark loop end (])">Out <span id="end"></span></button>
+  </div>
+  <div class="buttons push">
+    <button id="click" title="Audition tap and release cues" aria-label="Note cues" aria-pressed="false"><i data-icon="bell"></i></button>
+    <label title="Playback speed"><select id="rate" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select></label>
+    <label id="gain"><i data-icon="volume"></i><input id="volume" aria-label="Volume" type="range" min="0" max="100" value="70"></label>
+    <button id="test" class="solid"><i data-icon="test"></i>Playtest</button>
+  </div>
+</footer>
+<dialog id="practice">
+  <div class="line"><h2 id="testTitle">Playtest</h2><button id="closeTest" aria-label="Close test"><i data-icon="close"></i></button></div>
+  <div id="highway"></div>
+  <div id="scoreline" role="status"></div>
+  <div class="line"><span id="testKeys"></span><button id="retry" class="border">Restart</button></div>
+</dialog>
+<dialog id="shortcuts">
+  <div class="line"><h2>Editing a score</h2><button aria-label="Close help" data-close><i data-icon="close"></i></button></div>
+  <p>Click a lane to add a note. Drag for a hold or to paint a pattern. Drag a note to move it. Right click to erase.</p>
+  <p>Click the waveform to seek. Select a phrase to set loop bounds. Drag across the overview to mark a custom loop.</p>
+  <dl>
+    <dt>Space</dt><dd>Play or pause</dd><dt>A / G</dt><dd>Attack or guard</dd>
+    <dt>1 – 7</dt><dd>Add note at cursor</dd><dt>Alt</dt><dd>Ignore grid while editing</dd>
+    <dt>← / →</dt><dd>Step through grid</dd><dt>Wheel</dt><dd>Pan timeline</dd>
+    <dt>− / +</dt><dd>Zoom out / in</dd><dt>L</dt><dd>Loop on / off</dd>
+    <dt>[ / ]</dt><dd>Mark loop in / out</dd><dt>Ctrl Z / Y</dt><dd>Undo / redo</dd>
+  </dl>
+  <p>Playtest starts at the cursor, or at the loop start when looping. It uses the game’s judge and rhythm lanes. Results stay in this window.</p>
+</dialog>
+<dialog id="files">
+  <div class="line"><h2>Open a score</h2><button aria-label="Close files" data-close><i data-icon="close"></i></button></div>
+  <p>Choose a chart JSON and its recording, a 4–7K osu!mania archive, or an .osu file with the matching audio. A recording alone starts a blank score.</p>
+  <p>Bellhart JSON uses the bundled recording. Other songs stay on your device. An export contains just the chart.</p>
+  <input id="file" type="file" multiple accept=".json,.osu,.osz,.mp3,.wav,.ogg,.flac,.opus,.m4a">
+  <select id="choices" aria-label="Select a difficulty" hidden></select>
+  <p id="report" role="alert"></p>
+  <button id="load" class="solid" disabled>Open selection</button>
+</dialog>
+<script type="module" src="/studio.js"></script>
+</body>
+</html>
