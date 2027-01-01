@@ -69,7 +69,7 @@ function drive(car,keys,track,pads,racers,dt,time) {
     k.boost=burning || k.turbo>0
     const drafting=nearby.some(rival=>rival.dist>old+2 && rival.dist<old+13 && Math.abs(k.side-rival.side)<2)
     k.nitro=clamp(k.nitro+h*(burning?-.34:keys.nitro?0:sliding?.32:drafting?.23:.065),0,1)
-    const top=k.boost?72:drafting?55:49
+    const top=(k.boost?72:drafting?55:49)*(keys.pace??1)
     const motor=(k.boost?36:25-11*Math.min(1,k.speed/top))*keys.throttle
     const accel=(k.speed>top?-24+10*k.slide:motor)-(keys.throttle?0:8)-keys.brake*37
     k.speed=clamp(k.speed+accel*h,0,Math.max(top,k.speed))

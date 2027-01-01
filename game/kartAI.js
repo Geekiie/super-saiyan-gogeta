@@ -3,10 +3,10 @@ const clamp=(x,a,b)=>min(b,max(a,x))
 const wrap=x=>atan2(sin(x),cos(x))
 // Each driver has a preferred lane, launch reaction, cornering and boost habits.
 const drivers=[
-  {lane:-1.7, launch:.21, apex:3.9, burn:.52, drift:.48, skip:5},
-  {lane: 2.2, launch:.37, apex:2.3, burn:.68, drift:.37, skip:3},
-  {lane:-3.4, launch:.16, apex:3.1, burn:.61, drift:.56, skip:4},
-  {lane: 3.6, launch:.46, apex:1.9, burn:.78, drift:.41, skip:2}
+  {lane:-1.7, launch:.63, apex:3.9, burn:.77, drift:.48, pace:.81},
+  {lane: 2.2, launch:.76, apex:2.3, burn:.82, drift:.37, pace:.78},
+  {lane:-3.4, launch:.52, apex:3.1, burn:.74, drift:.56, pace:.84},
+  {lane: 3.6, launch:.88, apex:1.9, burn:.87, drift:.41, pace:.76}
 ]
 
 export function cpuControls(k,racers,boxes,pads,mines,track,time) {
@@ -43,7 +43,7 @@ export function cpuControls(k,racers,boxes,pads,mines,track,time) {
     }
     for(let i=0;i<pads.length;i++) {
       const p=pads[i]
-      if((i+k.slot+Math.floor(k.dist/length))%style.skip || chasing)
+      if((i+k.slot+Math.floor(k.dist/length))%3===0)
         aim(p,ahead(p.at*length),k.turbo>.75?5:10)
     }
     if(!k.item) for(const p of boxes) if(!p.hidden) aim(p,ahead(p.dist),8.3)
@@ -77,7 +77,7 @@ export function cpuControls(k,racers,boxes,pads,mines,track,time) {
   for(const p of mines) if(ahead(p.dist)<13 && abs(p.side-k.side)<2.45) mine=true
   if(ai.item!==k.item) {ai.item=k.item;ai.got=time}
   const held=time-ai.got
-  const use=!!k.item && held>.19 && (
+  const use=!!k.item && held>.95 && (
     k.item==='shield' ? !k.shield && (danger || mine || held>4) :
     k.item==='pulse' ? close>0 :
     k.item==='mine' ? tail || held>3 :
@@ -107,11 +107,12 @@ export function cpuControls(k,racers,boxes,pads,mines,track,time) {
   if(drift) steer=ai.dir*max(.19,steer*ai.dir)
   if(margin>6.85) steer=-sign(k.side)
 
-  const reserve=style.burn+(leading?.17:chasing?-.21:0)
-  if(k.nitro>reserve && time>=ai.burn && speed>19 && k.turbo<=0 && !drift &&
-    (abs(curve)<.011 || chasing || k.nitro>.96)) ai.burn=time+.91+max(0,.78-reserve)
-  const nitro=k.nitro>.015 && (time<ai.burn || finish<83) && !drift && k.turbo<=0 && margin<6.45
+  const reserve=style.burn+(chasing?-.06:0)
+  if(!leading && k.nitro>reserve && time>=ai.burn && speed>19 && k.turbo<=0 && !drift &&
+    abs(curve)<.011) ai.burn=time+.6
+  const nitro=!leading && k.nitro>.015 && time<ai.burn && !drift && k.turbo<=0 && margin<6.45
   const brake=margin>6.7 && k.side*k.slip>1.15 && speed>42?.48:0
-  const throttle=time<style.launch || k.stun || finish<=0 ? 0 : leading && speed>47 && !nitro && !k.turbo ? .65 : 1
-  return {throttle,brake,steer:clamp(steer,-1,1),drift,nitro,use}
+  const throttle=time<style.launch || k.stun || finish<=0 ? 0 : .78
+  const pace=style.pace-(leading?.08:0)
+  return {throttle,brake,steer:clamp(steer,-1,1),drift,nitro,use,pace}
 }
