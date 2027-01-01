@@ -260,7 +260,6 @@ section small { color: #bac9e0 }
 #clash .row { margin: .2em 0; font-weight: 800 }
 #clash .row span:first-child { color: #86f5ff }
 #clash .row span:last-child { color: #ff9d7f }
-#clash time { font-variant-numeric: tabular-nums }
 #pressure { position: relative; height: .9em; border-radius: .14em; transform: skew(-14deg); background: linear-gradient(#ffb389,#ff424e) }
 #pressure::before { content: ""; display: block; height: 100%; width: var(--share); background: linear-gradient(#a9faff,#00a7ff); transition: width 70ms }
 #pressure i { position: absolute; top: -.22em; left: var(--share); margin-left: -.15em; width: .3em; height: 1.35em; background: white; box-shadow: 0 0 .5em white; transition: left 70ms }

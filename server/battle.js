@@ -4,7 +4,6 @@ import { profiles, kiCost, recharge } from '../game/blasts.js'
 const allowed = /^(?:null|https:\/\/geekiie\.github\.io|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/
 const moves = new Set(Object.keys(profiles))
 const beams = new Set([...moves].filter(kind => kind !== 'ki' && kind !== 'punch'))
-const duration = 5000
 const encoder = new TextEncoder()
 
 // Project regeneration when a balance is needed. No per-frame writes or
@@ -174,7 +173,6 @@ export class Battle extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
       if (player?.beam?.firing) deadline = Math.min(deadline, player.beam.expires)
-      if (player?.clash) deadline = Math.min(deadline, player.clash.end)
       if (player?.respawn) deadline = Math.min(deadline, player.respawn)
     }
     this.deadline = deadline
@@ -201,11 +199,11 @@ export class Battle extends DurableObject {
       const bonus = player.kind === 'galick' ? 2 : player.kind === 'kame' ? 1 : 0
       const weight = 10 + (player.beam.level - 1) + bonus
       player.beam = null
-      player.clash = { count: 0, weight, last: 0, key: '', end: now + duration }
+      player.clash = { count: 0, weight, last: 0, key: '' }
       socket.serializeAttachment(player)
     }
-    this.ctx.storage.setAlarm(now + duration)
-    this.broadcast({ type: 'clash', score: 0, duration })
+    this.schedule()
+    this.broadcast({ type: 'clash', score: 0 })
   }
 
   finish() {
@@ -265,7 +263,6 @@ export class Battle extends DurableObject {
     if (p.world === 'night' && msg.type !== 'pose') return
     if (p.hp === 0) return
     if (p.clash) {
-      if (now >= p.clash.end) return this.finish()
       const { key } = msg
       if (msg.type !== 'mash' || (key !== 'a' && key !== 'd') ||
           key === p.clash.key || now - p.clash.last < 50) return
@@ -371,10 +368,6 @@ export class Battle extends DurableObject {
         p.pose = null
         socket.serializeAttachment(p)
         this.health()
-      }
-      if (p?.clash) {
-        if (now >= p.clash.end) return this.finish()
-        return this.ctx.storage.setAlarm(p.clash.end)
       }
       if (!p?.beam?.firing || now < p.beam.expires) continue
       p.beam = null

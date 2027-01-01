@@ -95,7 +95,7 @@ export function createGamepad(state) {
     if (!state.gamepad && intent) controls().gamepad(true)
     if (!state.gamepad) { release(); highlight(null); return }
 
-    if (state.inRoom && !state.settingsOpen && !state.clash && pressed(9)) {
+    if (state.inRoom && !state.settingsOpen && pressed(9)) {
       release()
       if (state.picker) controls().menu(false)
       controls().pause()

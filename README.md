@@ -39,7 +39,7 @@ Lock-on follows your opponent gradually and slows while charging. Mouse or right
 
 Masenko is quick and light, Kamehameha is balanced and Galick Gun is slow with heavy knockback. The beams cost 14, 18 and 24 Ki respectively, plus 3 per additional charge level. Small blasts cost 5 Ki. Ki returns at 4 per second after a one-second delay.
 
-Aim at each other and release before either beam lands. Higher charge levels and heavier beams give each alternating tap more weight. Build a 12-point lead or lead when five seconds run out.
+Aim at each other and release before either beam lands. Higher charge levels and heavier beams give each alternating tap more weight. The struggle continues until one player builds a 12-point lead. There is no time limit.
 
 ## Night Shift
 

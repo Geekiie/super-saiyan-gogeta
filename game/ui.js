@@ -178,7 +178,7 @@ export function createUI(ctx) {
       </div>
       <div id="clash" hidden>
         <h2>Beam struggle</h2>
-        <div class="row"><span>You</span><time></time><span>Rival</span></div>
+        <div class="row"><span>You</span><b>Lead by 12 to win</b><span>Rival</span></div>
         <div id="pressure" role="meter" aria-label="Beam advantage" aria-valuemin="-12" aria-valuemax="12"><i></i></div>
         <div class="mash"><kbd data-key="a">A</kbd> Alternate rapidly <kbd data-key="d">D</kbd></div>
       </div>
@@ -356,7 +356,7 @@ export function createUI(ctx) {
     card.onmouseenter = card.onfocus = () => describe(moves[i])
     card.onmouseleave = card.onblur = () => describe(selected())
   })
-  let lastMove, lastPad, timer
+  let lastMove, lastPad
   const meter = $('#charge')
   const segments = [...meter.querySelectorAll('i')]
   const beamColors = new Map(moves.filter(move => move[2].endsWith('beam')).map(move => [move[0], move[3]]))
@@ -377,10 +377,6 @@ export function createUI(ctx) {
     meter.style.setProperty('--charge', (beam.charge || 0) * 100 + '%')
   }
   document.addEventListener('chargeui', chargeUI, {signal: events.signal})
-  function countdown() {
-    const seconds = Math.max(0, (state.clash?.until - performance.now()) / 1000)
-    $('#clash time').textContent = seconds.toFixed(1) + 's'
-  }
   function combatUI() {
     chargeUI()
     const { inRoom, picker, self } = state
@@ -405,7 +401,7 @@ export function createUI(ctx) {
       $('.mash [data-key=d]').textContent = pad ? 'R1' : 'D'
     }
     const choosing = !night && !!picker && !clash && inRoom && !state.dead
-    const hideMenu = locked || choosing || !!clash
+    const hideMenu = locked || choosing
     $('#hud').classList.toggle('night-world', night)
     $('#arena-world').setAttribute('aria-pressed', String(!night))
     $('#night-world').setAttribute('aria-pressed', String(night))
@@ -424,7 +420,7 @@ export function createUI(ctx) {
     $('.vignette').hidden = inRoom && hideMenu
     $('#picker').hidden = !choosing
     $('#equipped').hidden = night || !inRoom || !locked || !!clash || choosing || !!state.dead
-    $('#clash').hidden = !clash || !inRoom
+    $('#clash').hidden = !clash || !inRoom || !hideMenu
     const move = selected()
     if (move !== lastMove) {
       lastMove = move
@@ -450,11 +446,6 @@ export function createUI(ctx) {
       for (const key of element.querySelectorAll('.mash kbd')) {
         key.classList.toggle('next', !clash.next || key.dataset.key === clash.next)
       }
-      countdown()
-      timer ??= setInterval(countdown, 50)
-    } else if (timer) {
-      clearInterval(timer)
-      timer = null
     }
   }
   document.addEventListener('combatui', combatUI, {signal: events.signal})
@@ -505,5 +496,5 @@ export function createUI(ctx) {
       for (const input of element.querySelectorAll('form input,form button')) input.disabled = busy
     }
   }
-  return { refresh, dispose() { events.abort(); clearInterval(timer); clearInterval(respawnTimer) } }
+  return { refresh, dispose() { events.abort(); clearInterval(respawnTimer) } }
 }

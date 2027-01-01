@@ -213,7 +213,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         v.remoteGuard = false
         state.picker = false
         state.frozen = true
-        state.clash = v.clash = {score:0,position:0,pulse:1,until:performance.now()+m.duration,next:null}
+        state.clash = v.clash = {score:0,position:0,pulse:1,next:null}
         v.held = false
         v.balls.length = 0
         v.local ??= {kind:state.selected,side:1,age:1}
@@ -337,12 +337,12 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.hurt+=dt
     v.landed+=dt
     if (state.clash) {
-      if (!v.other || performance.now()>state.clash.until+2000) {stopClash();return v}
+      if (!v.other) {stopClash();return v}
       const c=state.clash
       c.pulse=Math.max(0,(c.pulse||0)-dt*4.8)
       const pressure=c.score+(c.impulse||0)*c.pulse*1.6
       c.position=(c.position||0)+(pressure-(c.position||0))*(1-Math.exp(-dt*17))
-      const sway=.022*Math.sin((c.until-performance.now())*.008)
+      const sway=.022*Math.sin(Date.now()*.008)
       const k=.5+(self.slot===0?1:-1)*Math.max(-.44,Math.min(.44,c.position*.037+sway))
       const source=v.local.launch ?? self, other=v.remote.launch ?? v.other
       const point={x:source.x+(other.x-source.x)*k,y:source.y+1.53+(other.y-source.y)*k,z:source.z+(other.z-source.z)*k}

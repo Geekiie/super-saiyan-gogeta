@@ -134,10 +134,12 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
         const spent = await client.read('health')
         assert.ok(spent.ki[0] <= 100 - kiCost('kame'))
         assert.ok(spent.ki[1] <= 100 - kiCost('galick'))
-        assert.deepEqual(await client.read('clash'), { type: 'clash', score: 0, duration: 5000 })
+        assert.deepEqual(await client.read('clash'), { type: 'clash', score: 0 })
       }
     }
     await start(true)
+    // Leave the struggle tied past the old deadline, then play to victory.
+    await wait(5350)
     const signal = { type: 'rtc', data: 's'.repeat(32000) }
     a.send({ type: 'rtc', data: 's'.repeat(32001) })
     a.send(signal)
