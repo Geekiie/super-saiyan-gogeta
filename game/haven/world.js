@@ -288,6 +288,8 @@ export function createHaven(ctx) {
     clear()
     phase('ready')
     s.plan=s.judge=s.result=s.verdict=null
+    s.ending=false
+    s.finalPose=false
     refreshScore()
     select(s.index)
   }
@@ -731,7 +733,7 @@ export function createHaven(ctx) {
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
     if(s.plan?.pans) view.lesson={active:true,elapsed,phase:s.phase,paused,upcoming,
       trial:s.plan.trial,rehearsal:s.plan.rehearsal,
-      passed:!!(s.plan.trial && !s.plan.rehearsal && !s.plan.replay && s.ending && mod('oar').assessment(s.judge.stats).passed),
+      passed:!!(s.plan.trial && !s.plan.rehearsal && !s.plan.replay && s.ending && s.judge && mod('oar').assessment(s.judge.stats).passed),
       labels:padKeys(s.plan.chart.keys)??keyCodes().map(mod('settings').legend)}
     const showNotes=elapsed>=.85
     const artTime=songMs-(s.plan?.replay?0:settings.inputOffset)
