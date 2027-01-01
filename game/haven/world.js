@@ -464,6 +464,9 @@ export function createHaven(ctx) {
       return
     }
     if (state.paused || (down && (event.metaKey||event.altKey||event.ctrlKey))) return
+    if (down && !event.repeat && event.code==='KeyV' && s.phase==='ready') {
+      event.preventDefault();dress();return
+    }
     if (down && !event.repeat && event.code==='Enter' && s.phase==='ready' &&
         !event.target.closest?.('button,select,input')) {
       event.preventDefault();begin();return
@@ -496,6 +499,7 @@ export function createHaven(ctx) {
       }
       return
     }
+    if (s.phase==='ready' && buttons[4]&&!prev[4]) return dress()
     if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (active()) {
       if (buttons[1] && !prev[1] && s.plan.pans) return leavePerformance()

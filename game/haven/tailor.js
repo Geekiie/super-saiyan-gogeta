@@ -60,6 +60,7 @@ export function createTailor(ctx,root,s) {
   d.innerHTML=`<div class="rt-frame">
     <div class="rt-scene">
       <canvas width="112" height="110" aria-label="Keeper preview"></canvas>
+      <button type="button" id="rh-portrait" aria-pressed="false" aria-label="Close-up"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="6" r="4.5"/><path d="M9.5 9.5 15 15M3.5 6h5"/><path class="rt-plus" d="M6 3.5v5"/></svg><span>Close-up</span></button>
       <div class="rt-spin">
         <button id="rh-turn-left" aria-label="Turn left">‹</button>
         <button id="rh-pace">Walk</button>
@@ -85,6 +86,20 @@ export function createTailor(ctx,root,s) {
   const actor=mod('citizenFigure'),artist=mod('citizenProps'),portrait=mod('citizenPortrait')
   const name=$('input')
   let draft,face,sheet,pixels,dir=1,running=false,busy=false,save,timer=0,start=0,help,selected=0
+  const lens=$('#rh-portrait'),image=document.createElement('canvas')
+  image.width=112;image.height=110
+  const art=image.getContext('2d')
+  g.imageSmoothingEnabled=false
+  let detail=false
+  function zoom(value){
+    detail=value
+    canvas.width=detail?41:112
+    canvas.height=detail?40:110
+    lens.setAttribute('aria-pressed',String(value))
+    lens.querySelector('span').textContent=value?'Full body':'Close-up'
+    if(sheet)paint()
+  }
+  lens.onclick=()=>zoom(!detail)
   const fields=['Hair style','Hair','Skin','Eyes','Coat','Scarf']
   const groups=fields.map((field,i)=>{
     const row=document.createElement('div')
@@ -108,17 +123,19 @@ export function createTailor(ctx,root,s) {
     return {row,buttons,set}
   })
   function paint() {
-    const time=ctx.state.settings.haven.reduceMotion?0:(performance.now()-start)*.001
+    const time=ctx.state.settings.haven.reduceMotion?(running?.16:0):(performance.now()-start)*.001
     const yaw=dir*Math.PI/4
     sheet.draw(actor.drawFigure,{heads:face,role:'keeper',artist,portrait,act:'idle',time,phase:time*10,
       effort:running?1:0,run:0,weapon:s.weapon,side:Math.abs(Math.sin(yaw)),front:Math.cos(yaw),
       blink:time%4>3.88})
-    g.putImageData(bg,0,0)
+    art.putImageData(bg,0,0)
     pixels.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(sheet.texture.image.data.buffer),112,96),0,0)
-    g.save()
-    if(dir>4){g.translate(112,0);g.scale(-1,1)}
-    g.drawImage(pixels,0,13)
-    g.restore()
+    art.save()
+    if(dir>4){art.translate(112,0);art.scale(-1,1)}
+    art.drawImage(pixels,0,13)
+    art.restore()
+    if(detail)g.drawImage(image,-36,-21)
+    else g.drawImage(image,0,0)
   }
   function redraw(){
     const suit=resolveLook(ctx,draft)
@@ -158,7 +175,7 @@ export function createTailor(ctx,root,s) {
   $('#rh-random').onclick=()=>{if(!busy){draft=groups.map(({buttons})=>Math.floor(Math.random()*buttons.length)).join('');redraw()}}
   $('#rh-undo').onclick=()=>{if(!busy)d.close()}
   d.oncancel=e=>{if(busy)e.preventDefault()}
-  d.onclose=()=>{clearInterval(timer);save=null}
+  d.onclose=()=>{if(!d.open){clearInterval(timer);save=null}}
   $('#rh-sew').onclick=async()=>{
     if(busy)return
     const alias=name.value.trim().replace(/\s+/g,' ')
@@ -178,6 +195,11 @@ export function createTailor(ctx,root,s) {
       if(e.code==='Enter'){e.preventDefault();$('#rh-sew').click()}
       return
     }
+    if(e.code==='KeyZ'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      e.preventDefault()
+      if(!e.repeat)zoom(!detail)
+      return
+    }
     const i=Number(e.target.dataset.choice)
     const dx=+(e.key==='ArrowRight')-+(e.key==='ArrowLeft'),dy=+(e.key==='ArrowDown')-+(e.key==='ArrowUp')
     if(!Number.isInteger(i)||!(dx||dy))return
@@ -188,6 +210,7 @@ export function createTailor(ctx,root,s) {
   function open(look,write,options={}){
     if(d.open)return
     draft=validLook(look)?look:defaultLook
+    clearInterval(timer)
     start=performance.now()
     dir=1;running=false;save=write
     $('.rt-name').hidden=options.name===undefined
@@ -197,6 +220,7 @@ export function createTailor(ctx,root,s) {
     help=options.help??'Apply this look to your keeper.'
     $('p').textContent=help
     selected=0
+    zoom(false)
     redraw()
     d.showModal()
     groups[0].buttons[draft[0]].focus({preventScroll:true})
@@ -208,6 +232,7 @@ export function createTailor(ctx,root,s) {
     if(hit(0))return $('#rh-sew').click()
     if(hit(4)||hit(5))return turn(hit(5)?1:-1)
     if(hit(2))return pace()
+    if(hit(10))return zoom(!detail)
     if(hit(3))return $('#rh-random').click()
     const dy=+hit(13)-+hit(12),dx=+hit(15)-+hit(14)
     if(dx||dy){
