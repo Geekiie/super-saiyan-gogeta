@@ -66,6 +66,7 @@ test('standard gamepad navigates the picker, fights, flies and releases on disco
   state.kartInput = key => events.push('kart '+key)
   tap(4)
   tap(5)
+  tap(1)
   state.world = 'arena'
   device.buttons[7].pressed = true
   update(1 / 60)
@@ -73,5 +74,5 @@ test('standard gamepad navigates the picker, fights, flies and releases on disco
   device.connected = false
   update(1 / 60)
   assert.equal(state.gamepad, false)
-  assert.deepEqual(events, ['jump', 'fly', 'a', 'd', 'crouch', 'jump', 'kart jump', 'kart use', true, false])
+  assert.deepEqual(events, ['jump', 'fly', 'a', 'd', 'crouch', 'jump', 'kart jump', 'kart use', 'kart back', true, false])
 })

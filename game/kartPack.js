@@ -53,7 +53,7 @@ export function createPack(ctx,scene,track,pads,r,grid,drive){
     // Commit to the chosen direction even when leading or running last.
     const target=all.filter(v=>v!==k && (v.dist-k.dist)*dir>=0)
       .sort((a,b)=>dir*(a.dist-b.dist))[0]
-    p.shells.push({dist:k.dist+dir*1.7,side:k.side,dir,target:target?.slot??-1,life:5})
+    p.shells.push({owner:k.slot,dist:k.dist+dir*1.7,side:k.side,dir,target:target?.slot??-1,life:5})
   }
   function chase(s,all,dt){
     const target=all.find(k=>k.slot===s.target)
@@ -116,7 +116,18 @@ export function createPack(ctx,scene,track,pads,r,grid,drive){
       if(Array.isArray(data.cool)&&data.cool.length===boxes.length&&data.cool.every(Number.isFinite))p.cool=data.cool
       if(Array.isArray(data.mines))p.mines=data.mines.filter(m=>validPoint(m)&&Number.isFinite(m.life)).slice(0,12)
       if(Array.isArray(data.pulses))p.pulses=data.pulses.filter(a=>validPoint(a)&&Number.isFinite(a.age)&&Number.isFinite(a.radius)).slice(0,6)
-      if(Array.isArray(data.shells))p.shells=data.shells.filter(s=>validPoint(s)&&Math.abs(s.dir)===1&&Number.isFinite(s.life)).slice(0,8).map(s=>({...s}))
+      if(Array.isArray(data.shells)) {
+        // The relay sees the guest's kart a few frames behind. Preserve the
+        // launch offset and never rewind a projectile on a late packet.
+        const previous=p.shells
+        p.shells=data.shells.filter(s=>validPoint(s)&&Math.abs(s.dir)===1&&Number.isFinite(s.life)).slice(0,8).map(s=>{
+          const old=previous.find(v=>v.owner===s.owner && v.dir===s.dir && Math.abs(v.life-s.life)<.45 && v.target===s.target)
+          let progress=s.dir*s.dist
+          if(old)progress=Math.max(progress,old.dist*s.dir)
+          if(s.owner===slot && s.dir===1)progress=Math.max(progress,r.me.dist+1.7)
+          return {...s,dist:progress*s.dir}
+        })
+      }
       if(Array.isArray(data.human)&&Array.isArray(data.human[0])&&Array.isArray(data.human[1])){
         sync(r.me,data.human[slot]);sync(r.peer,data.human[1-slot])
       }

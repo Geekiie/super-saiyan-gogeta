@@ -290,6 +290,11 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       b.send(use)
       assert.deepEqual(await b.read('kartExtras'), extras)
       assert.deepEqual(await a.read('kartUse'), use)
+      // Legacy and forward requests retain their original wire format.
+      for (const back of [true, false, 'true']) {
+        b.send({ ...use, back })
+        assert.deepEqual(await a.read('kartUse'), back === true ? { ...use, back: true } : use)
+      }
       const data = { start, dist: 17.5, speed: 22.25, angle: -.2, side: 1, steer: .5, drift: true, boost: false }
       for (const bad of [{ start: 0 }, { side: -10 }, { drift: 1 }, { speed: 81 }]) {
         a.send({ type: 'kart', data: { ...data, ...bad } })
