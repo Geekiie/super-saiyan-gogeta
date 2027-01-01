@@ -1,9 +1,28 @@
 import { DurableObject } from 'cloudflare:workers'
+import { profiles, kiCost, recharge } from '../game/blasts.js'
 
 const allowed = /^(?:null|https:\/\/geekiie\.github\.io|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/
-const beams = new Set(['kame', 'galick', 'masenko'])
-const moves = new Set([...beams, 'ki', 'punch'])
+const moves = new Set(Object.keys(profiles))
+const beams = new Set([...moves].filter(kind => kind !== 'ki' && kind !== 'punch'))
 const duration = 5000
+
+// Project regeneration when a balance is needed. No per-frame writes or
+// recurring alarms are necessary while a player is waiting for Ki.
+function balance(p, now) {
+  if (!p || p.ki == null) return 100
+  return Math.min(100, recharge(p.ki, Math.max(0, now - p.regenAt) / 1000))
+}
+
+function afford(p, kind, level, now, spend) {
+  const cost = kiCost(kind, level)
+  const available = balance(p, now)
+  if (cost > available) return false
+  if (spend && cost > 0) {
+    p.ki = available - cost
+    p.regenAt = now + 1000
+  }
+  return true
+}
 
 export default {
   fetch(request, env) {
@@ -27,7 +46,8 @@ function readPose(input) {
 
 // Compare the two rays where they cross the plane halfway between the
 // fighters. This also handles collinear beams and vertically separated pilots.
-function opposed(a, b) {
+function meetingTime(first, second) {
+  const a = first.pose, b = second.pose
   const dx = b.x-a.x, dy = b.y-a.y, dz = b.z-a.z
   const distance = Math.hypot(dx, dy, dz)
   if (distance < .1 || distance > 50) return false
@@ -39,7 +59,9 @@ function opposed(a, b) {
   }
   const u = ray(a, 1), v = ray(b, -1)
   if (!u || !v || u.x*v.x + u.y*v.y + u.z*v.z > -.3) return false
-  return Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) <= 1.2
+  if (Math.hypot(dx + v.x*v.t - u.x*u.t, dy + v.y*v.t - u.y*u.t, dz + v.z*v.t - u.z*u.t) > 1.2) return false
+  const arrival = (p, length) => (p.beam.firedAt ?? p.attackAt) + 100 + 1000 * length / profiles[p.kind].speed
+  return Math.ceil(Math.max(arrival(first, u.t), arrival(second, v.t)))
 }
 
 function send(socket, packet) {
@@ -80,6 +102,9 @@ export class Battle extends DurableObject {
     const players = [0, 1].map(slot => this.player(slot)?.deserializeAttachment())
     this.broadcast({
       type: 'health', hp: players.map(p => p?.hp ?? 100),
+      guard: players.map(p => !!p?.guard),
+      ki: players.map(p => balance(p, now)),
+      delay: players.map(p => Math.max(0, (p?.regenAt || 0) - now)),
       respawn: players.map(p => Math.max(0, (p?.respawn || 0) - now))
     })
   }
@@ -87,9 +112,14 @@ export class Battle extends DurableObject {
   damage(socket, amount, now, hit) {
     const target = socket?.deserializeAttachment()
     if (!target || target.hp === 0 || target.shield > now || !this.player(1-target.slot)) return
+    if (target.guard) {
+      amount = Math.ceil(amount / 5)
+      if (hit) hit.blocked = true
+    }
     target.hp = Math.max(0, (target.hp ?? 100) - amount)
     if (hit) send(socket, hit)
     if (!target.hp) {
+      target.guard = false
       target.respawn = now + 3500
       if (target.beam) send(this.player(1-target.slot), { type: 'stop' })
       target.beam = target.clash = null
@@ -110,13 +140,23 @@ export class Battle extends DurableObject {
       if (player?.clash) deadline = Math.min(deadline, player.clash.end)
       if (player?.respawn) deadline = Math.min(deadline, player.respawn)
     }
+    this.deadline = deadline
     if (deadline < Infinity) this.ctx.storage.setAlarm(deadline)
     else this.ctx.storage.deleteAlarm()
   }
 
   checkClash(a, b, now) {
-    if (a.hp === 0 || b?.hp === 0 || !a.beam?.firing || a.beam.expires <= now || !b?.beam?.firing || b.beam.expires <= now ||
-        !opposed(a.pose, b.pose)) return
+    if (!a?.beam?.firing || !b?.beam?.firing || a.hp === 0 || b.hp === 0 ||
+        a.beam.expires <= now || b.beam.expires <= now) return
+    const arrives = meetingTime(a, b)
+    if (!arrives || arrives >= Math.min(a.beam.expires, b.beam.expires)) return
+    if (arrives > now) {
+      if (!this.deadline || this.deadline > arrives) {
+        this.deadline = arrives
+        this.ctx.storage.setAlarm(arrives)
+      }
+      return
+    }
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
       if (!player) continue
@@ -184,7 +224,12 @@ export class Battle extends DurableObject {
       return
     }
 
-    if (msg.type === 'pose') {
+    if (msg.type === 'guard') {
+      if (typeof msg.active !== 'boolean' || (msg.active && p.beam) || !!p.guard === msg.active) return
+      p.guard = msg.active
+      socket.serializeAttachment(p)
+      this.health()
+    } else if (msg.type === 'pose') {
       const pose = readPose(msg)
       if (!pose || p.rate > now + 200) return
       p.rate = Math.max(now, p.rate) + 40
@@ -195,7 +240,11 @@ export class Battle extends DurableObject {
     } else if (msg.type === 'attack') {
       const { kind, side } = msg
       const pose = readPose(msg.pose)
-      if (!pose || !moves.has(kind) || (side !== 1 && side !== -1) || now - p.attackAt < 80) return
+      if (p.guard || !pose || !moves.has(kind) || (side !== 1 && side !== -1) || now - p.attackAt < 80) return
+      if (!afford(p, kind, 1, now, !beams.has(kind))) {
+        send(socket, { type: 'empty' })
+        return this.health()
+      }
       p.pose = pose
       p.attackAt = now
       p.kind = kind
@@ -205,16 +254,26 @@ export class Battle extends DurableObject {
       p.beam = beams.has(kind) ? { firing: false, started: now } : null
       socket.serializeAttachment(p)
       send(peer, { type: 'attack', kind, side, pose })
+      if (!p.beam && kiCost(kind, 1) > 0) this.health()
       if (p.beam || wasBeam) this.schedule()
     } else if (msg.type === 'fire' && p.beam && !p.beam.firing) {
       // A charge can be held indefinitely. The safety timeout starts at release.
       const allowed = 1 + Math.floor((now - (p.beam.started ?? now) + 150) / 500)
       const level = Number.isInteger(msg.level) ? Math.max(1, Math.min(10, allowed, msg.level)) : 1
+      if (!afford(p, p.kind, level, now, true)) {
+        p.beam = null
+        socket.serializeAttachment(p)
+        send(socket, { type: 'empty' })
+        send(peer, { type: 'stop' })
+        return this.health()
+      }
       p.beam.level = level
-      p.beam.expires = now + 6500
+      p.beam.firedAt = now
+      p.beam.expires = now + 9000
       p.beam.firing = true
       socket.serializeAttachment(p)
       send(peer, { type: 'fire', level })
+      this.health()
       this.schedule()
       this.checkClash(p, peer?.deserializeAttachment(), now)
     } else if (msg.type === 'stop' && p.beam) {
@@ -233,7 +292,7 @@ export class Battle extends DurableObject {
       p.hitAt = now
       socket.serializeAttachment(p)
       const power = p.beam?.level || 1
-      this.damage(peer, kind === 'punch' ? 12 : kind === 'ki' ? 8 : 6 + Math.floor(power / 2),
+      this.damage(peer, profiles[kind].damage + (beams.has(kind) ? Math.floor(power / 2) : 0),
         now, { type: 'hit', kind, dx, dy, dz })
     }
   }
@@ -244,6 +303,9 @@ export class Battle extends DurableObject {
       const p = socket.deserializeAttachment()
       if (p?.respawn && now >= p.respawn) {
         p.hp = 100
+        p.ki = 100
+        p.regenAt = 0
+        p.guard = false
         p.respawn = 0
         p.shield = now + 1500
         p.pose = null
@@ -260,6 +322,7 @@ export class Battle extends DurableObject {
       send(this.player(1-p.slot), { type: 'stop' })
     }
     this.schedule()
+    this.checkClash(this.player(0)?.deserializeAttachment(), this.player(1)?.deserializeAttachment(), now)
   }
 
   remove(socket) {
@@ -271,6 +334,9 @@ export class Battle extends DurableObject {
       const other = peer.deserializeAttachment()
       other.clash = other.beam = null
       other.hp = 100
+      other.ki = 100
+      other.regenAt = 0
+      other.guard = false
       other.respawn = other.shield = other.punchAt = other.kiAt = 0
       peer.serializeAttachment(other)
       send(peer, { type: 'peer', online: false })
