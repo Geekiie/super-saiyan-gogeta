@@ -343,17 +343,15 @@ function buildAnimal(T, scene,close=false) {
     const old=gait
     gait+=min(.32,distance*1.12)
     const stride=tau*gait
-    const breath=sin(t*1.83)
     const rear=ease(clamp(attack*2.4))
     const strike=ease(clamp((attack-.36)*2.15))
     const pull=sin(t*4.1)
     thorax.position.set(.014*sin(stride)*run+weave*.045*pull,
-      .702+.008*breath+.012*run*sin(stride)-.052*run+rear*.52+feint-.11*weave,
+      .702+.012*run*sin(stride)-.052*run+rear*.52+feint-.11*weave,
       .01*cos(stride)*run+.125*rear-.45*strike)
-    thorax.rotation.set(.044+.014*breath+.014*run*cos(stride)+.395*rear-.235*strike,
+    thorax.rotation.set(.044+.014*run*cos(stride)+.395*rear-.235*strike,
       .025*run*sin(stride),.019*sin(stride)*run)
-    abdomen.rotation.set(.074+.027*breath-rear*.26,.03*sin(stride-.9)*run,0)
-    abdomen.scale.set(1+.015*breath,1+.025*breath,1)
+    abdomen.rotation.set(.074-rear*.26,.03*sin(stride-.9)*run,0)
     head.rotation.set(.066+.032*sin(1.07*t)*(1-rest)+.23*rear-.13*strike-.36*weave,
       .058*sin(t*.94)*(1-strike)*(1-rest)+weave*.18*pull,.032*sin(t*.78)*(1-rest))
     for(let i=0;i<2;i++) {

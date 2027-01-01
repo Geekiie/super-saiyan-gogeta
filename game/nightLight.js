@@ -66,7 +66,7 @@ function lens(T,renderer) {
   const uniforms={
     image:{value:target.texture},zMap:{value:target.depthTexture},
     texel:{value:new T.Vector2()},clip:{value:new T.Vector2()},
-    pulse:{value:0},glitch:{value:0},danger:{value:0},clock:{value:0},detail:{value:1}
+    glitch:{value:0},danger:{value:0},clock:{value:0},detail:{value:1}
   }
   const material=new T.ShaderMaterial({
     uniforms, depthTest:false, depthWrite:false,
@@ -77,7 +77,7 @@ function lens(T,renderer) {
     fragmentShader:`
       uniform sampler2D image,zMap;
       uniform vec2 texel,clip;
-      uniform float pulse,glitch,danger,clock,detail;
+      uniform float glitch,danger,clock,detail;
       varying vec2 pos;
       float hash(vec2 p) {
         vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -122,8 +122,7 @@ function lens(T,renderer) {
         // Leave unlit corners black without crushing dimly lit detail.
         c=max(vec3(0.),c-vec3(.0005));
         float edge=smoothstep(.12,1.8,r);
-        c*=1.-edge*(.54+.32*danger+.12*pulse);
-        c.r+=edge*(danger*.026+pulse*.052);
+        c*=1.-edge*.54;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         gl_FragColor.rgb+=(noise-.5)*(.011+.016*danger+.17*glitch);
@@ -158,8 +157,6 @@ function lens(T,renderer) {
     uniforms.clock.value=t
     uniforms.danger.value=threat
     uniforms.glitch.value=glitch
-    const beat=t*1.57%1
-    uniforms.pulse.value=threat*(Math.exp(-beat*17)+.56*Math.exp(-Math.abs(beat-.22)*21))
     const previous=renderer.getRenderTarget()
     try {
       renderer.setRenderTarget(target)
@@ -215,7 +212,6 @@ export function createNightLight(T,scene,camera,renderer) {
   let stageBefore, flash=0, threat=0
   function render(dt,t,stage=0,lightOn=true,peer,danger=0) {
     if(stageBefore!==undefined && stageBefore!==stage && (stage===2 || stage===4)) flash=1
-    if(danger>.84 && threat<.55) flash=Math.max(flash,.48)
     stageBefore=stage
     flash=Math.max(0,flash-dt*2.35)
     threat+=(Math.max(0,Math.min(1,danger))-threat)*(1-Math.exp(-dt*6))

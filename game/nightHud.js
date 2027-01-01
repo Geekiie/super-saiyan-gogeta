@@ -121,12 +121,9 @@ const css = `
   .dim{color:var(--dim)}
   .amber{color:var(--amber)}
   .aqua{color:var(--cyan)}
-  .scrim,#danger,.cover{position:absolute;inset:0}
+  .scrim,.cover{position:absolute;inset:0}
   .scrim{background:radial-gradient(ellipse at 50% 48%,transparent 38%,#0003 63%,#0009 100%),
     linear-gradient(#000b,transparent 21%,transparent 76%,#000d)}
-  #danger{background:radial-gradient(ellipse at center,transparent 36%,#6314063d 66%,#b12610b0);
-    transition:opacity .2s;animation:breath 1.35s ease-in-out infinite alternate}
-  @keyframes breath{to{transform:scale(1.11)}}
   #task,#tracking,#lamp,#keys,#stealth{position:absolute}
   #task{left:var(--edge);top:var(--edge);max-width:55vw}
   .company{display:inline-flex;align-items:center;gap:.42em;text-transform:none;
@@ -197,7 +194,7 @@ const css = `
   @media(max-width:780px){#keys{gap:.64em;font-size:.88em}#lamp .tag{display:none}#sheet{padding:.8em}#zoomInfo{display:none}}
   @media(max-width:480px){#keys{max-width:77vw;flex-wrap:wrap;justify-content:end}#stealth{bottom:calc(var(--edge) + 4.6em)}}
   @media(max-height:540px){#sheet{width:min(103vh,94vw);padding:.65em;font-size:10px}.stats{margin-bottom:1em;padding:.5em}}
-  @media(prefers-reduced-motion:reduce){#danger,.ping{animation:none}}
+  @media(prefers-reduced-motion:reduce){.ping{animation:none}}
 `
 
 export function createNightHud(state, floorPlan={rooms:[],walls:[]}) {
@@ -205,7 +202,7 @@ export function createNightHud(state, floorPlan={rooms:[],walls:[]}) {
   host.hidden = true
   const root = host.attachShadow({mode:'open'})
   root.innerHTML = `<style>${css}</style>
-    <div class="scrim"></div><div id="danger"></div>
+    <div class="scrim"></div>
     <div id="normal">
       <div id="task">
         <div class="line tag"><span class="company">Wren &amp; Co.</span> · Night Shift</div>
@@ -350,7 +347,7 @@ export function createNightHud(state, floorPlan={rooms:[],walls:[]}) {
     const visible=(state.locked || state.gamepad) && !state.paused && !state.settingsOpen && !data.scaring
     show(host,visible)
     if (!visible) return
-    const {stage,elapsed,down,threat,peer,notice,prompt}=data
+    const {stage,elapsed,down,peer,notice,prompt}=data
     const won=stage>=6
     if (pad!==!!state.gamepad) {
       pad=!!state.gamepad
@@ -366,7 +363,6 @@ export function createNightHud(state, floorPlan={rooms:[],walls:[]}) {
       text(ui.bites,data.catches ?? 0)
       return
     }
-    ui.danger.style.opacity=down>0 ? '1' : String(Math.max(0,Math.min(1,threat||0)))
     if (data.map) return map(data)
     zoom=1
     center=null
