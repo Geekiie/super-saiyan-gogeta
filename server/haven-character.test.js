@@ -8,14 +8,15 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { chart } from '../game/haven/bellhart.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
+import { storyFacts } from '../game/haven/mastery.js'
 
 const describe = ({id,version,keys,duration,weapon,seed,algorithmVersion}) =>
   ({id,version,keys,duration,weapon,seed,algorithmVersion})
 const official = describe(chart)
-function play(score = chart, shift = 0) {
+function play(score = chart, shift = 0, skip = 0) {
   const judge = createJudge(score)
   if (shift != null) {
-    const edges = score.notes.flatMap(n => [[n.time,n.lane,1],[n.end ?? n.time+36,n.lane,0]])
+    const edges = score.notes.slice(skip).flatMap(n => [[n.time,n.lane,1],[n.end ?? n.time+36,n.lane,0]])
     for (const [time,lane,down] of edges.sort((a,b)=>a[0]-b[0])) {
       if (down) judge.press(lane,time+shift)
       else judge.release(lane,time+shift)
@@ -51,6 +52,7 @@ async function service(t) {
       }
       legacy() {
         this.sql.exec('DROP TABLE first_clears; DELETE FROM schema_versions WHERE version=2')
+        this.sql.exec("UPDATE codex SET record=json_remove(record,'$.fullComboClear')")
       }
       counts() {
         return this.sql.exec('SELECT enemy,awarded_at FROM first_clears').toArray()
@@ -155,7 +157,7 @@ test('Haven keeper service persists and isolates authenticated first clears', {t
     assert.deepEqual(await a.finish(attempt,replay,409),{error:'too_early'})
     await a.elapse(55000)
     const badCases = [
-      {...replay,score:1000000}, {...replay,finished:false}, {...replay,chartChecksum:'bad'},
+      {...replay,score:1000000}, {...replay,fullComboClear:true}, {...replay,finished:false}, {...replay,chartChecksum:'bad'},
       {...replay,windows:{...replay.windows,perfect:100}}, {...replay,commitMs:100},
       {...replay,graceMs:80},{...replay,time:54000}, {...replay,modifiers:['warp']},
       {...replay,inputs:[[0,0,1],[50,0,1]]},{...replay,inputs:[[-6100,1,1]]},
@@ -178,7 +180,7 @@ test('Haven keeper service persists and isolates authenticated first clears', {t
     const {character} = await a.finish(attempt,play(chart,null))
     assert.equal(character.revision,2)
     assert.equal(character.skillPoints,0)
-    assert.deepEqual(character.enemies.bellhart,{seen:true,clears:0,mastery:'F',
+    assert.deepEqual(character.enemies.bellhart,{seen:true,clears:0,fullComboClear:false,mastery:'F',
       best:{score:0,accuracy:0,fullCombo:false,weapon:'longsword'}})
   })
 
@@ -197,7 +199,7 @@ test('Haven keeper service persists and isolates authenticated first clears', {t
     for (const r of results) assert.deepEqual(r.character,keeper)
     assert.equal(keeper.revision,3)
     assert.equal(keeper.skillPoints,1)
-    assert.deepEqual(keeper.enemies.bellhart,{seen:true,clears:1,mastery:'SS+',
+    assert.deepEqual(keeper.enemies.bellhart,{seen:true,clears:1,fullComboClear:true,mastery:'SS+',
       best:{score:1000000,accuracy:1,fullCombo:true,weapon:'longsword'}})
     assert.deepEqual(await a.finish(attempt,play(chart,25),409),{error:'invalid_attempt'})
     assert.deepEqual(await a.finish(attempt,{...replay,skillPoints:99},400),{error:'invalid_replay'})
@@ -214,12 +216,21 @@ test('Haven keeper service persists and isolates authenticated first clears', {t
 
   await t.test('v1 schema migration restores prior claims without changing points',async ()=>{
     const before = await a.view()
+    delete before.enemies.bellhart.fullComboClear
     await a.legacy()
     await b.legacy()
     await restart()
-    assert.deepEqual(await a.view(),before)
+    const restored=await a.view()
+    assert.deepEqual(restored,before)
+    assert.deepEqual(storyFacts(restored.enemies.bellhart),{freed:true,crossing:true})
     assert.deepEqual(await a.counts(),[{enemy:'bellhart',awarded_at:null}])
     assert.deepEqual(await b.counts(),[])
+    const next=await a.start()
+    await a.elapse(60000)
+    const {character}=await a.finish(next,play(chart,null))
+    assert.equal(character.enemies.bellhart.fullComboClear,true)
+    assert.equal(character.enemies.bellhart.clears,1)
+    assert.equal(character.skillPoints,1)
   })
 
   await t.test('seeded weapons share a codex claim, a new account has its own',async ()=>{
@@ -238,5 +249,44 @@ test('Haven keeper service persists and isolates authenticated first clears', {t
     assert.equal(character.enemies.bellhart.clears,1)
     assert.equal(character.skillPoints,1)
     assert.equal((await a.view()).enemies.bellhart.clears,4)
+  })
+
+  await t.test('a lower-scoring seeded clear earns the print once, retaining the best and one skill point',async ()=>{
+    const keeper=seat()
+    await keeper.create()
+    const first=await keeper.start()
+    await keeper.elapse(60000)
+    const {character:rescue}=await keeper.finish(first,play(chart,0,1))
+    const prior=rescue.enemies.bellhart
+    assert.equal(rescue.skillPoints,1)
+    assert.equal(prior.best.fullCombo,false)
+    assert.deepEqual(storyFacts(prior),{freed:true,crossing:false})
+
+    const hammer=arrange(chart,{weapon:'hammer',seed:123})
+    const failed=await keeper.start(hammer)
+    await keeper.elapse(60000)
+    const {character:escape}=await keeper.finish(failed,play(hammer,80))
+    assert.equal(escape.enemies.bellhart.fullComboClear,false)
+    assert.equal(escape.enemies.bellhart.clears,1)
+
+    const second=await keeper.start(hammer),replay=play(hammer,35)
+    await keeper.elapse(60000)
+    const {character:print}=await keeper.finish(second,replay)
+    assert.equal(print.enemies.bellhart.clears,2)
+    assert.equal(print.enemies.bellhart.fullComboClear,true)
+    assert.deepEqual(print.enemies.bellhart.best,prior.best)
+    assert.equal(print.enemies.bellhart.mastery,prior.mastery)
+    assert.equal(print.skillPoints,1)
+    assert.equal((await keeper.counts()).length,1)
+    assert.deepEqual((await keeper.finish(second,replay)).character,print)
+    await restart()
+    assert.deepEqual(await keeper.view(),print)
+    assert.deepEqual((await keeper.finish(second,replay)).character,print)
+    const last=await keeper.start()
+    await keeper.elapse(60000)
+    const {character:miss}=await keeper.finish(last,play(chart,null))
+    assert.deepEqual(storyFacts(miss.enemies.bellhart),{freed:true,crossing:true})
+    assert.equal(miss.enemies.bellhart.clears,2)
+    assert.equal(miss.skillPoints,1)
   })
 })

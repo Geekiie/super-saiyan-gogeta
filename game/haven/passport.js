@@ -386,6 +386,6 @@ export function createPassport(ctx,root,{changed}={}) {
     if (!busy && !dialog.open && Date.now()-lastCheck>60000) refresh()
   },{signal:events.signal})
   refresh()
-  return {open,pad,dispose,refresh,get isOpen(){return dialog.open},get account(){return account},
+  return {open,pad,dispose,refresh,get restoring(){return !sessionKey},get isOpen(){return dialog.open},get account(){return account},
     get character(){return character}}
 }

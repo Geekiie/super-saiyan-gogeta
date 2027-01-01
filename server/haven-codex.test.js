@@ -7,7 +7,7 @@ import {arrange,weapons} from '../game/haven/quantum.js'
 import {readCodex} from '../game/haven/codex.js'
 import * as mastery from '../game/haven/mastery.js'
 
-const {advance}=mastery
+const {advance,storyFacts}=mastery
 const snapshot=bellhart=>({enemies:{bellhart}})
 function result(song,delay=0,drop=0) {
   const judge=createJudge(song)
@@ -24,7 +24,7 @@ function result(song,delay=0,drop=0) {
 test('Bellhart discovery requires the complete official score and an eligible live attempt',()=>{
   const saved=advance(null,result(chart))
   const missed={chart,stats:createJudge(chart).finish()}
-  assert.deepEqual(advance(undefined,missed),{seen:true,clears:0,mastery:'F',
+  assert.deepEqual(advance(undefined,missed),{seen:true,clears:0,fullComboClear:false,mastery:'F',
     best:{weapon:'longsword',score:0,accuracy:0,fullCombo:false}})
   for (const bad of [{practice:true},{replay:true},{stats:createJudge(chart).stats},
     {chart:{...chart,local:true}},{chart:{...chart,id:'other'}},{chart:{...chart,practice:true}},
@@ -37,7 +37,7 @@ test('Bellhart discovery requires the complete official score and an eligible li
 test('Official variable duels with any weapon award the deepest leaf in one perfect performance',()=>{
   for (const song of [chart,...weapons.map(weapon=>arrange(chart,{weapon,seed:398}))]) {
     const perfect=advance(null,result(song))
-    assert.deepEqual(perfect,{seen:true,clears:1,mastery:'SS+',
+    assert.deepEqual(perfect,{seen:true,clears:1,fullComboClear:true,mastery:'SS+',
       best:{weapon:song.weapon,score:1000000,accuracy:1,fullCombo:true}})
     const next=advance(perfect,result(song,38))
     assert.equal(next.clears,2)
@@ -47,6 +47,46 @@ test('Official variable duels with any weapon award the deepest leaf in one perf
     const unranked=advance(perfect,{...result(song),practice:true})
     assert.equal(unranked,perfect)
   }
+})
+
+test('Crossing credit needs a personal full combo and a clear in the same duel',()=>{
+  const none={freed:false,crossing:false},rescue={freed:true,crossing:false}
+  const both={freed:true,crossing:true}
+  const escape=result(chart,80)
+  assert.equal(escape.stats.fullCombo,true)
+  assert.ok(escape.stats.stamina>0)
+  const failed=advance(null,{...escape,won:true,duet:{verified:true,victory:true}})
+  assert.deepEqual(storyFacts(failed),none)
+  assert.equal(failed.fullComboClear,false)
+  const rescueOnly=advance(failed,result(chart,0,1))
+  assert.deepEqual(storyFacts(rescueOnly),rescue)
+  const clean=result(arrange(chart,{weapon:'daggers',seed:7}),35)
+  assert.ok(clean.stats.score<rescueOnly.best.score)
+  for (const skip of [{replay:true},{practice:true}]) {
+    assert.equal(advance(rescueOnly,{...clean,...skip}),rescueOnly)
+  }
+  const print=advance(rescueOnly,clean)
+  assert.deepEqual(storyFacts(print),both)
+  assert.deepEqual(print.best,rescueOnly.best)
+  assert.equal(print.fullComboClear,true)
+  assert.equal(rescueOnly.fullComboClear,false)
+  assert.deepEqual(storyFacts(advance(print,escape)),both)
+})
+
+test('Earlier keeper records recover proven SS+ crossings without merging unrelated achievements',()=>{
+  const old={clears:1,mastery:'SS',best:{fullCombo:true,score:990000,accuracy:.99,weapon:'hammer'}}
+  for (const record of [undefined,null,{},...['1',0,-1,Infinity,1.5].map(clears=>
+    ({clears,mastery:'SS+',fullComboClear:true}))])
+    assert.deepEqual(storyFacts(record),{freed:false,crossing:false})
+  assert.deepEqual(storyFacts(old),{freed:true,crossing:false})
+  assert.equal(storyFacts({...old,fullComboClear:'true'}).crossing,false)
+  assert.equal(advance(old,result(chart,80)).fullComboClear,false)
+  const perfect=Object.freeze({...old,mastery:'SS+',best:{...old.best,score:1000000,accuracy:1}})
+  assert.deepEqual(storyFacts(perfect),{freed:true,crossing:true})
+  const migrated=advance(perfect,result(chart,80))
+  assert.equal(migrated.fullComboClear,true)
+  assert.deepEqual(migrated.best,perfect.best)
+  assert.equal(migrated.clears,1)
 })
 
 test('A surviving clear promotes the keeper, missed clears cap at C, and replays cannot inflate the count',()=>{

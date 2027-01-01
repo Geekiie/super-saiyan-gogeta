@@ -23,6 +23,7 @@ const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome'
   '--disable-backgrounding-occluded-windows']})
 const errors=[]
 const selections=new WeakMap()
+const passkeys=new WeakMap()
 const url=account?'http://localhost:5317/?localRooms':'http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 let server,host,patched,downloads=0,submitted=false
 const digest=text=>createHash('sha256').update(text).digest('hex')
@@ -70,8 +71,9 @@ async function open(code) {
   if (account) {
     const cdp=await page.context().newCDPSession(page)
     await cdp.send('WebAuthn.enable')
-    await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
+    const {authenticatorId}=await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',
       hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}})
+    passkeys.set(page,{cdp,authenticatorId})
     page.on('response',response=>{
       const name=new URL(response.url()).pathname
       if (!name.startsWith('/haven/')) return
@@ -116,6 +118,39 @@ async function open(code) {
   await page.evaluate(()=>document.exitPointerLock())
   await page.waitForSelector('#haven-world')
   return page
+}
+async function inspectKeepsake(p,earned) {
+  await p.click('#rh-explore')
+  await p.click('#rh-journal')
+  await p.waitForSelector('.rh-journal')
+  const journal=await p.locator('.rh-journal').textContent()
+  assert.equal(journal.includes('The crossing'),earned)
+  assert.equal(journal.includes('The Bellhart sprang free'),earned)
+  assert.equal(journal.includes('saved to your keeper'),earned)
+  await shot(p,earned?'print':'signed-out')
+  await p.click('.rh-journal .rh-close')
+  await p.click('#rh-return')
+}
+async function verifyFreshProfile(p) {
+  // Simulate the same resident credential on a clean browser. No cookies,
+  // storage or character data are copied between the two test contexts.
+  const {cdp,authenticatorId}=passkeys.get(p)
+  const {credentials}=await cdp.send('WebAuthn.getCredentials',{authenticatorId})
+  assert.equal(credentials.length,1)
+  const other=await open()
+  try {
+    const fixture=passkeys.get(other)
+    await fixture.cdp.send('WebAuthn.addCredential',{authenticatorId:fixture.authenticatorId,credential:credentials[0]})
+    await other.click('#haven-world')
+    await other.click('#rh-return')
+    await other.click('#rh-passport')
+    await other.click('#rh-signin')
+    await other.waitForSelector('[data-rp=keeper]')
+    await other.waitForFunction(()=>/1 skill point/i.test(document.querySelector('.rp-details').textContent))
+    await other.click('.rp-close')
+    await inspectKeepsake(other,true)
+    console.log('Clean browser restored the Halfpenny print and rescue.')
+  } finally { await other.context().close() }
 }
 async function loadSong(p) {
   const recording=JSON.parse(readFileSync('game/haven/music/bellhart.json','utf8'))
@@ -174,7 +209,7 @@ async function play(p,number){
   await p.waitForFunction(()=>window.elapsed()>860)
   const lanes=await p.locator('canvas[aria-label^="Rhythm lanes"]:visible').boundingBox()
   const {width,height}=p.viewportSize()
-  assert.ok(Math.abs(lanes.x-width*.07825)<1 && Math.abs(lanes.width-width*.2835)<1)
+  assert.ok(Math.abs(lanes.x-width*.117375)<1 && Math.abs(lanes.width-width*.2835)<1)
   assert.ok(Math.abs(lanes.height-height*.92)<1)
   console.log('Note field',lanes)
   if (!number) {
@@ -321,6 +356,8 @@ try {
     await p.click('#rh-signout')
     await p.waitForSelector('#rh-signin')
     await p.click('.rp-close')
+    await inspectKeepsake(p,false)
+    await verifyFreshProfile(p)
   }
   if (!quick && !imported && !mixed) await p.waitForSelector('#rh-best')
   if (!duet) {

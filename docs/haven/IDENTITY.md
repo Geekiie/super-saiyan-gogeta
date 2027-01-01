@@ -49,6 +49,12 @@ node --test server/haven-account.test.js
 
 In the separate timed cleanup check, a registration was left unfinished for 158 seconds. Submitting the old transaction to the Worker returned HTTP 401 with `ceremony_expired`. After shutdown the test database had no pending transactions or throttle records. The combined account, character and passport suite passed 13 checks with `HAVEN_BROWSER_PASSPORT=1` and `HAVEN_BROWSER_ACCOUNTS=1`. These runs used software authenticators on loopback.
 
+## What the journal restores
+
+The [chapter binding](../../game/haven/chapters.js) selects a separate local book for each keeper ID. Existing nickname keys belong to guests. A verified personal rescue or full-combo clear follows the returning keeper. For older records, an SS+ mastery proves both conditions occurred in one performance. A full combo recorded as the best attempt is insufficient because the hart might have escaped. Team rescue can advance the local narrative without granting personal credit. These story flags never authorize competitive rewards.
+
+A live install saves the latest accepted character revision even when the story flags stay the same. A reply to a replaced view cannot replace the new book. An attempt begun while the register is reconnecting can use its previous account ID as an expectation. The Worker still verifies the session on both requests. No identity data crosses the game socket.
+
 ## Before production
 
 Establish a dedicated first-party HTTPS origin and its own storage namespace. Keep passkey registration, sign-in and gameplay behind that origin. Block cross-origin framing, review the live update trust boundary, harden request throttling and audit retention and deletion procedures. Treat the development machine and its other localhost services as trusted. Cookies do not isolate ports. Do not allow arbitrary third-party content on this identity origin.

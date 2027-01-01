@@ -32,26 +32,33 @@ function loadGuest(name,mastery) {
   try {
     const raw = localStorage.getItem(guest.key)
     if (!raw || raw.length > 2048) return guest
-    const {seen,clears,mastery:grade,best} = JSON.parse(raw)
+    const {seen,clears,mastery:grade,best,fullComboClear} = JSON.parse(raw)
     if (seen === true && Number.isSafeInteger(clears) && clears >= 0 &&
         mastery.grades.includes(grade) && Number.isFinite(best.accuracy) &&
         best.accuracy >= 0 && best.accuracy <= 1 && best.score === Math.round(best.accuracy*1e6) &&
         typeof best.fullCombo === 'boolean' && ['longsword','daggers','hammer'].includes(best.weapon)) {
       const {score,accuracy,fullCombo,weapon} = best
-      guest.entry = {seen,clears,mastery:grade,best:{score,accuracy,fullCombo,weapon}}
+      guest.entry = {seen,clears,mastery:grade,best:{score,accuracy,fullCombo,weapon},
+        fullComboClear:mastery.storyFacts({clears,mastery:grade,fullComboClear}).crossing}
     }
   } catch { /* Storage may be disabled or an old record damaged. */ }
   return guest
 }
 
-export function createClaims(ctx,session,passport,{notice}={}) {
+export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   const mastery = ctx.modules['haven/mastery.js']
   const catalog=ctx.modules['haven/catalog.js']
   const official=plan=>catalog.campaignPlan(plan,catalog.opening,ctx.modules)
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
   if (shared.guest?.name !== name) shared.guest = loadGuest(name,mastery)
-  const owner = shared.owner = {passport,notice}
+  const owner = shared.owner = {passport,notice,confirmed}
+  function remember(account,character) {
+    shared.identity=account?.id && character?.id ? {accountId:account.id,id:character.id} : null
+    if (shared.confirmed?.id!==character?.id) shared.confirmed=null
+    return shared.confirmed?.revision>character?.revision?shared.confirmed:character
+  }
+  if(!passport?.restoring)remember(passport?.account,passport?.character)
   // Serialise starts with preceding finishes. A quick retry must not
   // supersede a preceding, completed performance still being saved.
   function schedule(task) {
@@ -68,8 +75,12 @@ export function createClaims(ctx,session,passport,{notice}={}) {
     shared.attempt = null
     const chart = official(plan)
     if (!chart) return
-    const accountId = passport?.account?.id
-    const keeper = passport?.character
+    // During an update, retain the previous claim binding strictly as
+    // the expected account. The Worker still checks the HttpOnly session
+    // on both requests. Never downgrade this attempt to a guest clear.
+    const prior=passport?.restoring?shared.identity:null
+    const accountId = passport?.account?.id ?? prior?.accountId
+    const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
       shared.attempt = {chart:plan.chart,guest:shared.guest}
       return
@@ -113,8 +124,11 @@ export function createClaims(ctx,session,passport,{notice}={}) {
       }
       if (!data.character || data.character.id !== run.id) return report(data.error)
       const current = shared.owner?.passport
-      if (current?.account?.id === run.accountId && current.character?.id === run.id) {
+      if (current?.restoring && shared.identity?.accountId===run.accountId && shared.identity.id===run.id) {
+        shared.confirmed=data.character
+      } else if (current?.account?.id === run.accountId && current.character?.id === run.id) {
         shared.confirmed = data.character
+        shared.owner.confirmed?.(data.character)
         if (!run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
             data.character.enemies?.bellhart?.clears === 1)
           shared.owner.notice?.('Bellhart entered in your codex · 1 skill point earned')
@@ -139,5 +153,5 @@ export function createClaims(ctx,session,passport,{notice}={}) {
   function dispose() {
     if (shared.owner === owner) shared.owner = null
   }
-  return {start,finish,get progress(){return progress()},dispose}
+  return {start,finish,remember,get progress(){return progress()},dispose}
 }

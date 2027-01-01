@@ -124,7 +124,7 @@ function createSchedule() {
 
 // Persistent fields are intentionally small. Derived objectives, inventory,
 // dialogue cursors, other players, positions and result packets are transient.
-const flags=['manifest','fareboard','lock','drowned','link','braced','assisted',
+const flags=['manifest','fareboard','lock','drowned','link','braced','assisted','tandem',
   'freed','crossing','letters','shared','crew','signed','paid','spoons','wet','solved','dog',
   'tower','mill','rumor','learned','enlisted','answered']
 function restore(saved) {
@@ -138,7 +138,7 @@ function restore(saved) {
   state.braced&&=state.link
   state.assisted&&=state.braced
   state.crossing&&=state.freed
-  state.letters&&=state.assisted||state.freed
+  state.letters&&=state.assisted||state.freed||state.tandem
   state.shared&&=state.letters
   if (state.shared && ['public','private'].includes(saved.news)) state.news=saved.news
   state.crew&&=!!state.news
@@ -157,7 +157,7 @@ const lessons=[
 ]
 const letter='“Dessa, could you measure him again? I think I’ve done the sleeves too short.”'
 const witness=s=>s.news==='public'?'Sella at the smoked eel stall':'Bram at the pear market'
-const chain=s=>s.freed||s.assisted
+const chain=s=>s.freed||s.assisted||s.tandem
 const nameKnown=s=>s.manifest||s.fareboard
 function objective(s) {
   if (s.paid) return (s.spoons||s.wet)&&!s.solved ? spoonHint(s) : 'The crew has wages. The families will decide when to sail.'
@@ -188,6 +188,7 @@ function journal(s) {
     'Paper boats leave the fish steps and float inland.',s.fare)
   if (s.fare||s.enlisted||s.lock||nameKnown(s)||s.drowned||s.link||chain(s))
     add('ticket','The twenty-fourth ticket',chain(s)?(s.freed?'The Bellhart sprang free as the link gave way.':
+      s.tandem?'We struck the chain together and the Bellhart sprang free.':
       'Dessa took the strain while I struck the last note.'):objective(s),chain(s))
   if (chain(s)) add('flour','An answer in flour',s.news?
     (s.news==='public'?'I rang the public bell. The fund froze and the crews came.':
@@ -506,7 +507,11 @@ function consequence(s,result) {
       !chart.phrases.every((p,i)=>p?.start===phraseStarts[i])||
       chart.notes.length!==chart.phrases.reduce((n,p)=>n+p.count,0)) return
   const victory=duet?.verified===true ? duet.victory===true : won===true&&stats.stamina===0
-  if (victory && stats.hp>0) return {freed:true,crossing:s.crossing||stats.fullCombo===true}
+  // The print records the ferry the keepers actually saw at the end of
+  // the fight. A duet calls it only when both parts are unbroken.
+  const crossed=stats.fullCombo===true && (!duet?.verified ||
+    (duet.personal?.fullCombo===true && duet.partner?.fullCombo===true))
+  if (victory && stats.hp>0) return {freed:true,crossing:s.crossing||crossed}
   if (chain(s)) return
   return stats.hp>0 ? {link:true} : {drowned:true}
 }
@@ -542,8 +547,12 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
     if (choice.action) onAction?.(...choice.action)
     return choice.next?open(id,choice.next):null
   }
-  function encounter(result) {
-    const changed=apply(consequence(state,result),{type:'encounter',song:'bellhart'})
+  function encounter(result,registered=false) {
+    let next=consequence(state,result)
+    // The keeper's personal clear and print arrive via the verified journal.
+    // The team can still continue the local story after an assisted rescue.
+    if (registered && next?.freed) next=result.duet?.verified && result.duet.victory?{tandem:true}:null
+    const changed=apply(next,{type:'encounter',song:'bellhart'})
     if (changed) close()
     return changed
   }

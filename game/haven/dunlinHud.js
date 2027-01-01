@@ -79,7 +79,9 @@ export function createDunlinHud(ctx,root,story,actions) {
     rows($('.rh-entries'),story.journal())
     rows($('.rh-items'),story.inventory())
     if (!$('.rh-items').childElementCount) $('.rh-items').append(element('p','Nothing yet.'))
-    $('.rh-storage').textContent=actions.saving()?'Story saved on this device':'Storage unavailable · Session only'
+    $('.rh-storage').textContent=!actions.saving()?'Device storage unavailable · Local choices last this visit':
+      actions.registered()?'Personal clears and prints saved to your keeper · Choices saved on this device':
+      'Story saved on this device'
     $('.rh-journal .rh-close').focus({preventScroll:true})
     book.scrollTop=0
   }

@@ -5,6 +5,14 @@
 export const grades=Object.freeze(['F','D','C','B','A','S','SS','SS+'])
 export const thresholds=Object.freeze([0,.60,.70,.80,.90,.95,.98,1])
 
+// A best performance can be a full combo that left stamina on the hart.
+// Before clear history included the combo flag, only SS+ proved both
+// conditions happened in one duel. Read older records without rewriting them.
+export function storyFacts(record) {
+  const freed=Number.isSafeInteger(record?.clears) && record.clears>0
+  return {freed,crossing:freed && (record.fullComboClear===true || record.mastery==='SS+')}
+}
+
 // The editor and the rolled duelling arrangements both set chart.practice.
 // Only the attempt owner can distinguish a rehearsal from a complete duel.
 function eligible(chart,stats) {
@@ -38,5 +46,6 @@ export function advance(saved,{stats,chart,practice=false,replay=false}={}) {
       (accuracy===previous.accuracy && fullCombo && !previous.fullCombo)))
   const best=improved?{score,accuracy,fullCombo,weapon:chart.weapon}:{...previous}
   const clears=(saved?.clears??0)+(cleared?1:0)
-  return {seen:true,clears,mastery:grades[highest],best}
+  const fullComboClear=storyFacts(saved).crossing || (cleared && fullCombo)
+  return {seen:true,clears,fullComboClear,mastery:grades[highest],best}
 }

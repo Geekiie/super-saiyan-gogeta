@@ -148,6 +148,24 @@ test('Claim survives a live module replacement during both the start and finish 
   assert.equal(store.size,0)
 })
 
+test('An install during passport restoration retains the expected keeper without writing guest data',async t=>{
+  const {mount,portal,calls,saved,store} = game(t)
+  const session={activeKeeper:portal.character}
+  mount(session,portal).dispose()
+  const fresh={restoring:true,account:null,character:null,refresh(){}}
+  const active=mount(session,fresh)
+  await active.start({chart})
+  await active.finish(...perform(chart))
+  assert.deepEqual(calls.map(c=>[c.action,c.data.accountId]),[['start','A'],['finish','A']])
+  assert.equal(store.size,0)
+  assert.equal(active.progress.authenticated,false)
+  assert.equal(active.progress.skillPoints,0)
+  assert.deepEqual(active.remember(portal.account,portal.character),saved)
+  const other={...portal.character,id:'B'}
+  assert.deepEqual(active.remember({id:'B'},other),other)
+  assert.equal(active.remember(null,null),null)
+})
+
 test('A lost response retries the identical claim before a new chart starts',async t=>{
   const {mount,portal,calls,api,saved,notices} = game(t)
   const claims = mount({},portal)

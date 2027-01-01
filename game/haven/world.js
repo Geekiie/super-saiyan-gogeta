@@ -66,12 +66,13 @@ export function createHaven(ctx) {
   const passport=ctx.localRooms && mod('passport').passportAvailable()?
     mod('passport').createPassport(ctx,root,{changed(account,character){
       signIn.textContent=character?'My keeper':account?'Create keeper':'Sign in'
+      explore.bindKeeper(claims.remember(account,character))
     }}):null
   if (passport) {
     signIn.hidden=false
     signIn.onclick=()=>passport.open()
   }
-  const claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text)})
+  const claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text),confirmed:explore.bindKeeper})
   const codex=mod('codex').createCodex(ctx,root,()=>claims.progress)
   root.querySelector('#rh-codex').onclick=()=>codex.open()
   const actors=explore.actors
@@ -266,6 +267,7 @@ export function createHaven(ctx) {
   }
   function launch(plan,at) {
     clear()
+    s.chapterOwner=explore.chapterOwner
     s.ending=false
     s.finalPose=false
     s.retake=null
@@ -340,7 +342,7 @@ export function createHaven(ctx) {
     phase('results')
     const outcome=await s.record
     if (s.judge!==judge || s.phase!=='results') return
-    s.result={chart,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
+    s.result={chart,chapterOwner:s.chapterOwner,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
       won:judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
       pans:s.plan.pans,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}

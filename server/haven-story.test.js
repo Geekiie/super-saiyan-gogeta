@@ -210,6 +210,20 @@ test('Official arrangements work directly and only a verified duet verdict chang
   assert.equal(team.snapshot().freed,false)
 })
 
+test('A joint rescue earns the print only when the two keepers call the ferry together',()=>{
+  const q=createDunlinQuest(), duet={verified:true,victory:true,personal:{fullCombo:true},partner:{fullCombo:false}}
+  const run=performance()
+  q.encounter({...run,duet})
+  assert.equal(q.snapshot().freed,true)
+  assert.equal(q.snapshot().crossing,false)
+  duet.partner.fullCombo=true
+  q.encounter({...run,duet})
+  assert.equal(q.snapshot().crossing,true)
+  duet.personal.fullCombo=false
+  q.encounter({...run,duet})
+  assert.equal(q.snapshot().crossing,true)
+})
+
 test('Out-of-scope results, incomplete attempts and stale choices leave the journal alone',()=>{
   const q=createDunlinQuest()
   const before=q.snapshot(), full=performance(), short=rehearsal(0)

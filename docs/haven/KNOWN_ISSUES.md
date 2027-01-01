@@ -7,7 +7,7 @@
 - The [content inventory](CONTENT_DATABASE.md) is far below the master targets. The first encounter and first settlement must reach a strong standard before expanding production.
 - No authorized catalog of familiar osu! recordings was provided. Private files are not release assets. Source masters remain in ignored local storage.
 - Hardware latency, real network conditions, accessibility and human enjoyment have not been established. Timing simulations do not answer these questions.
-- Quest decisions and keepsakes are browser-local per nickname. The register covers personal combat progression. The current keeper has one credential and one active claim. No tradable items, cross-device story synchronization or account recovery are available.
+- Quest choices, the map and most keepsakes stay on this browser under the keeper ID or guest nickname. A registered keeper can restore the personal rescue and full-combo print from verified clears. An older server record without a full-combo flag needs SS+ or a new full-combo clear to unlock the print. The current keeper has one credential and one active claim. Tradable items, complete cross-device story synchronization and account recovery are pending.
 
 ## Encounter follow-up
 

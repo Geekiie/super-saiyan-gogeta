@@ -18,27 +18,18 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const mod=name=>modules['haven/'+name+'.js']
   const name=state.self.name||state.name||'Guest'
   const journey=s.journey??={zone:'dunlin',pos:null}
-  const unsaved=new Set()
-  function chapter(id) {
-    const key='haven.'+id+'.1.'+name
-    if (!journey[id]) {
-      try { journey[id]=JSON.parse(localStorage.getItem(key)) }
-      catch { unsaved.add(id) }
-    }
-    return {saved:journey[id],onSave(snapshot) {
-      journey[id]=snapshot
-      try { localStorage.setItem(key,JSON.stringify(snapshot));unsaved.delete(id) }
-      catch { unsaved.add(id) }
-    }}
-  }
-  const town=mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction})
+  const books=mod('chapters').createChapters(s,name,mod('mastery'))
+  const {chapter}=books
+  const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction})
+  let town=openTown()
   let signal=0,signalAt=-Infinity,kilns,bells
-  const wood=mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){
+  const openWood=()=>mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){
     signal=n
     signalAt=Math.max(signalAt+1,performance.now())
     bells??=ctx.sfx.bank('haven')
     bells.play('shipbell',{rate:[0,.68,1,1.4][n],gain:.64*settings.effects})
   }})
+  let wood=openWood()
   const current=()=>journey.zone==='alder'?wood:town
   const both=fn=>[current(),current()===town?wood:town].flatMap(c=>c[fn]())
   const story={
@@ -48,15 +39,32 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     journal:()=>both('journal'),inventory:()=>both('inventory')
   }
   const stages=new Map(),keys=new Set()
-  const folio=mod('folio')?.createFolio?.(ctx,root,chapter('map'))
-  const echo=mod('echo').createEcho(ctx,root,town.answer)
+  const openFolio=()=>mod('folio')?.createFolio?.(ctx,root,chapter('map'))
+  let folio=openFolio()
+  const echo=mod('echo').createEcho(ctx,root,()=>town.answer())
   const camera=mod('fieldCamera')
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
   let duellists,route,returnAge=99,canWatch=false
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
-    interact,journal,return:shortcut,map:folio&&openMap,saving:()=>!unsaved.size})
+    interact,journal,return:shortcut,map:folio&&openMap,saving:()=>books.saved,registered:()=>books.registered})
+  function bindKeeper(character) {
+    const change=books.bind(character)
+    if(!change)return
+    const reopen=hud.reading && change==='progress'
+    hud.close()
+    town=openTown()
+    if(change==='switch'){
+      echo.close()
+      folio?.dispose()
+      folio=openFolio()
+      wood=openWood()
+      signalAt=-Infinity
+      if(journey.zone==='resonator' && !town.snapshot().solved)goto('dunlin',journey.outside)
+    }
+    if(reopen)hud.journal()
+  }
   function openMap() {
     if (!folio || !shown || state.paused) return
     release()
@@ -300,8 +308,9 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     echo.dispose()
     hud.dispose()
   }
-  return {show,receive,key:keyEvent,pad,release,frame,dispose,encounter:town.encounter,actors:duellists,
-    get mapOpen(){return !!folio?.isOpen},teach,nextLesson:town.nextLesson,
+  return {show,receive,key:keyEvent,pad,release,frame,dispose,actors:duellists,
+    bindKeeper,encounter:result=>books.encounter(town,result),get chapterOwner(){return books.owner},
+    get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
     interrupt:echo.interrupt,
     enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},
     get pans(){return stage.practice},walkToPans,
