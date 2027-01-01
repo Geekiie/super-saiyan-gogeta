@@ -50,6 +50,12 @@ function windowSeat(canvas) {
   return g.getImageData(0,0,W,H)
 }
 
+export const guardFrame={width:128,height:126,x:54,y:113}
+export function drawGuard(raster,rig,heads,weapon,t){
+  raster.draw(rig.drawKeeper,{heads,t,weapon,lean:2,drop:1.25*Math.sin(3.5*t),
+    step:0,wake:0,arm:0,reach:49,fall:0,footTravel:0,stride:weapon==='daggers'?36:30,
+    blink:t%4>3.88,angle:rig.restingAngle(weapon,t)})
+}
 export function createTailor(ctx,root,s) {
   const mod=k=>ctx.modules['haven/'+k+'.js']
   const {resolveLook,validLook,swatches,cuts,defaultLook}=mod('appearance')
@@ -96,8 +102,8 @@ export function createTailor(ctx,root,s) {
   let detail=false,fighting=false,weapon=0,mirror=false,battle
   function zoom(value){
     detail=value
-    canvas.width=detail?41:fighting?128:112
-    canvas.height=detail?40:fighting?126:110
+    canvas.width=detail?41:fighting?guardFrame.width:112
+    canvas.height=detail?40:fighting?guardFrame.height:110
     g.imageSmoothingEnabled=false
     lens.setAttribute('aria-pressed',String(value))
     lens.querySelector('span').textContent=value?'Full body':'Close-up'
@@ -140,16 +146,14 @@ export function createTailor(ctx,root,s) {
   function paint() {
     const time=ctx.state.settings.haven.reduceMotion?(running?.16:0):(performance.now()-start)*.001
     if(fighting){
-      const grip=weapons[weapon]
-      battle.draw(rig.drawKeeper,{heads:face,t:time,weapon:grip,lean:2,drop:1.25*Math.sin(3.5*time),
-        step:0,wake:0,arm:0,reach:49,fall:0,footTravel:0,stride:grip==='daggers'?36:30,
-        blink:time%4>3.88,angle:rig.restingAngle(grip,time)})
-      pixels.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(battle.texture.image.data.buffer),128,126),0,0)
+      drawGuard(battle,rig,face,weapons[weapon],time)
+      const {width,height}=guardFrame
+      pixels.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(battle.texture.image.data.buffer),width,height),0,0)
       art.putImageData(bg,0,0)
       g.save()
       if(mirror){g.translate(canvas.width,0);g.scale(-1,1)}
       if(detail)g.translate(-38,-32)
-      g.drawImage(image,0,0,112,110,0,0,128,126)
+      g.drawImage(image,0,0,112,110,0,0,width,height)
       g.drawImage(pixels,0,0)
       g.restore()
       return
@@ -171,8 +175,9 @@ export function createTailor(ctx,root,s) {
     const suit=resolveLook(ctx,draft)
     if(!sheet){
       sheet=mod('spriteRaster').createRaster(ctx.THREE,112,96,56,86,suit.palette)
-      battle=mod('spriteRaster').createRaster(ctx.THREE,128,126,54,113,suit.palette)
-      pixels=document.createElement('canvas');pixels.width=128;pixels.height=126
+      const {width,height,x,y}=guardFrame
+      battle=mod('spriteRaster').createRaster(ctx.THREE,width,height,x,y,suit.palette)
+      pixels=document.createElement('canvas');pixels.width=width;pixels.height=height
     }else {sheet.recolor(suit.palette);battle.recolor(suit.palette)}
     face=suit.heads
     d.dataset.look=draft
