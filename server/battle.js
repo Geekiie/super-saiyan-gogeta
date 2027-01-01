@@ -36,9 +36,10 @@ export default {
   }
 }
 
-function readPose(input) {
+function readPose(input, night=false) {
   const { x, y, z, yaw, pitch, speed, grounded, flying } = input || {}
-  if (![x,y,z,yaw,pitch,speed].every(Number.isFinite) || x*x + z*z > 324 || y < 0 || y > 20 ||
+  if (![x,y,z,yaw,pitch,speed].every(Number.isFinite) ||
+      (night ? Math.abs(x)>36 || Math.abs(z)>24 : x*x+z*z>324) || y < 0 || y > 20 ||
       Math.abs(yaw) > 6.284 || Math.abs(pitch) > 1.571 || speed < 0 || speed > 30 ||
       typeof grounded !== 'boolean' || typeof flying !== 'boolean') return null
   return { x, y, z, yaw, pitch, speed, grounded, flying }
@@ -91,7 +92,9 @@ function readKart(data) {
       dist < 0 || dist > 10000 || Math.abs(side) > 9 || speed < 0 || speed > 80 ||
       Math.abs(angle) > 2 || Math.abs(steer) > 1 ||
       typeof drift !== 'boolean' || typeof boost !== 'boolean') return null
-  return { start, dist, side, speed, angle, steer, drift, boost }
+  const packet={ start, dist, side, speed, angle, steer, drift, boost }
+  if (Number.isFinite(data.air) && data.air>=0 && data.air<=10) packet.air=data.air
+  return packet
 }
 
 export class Battle extends DurableObject {
@@ -355,7 +358,7 @@ export class Battle extends DurableObject {
       socket.serializeAttachment(p)
       this.health()
     } else if (msg.type === 'pose') {
-      const pose = readPose(msg)
+      const pose = readPose(msg,p.world==='night')
       if (!pose || p.rate > now + 200) return
       p.rate = Math.max(now, p.rate) + 40
       p.pose = pose
