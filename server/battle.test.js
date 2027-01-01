@@ -210,6 +210,10 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       a.send({ type: 'night', data: { tooLarge: '界'.repeat(800) } })
       a.send(snapshot)
       assert.deepEqual(await b.read('night'), snapshot)
+      const warehouse = {type:'pose', ...home, x:-31, z:-18}
+      a.send({...warehouse,x:-37})
+      a.send(warehouse)
+      assert.deepEqual(await b.read('pose'),warehouse)
       a.send({ type: 'pose', ...home })
       assert.deepEqual(await b.read('pose'), { type: 'pose', ...home })
       a.send({ type: 'syncHealth' })
@@ -292,6 +296,9 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       }
       a.send({ type: 'kart', data })
       assert.deepEqual(await b.read('kart'), { type: 'kart', data })
+      const jump = {type:'kart',data:{...data,air:1.3}}
+      a.send(jump)
+      assert.deepEqual(await b.read('kart'),jump)
       b.send({ type: 'kartFinish', start: start - 1 })
       b.send({ type: 'kartFinish', start, winner: 2 })
       b.send({ type: 'kartFinish', start })

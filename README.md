@@ -2,7 +2,7 @@
 
 [Play in your browser](https://geekiie.github.io/super-saiyan-gogeta/) · [Download the game](https://github.com/Geekiie/super-saiyan-gogeta/releases/download/play/Super-Saiyan-Gogeta.html)
 
-Two friends, one lobby and three worlds. Fight in **Gogeta**, take the late shift together at **Relay 09** or race go-karts at **Sunbreak GP**. Open the pause menu and pick a world to move both players together.
+Two friends, one lobby and three worlds. Fight in **Gogeta**, take the late shift together at **Wren & Co.** or race go-karts at **Sunbreak GP**. Open the pause menu and pick a world to move both players together.
 
 ## Play together
 
@@ -43,20 +43,23 @@ Aim at each other and release before either beam lands. Higher charge levels and
 
 ## Night Shift
 
-Open **Esc → Night Shift**. Clock in at Arrivals, check the security camera and figure out how to open the airlock. Both crew members can operate equipment and share progress. Sprinting draws attention. Use corners to break line of sight. Get close to a downed partner and use the interact button to revive them. Bring everyone to Discharge to escape.
+Open **Esc → Night Shift**. Clock in at Reception. Use your flashlight to read the wall signs and find the Security safe room. Rewind the CCTV and watch the six-second recording. The hunt starts after the clip ends. Either player can operate equipment, and you share progress. Meet at the elevator to escape.
+
+Check the ceilings and watch for silk in doorways. The spider searches your general area. Sprinting, landing a jump or breaking a web gives away your location. Crouch and break line of sight. If it spends about five seconds nearby without spotting you, it moves away to search elsewhere. Security stays safe. One bite kills you. If your partner survives, you respawn after five seconds. If everyone dies, the shift restarts at Reception.
 
 | Action | Keyboard and mouse | Standard controller |
 | --- | --- | --- |
-| Use equipment or revive | E or left click | A / Cross or RT / R2 |
+| Use equipment | E or left click | A / Cross or RT / R2 |
 | Toggle flashlight | F or right click | B / Circle or LB / L1 |
-| Check floor plan | M or Q | Y / Triangle |
+| Toggle crouch | C | X / Square |
+| Jump | Space | RB / R1 |
 | Run | Shift | LT / L2 |
 
 Use the interact button on the shift report to play again, or select **Gogeta** from the pause menu to return to the courtyard.
 
 ## Go Karts
 
-Select **Esc → Go Karts**. Hold the accelerator to ready up. When both players are ready, the three-second countdown starts. You can also drive solo. First across the line after three laps wins.
+Select **Esc → Go Karts**. Hold the accelerator to ready up. When both players are ready, the three-second countdown starts. Four CPU racers join the field even when you drive solo. First across the line after three laps wins.
 
 | Action | Keyboard | Standard controller |
 | --- | --- | --- |
@@ -64,11 +67,13 @@ Select **Esc → Go Karts**. Hold the accelerator to ready up. When both players
 | Steer | A and D or ← and → | Left stick |
 | Brake | S or ↓ | LT / L2 |
 | Drift while turning | Space | A / Cross |
+| Jump | Q | LB / L1 |
+| Use item | E | RB / R1 |
 | Nitro | Shift | X / Square |
 | Reset to the middle of the track | R | Y / Triangle |
 | Rematch | Enter | A / Cross |
 
-Hold a drift through the bend and release for a burst of speed. Draft behind the other kart to recharge nitro faster. Four boost strips on each lap let you reach 259 km/h.
+Drift through the banked bends to keep a tighter line at speed. Release the drift button for a single burst. Draft behind another kart to refill nitro faster. Six narrow boost pads change lanes across the figure eight. Drive through item boxes for a turbo, shield, pulse or mine. Jump over mines to avoid them.
 
 ## Connections
 

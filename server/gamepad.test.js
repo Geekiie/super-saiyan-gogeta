@@ -56,11 +56,22 @@ test('standard gamepad navigates the picker, fights, flies and releases on disco
   tap(5)
   assert.equal(state.pad.forward, 0)
   state.clash = null
+  state.world = 'night'
+  state.nightInput = key => events.push(key)
+  tap(2)
+  tap(5)
+  tap(3)
+  assert.equal(state.picker,false)
+  state.world = 'kart'
+  state.kartInput = key => events.push('kart '+key)
+  tap(4)
+  tap(5)
+  state.world = 'arena'
   device.buttons[7].pressed = true
   update(1 / 60)
   update(1 / 60)
   device.connected = false
   update(1 / 60)
   assert.equal(state.gamepad, false)
-  assert.deepEqual(events, ['jump', 'fly', 'a', 'd', true, false])
+  assert.deepEqual(events, ['jump', 'fly', 'a', 'd', 'crouch', 'jump', 'kart jump', 'kart use', true, false])
 })
