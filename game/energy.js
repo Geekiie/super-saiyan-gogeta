@@ -216,9 +216,11 @@ export function createEnergy(T, scene, camera) {
     zoom=Math.tan(camera.fov*PI/360)/Math.tan(PI/5)
     camera.updateWorldMatrix(true,false)
     beam(view.other,view.remote,false,view.clash)
-    beam(view.self,view.local,true,view.clash)
-    if (view.clash?.point) {
-      const p=project(view.clash.point)
+    // Only the first-person hands are camera-relative. In third person both
+    // casts start at the animated fighter's world-space hand position.
+    beam(view.self,view.local,!view.thirdPerson,view.clash)
+    const p=view.clash?.point && project(view.clash.point)
+    if (p && p.d>.04) {
       const c1=palette[view.local?.kind] ?? palette.kame
       const c2=palette[view.remote?.kind] ?? palette.galick
       const r=min(.124,max(.05,.48/p.d))*(1+.08*sin(t*46))

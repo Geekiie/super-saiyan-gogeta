@@ -42,6 +42,34 @@ export function createRuntime(ctx) {
       net.send = p => state.walkSend(p.y > 4 || p.speed > 10
         ? {...p,y:Math.min(4,p.y),speed:Math.min(10,p.speed)} : p)
     }
+    const boom = new THREE.Vector3(), focus = new THREE.Vector3()
+    let cameraFraction = 1
+    function positionCamera(view, dt) {
+      view.thirdPerson = !!state.thirdPerson && state.inRoom
+      if (!view.thirdPerson) return
+      const p = state.self
+      const locked = state.targetLock && view.other
+      const rear = locked ? 4.1 : 3.6
+      boom.set(locked ? 1.45 : .92, locked ? 1.1 : .83, rear).applyQuaternion(camera.quaternion)
+      let limit = 1
+      // Retract immediately for posts and walls, then ease back to the shoulder.
+      for (let i=1;i<=32;i++) {
+        const k=i/32, x=p.x+boom.x*k, z=p.z+boom.z*k, y=p.y+1.55+boom.y*k
+        if (world.obstacles.some(b=>y < (b.r>=.8?8.8:b.r===.45?6.1:3) &&
+            Math.hypot(b.x-x,b.z-z)<b.r+.15)) {limit=(i-1)/32; break}
+      }
+      cameraFraction = Math.min(limit, cameraFraction+dt*3)
+      if (cameraFraction < .17) { view.thirdPerson = false; return }
+      camera.position.set(p.x,p.y+1.55,p.z).addScaledVector(boom,cameraFraction)
+      camera.position.y = Math.max(.32,camera.position.y)
+      if (locked) {
+        focus.set(locked.x,locked.y+1.34,locked.z)
+      } else {
+        focus.set(0,0,-12).applyQuaternion(camera.quaternion)
+        focus.x+=p.x; focus.y+=p.y+1.55; focus.z+=p.z
+      }
+      camera.lookAt(focus)
+    }
     function frame(dt, t) {
       const aspect = innerWidth / innerHeight
       if (camera.aspect !== aspect) {
@@ -57,6 +85,7 @@ export function createRuntime(ctx) {
         state.targetLock = false
         document.dispatchEvent(new Event('combatui'))
       }
+      positionCamera(view,dt)
       const marker = document.getElementById('lock-target')
       if (marker) {
         marker.hidden = !state.targetLock || state.clash || state.picker || state.paused ||

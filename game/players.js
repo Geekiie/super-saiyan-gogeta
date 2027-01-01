@@ -161,101 +161,183 @@ export function createPlayers(T, scene, camera) {
     return wrist;
   });
 
-  // Joint origins are in metres. The remote player's local forward axis is -Z.
-  const remote = group(scene);
-  const hips = group(remote, 0, .905);
-  const torso = group(hips);
-  const head = group(torso, 0, .765, -.013);
-  const sash = group(torso, .176, .05, .04);
-  part(torso, ({ shape, band, rod }) => {
-    shape(navy, [[-.072,.202,.125],[.12,.164,.107],[.43,.295,.151],[.53,.241,.129],[.57,.095,.105]]);
-    band(skin,.54,.66,.087);
-    band(ink,.505,.588,.115);
-    band(gold,.575,.589,.116);
-    for (const s of sides) {
-      shape(primary, [[.05,.092,.134,s*.105],[.34,.106,.164,s*.177],
-        [.49,.12,.143,s*.182],[.549,.098,.116,s*.175],[.564,.055,.086,s*.16]]);
-      rod(shadow, [s*.023,.06,-.129], [s*.107,.518,-.136], .029, .045);
-      rod(edge, [s*.017,.06,-.155], [s*.103,.531,-.172], .011, .012);
-      rod(shadow, [s*.015,.067,.127], [s*.129,.52,.126], .027, .038);
-    }
-    band(ink,-.018,.102,.213,.166);
-    band(gold,.003,.023,.216,.169);
-    band(gold,.074,.084,.216,.169);
-    rod(primary,[0,.045,-.155],[0,.045,-.181],.055,.045,6);
-    rod(gold,[0,.045,-.181],[0,.045,-.19],.029,.028,4);
-  });
-  part(sash, ({ shape }) => {
-    shape(primary, [[-.42,.033,.012,.073,.194],[-.19,.057,.014,.052,.074],[0,.052,.036]]);
-    shape(gold, [[-.29,.03,.013,.129,.08],[-.16,.04,.017,.092,.05],[0,.042,.035]]);
-  });
-  part(head, ({ shape, rod, panel, band }) => {
-    shape(light, [[-.172,.044,.067,0,-.057],[-.136,.107,.106,0,-.026],[-.048,.144,.145],
-      [.079,.151,.151],[.155,.122,.133],[.185,.065,.062]], 12);
-    for (const s of sides) {
-      rod(skin,[.128*s,-.025,0],[.163*s,-.013,0],.034,.028);
-      rod(gold,[.152*s,-.03,0],[.152*s,-.064,0],.01,.013);
-      // Swept eyelids, ivory sclera, dark pupils, highlights and brows.
-      const p = (x,y,d=0) => [s*x,y,-.15 + Math.max(0,x-.038)*.56 - d];
-      panel(white,p(.012,-.002),p(.099,.02),p(.087,-.024),p(.035,-.033));
-      rod(ink,p(.051,-.009,.004),p(.051,-.009,.009),.018);
-      rod(white,p(.045,-.002,.01),p(.045,-.002,.013),.006);
-      panel(ink,p(.009,.001,.012),p(.111,.034,.012),p(.096,.015,.012),p(.016,-.006,.012));
-      panel(ink,p(.01,.018,.006),p(.084,.055,.006),p(.116,.052,.006),p(.023,.008,.006));
-      panel(skin,p(.093,-.052),p(.12,-.044),p(.078,-.078));
-    }
-    panel(skin,[0,-.024,-.149],[-.016,-.063,-.146],[.008,-.067,-.17]);
-    rod(shade,[-.029,-.099,-.139],[.033,-.093,-.14],.004);
-    shape(ink, [[-.089,.13,.064,0,.064],[.049,.165,.169],[.16,.165,.162],[.229,.085,.096]]);
-    band(primary,.06,.118,.174,.175,12);
-    band(gold,.067,.079,.176,.176,12);
-    for (const s of sides) {
-      rod(ink,[s*.124,.107,-.055],[s*.136,-.052,-.073],.047,.008,5);
-      for (let i=0; i<4; i++) {
-        const z = i*.081-.125;
-        rod(i%2 ? ink : navy, [s*.084,.14,z], [s*(.2+.024*i),.212-.044*i,z+.077],.079,.004,5);
+  function makeFighter(local) {
+    // Joint origins are in metres. Each fighter's local forward axis is -Z.
+    const remote = group(scene);
+    const hips = group(remote, 0, .905);
+    const torso = group(hips);
+    const head = group(torso, 0, .765, -.013);
+    const sash = group(torso, .176, .05, .04);
+    part(torso, ({ shape, band, rod }) => {
+      shape(navy, [[-.072,.202,.125],[.12,.164,.107],[.43,.295,.151],[.53,.241,.129],[.57,.095,.105]]);
+      band(skin,.54,.66,.087);
+      band(ink,.505,.588,.115);
+      band(gold,.575,.589,.116);
+      for (const s of sides) {
+        shape(primary, [[.05,.092,.134,s*.105],[.34,.106,.164,s*.177],
+          [.49,.12,.143,s*.182],[.549,.098,.116,s*.175],[.564,.055,.086,s*.16]]);
+        rod(shadow, [s*.023,.06,-.129], [s*.107,.518,-.136], .029, .045);
+        rod(edge, [s*.017,.06,-.155], [s*.103,.531,-.172], .011, .012);
+        rod(shadow, [s*.015,.067,.127], [s*.129,.52,.126], .027, .038);
+      }
+      band(ink,-.018,.102,.213,.166);
+      band(gold,.003,.023,.216,.169);
+      band(gold,.074,.084,.216,.169);
+      rod(primary,[0,.045,-.155],[0,.045,-.181],.055,.045,6);
+      rod(gold,[0,.045,-.181],[0,.045,-.19],.029,.028,4);
+    });
+    part(sash, ({ shape }) => {
+      shape(primary, [[-.42,.033,.012,.073,.194],[-.19,.057,.014,.052,.074],[0,.052,.036]]);
+      shape(gold, [[-.29,.03,.013,.129,.08],[-.16,.04,.017,.092,.05],[0,.042,.035]]);
+    });
+    part(head, ({ shape, rod, panel, band }) => {
+      shape(light, [[-.172,.044,.067,0,-.057],[-.136,.107,.106,0,-.026],[-.048,.144,.145],
+        [.079,.151,.151],[.155,.122,.133],[.185,.065,.062]], 12);
+      for (const s of sides) {
+        rod(skin,[.128*s,-.025,0],[.163*s,-.013,0],.034,.028);
+        rod(gold,[.152*s,-.03,0],[.152*s,-.064,0],.01,.013);
+        // Swept eyelids, ivory sclera, dark pupils, highlights and brows.
+        const p = (x,y,d=0) => [s*x,y,-.15 + Math.max(0,x-.038)*.56 - d];
+        panel(white,p(.012,-.002),p(.099,.02),p(.087,-.024),p(.035,-.033));
+        rod(ink,p(.051,-.009,.004),p(.051,-.009,.009),.018);
+        rod(white,p(.045,-.002,.01),p(.045,-.002,.013),.006);
+        panel(ink,p(.009,.001,.012),p(.111,.034,.012),p(.096,.015,.012),p(.016,-.006,.012));
+        panel(ink,p(.01,.018,.006),p(.084,.055,.006),p(.116,.052,.006),p(.023,.008,.006));
+        panel(skin,p(.093,-.052),p(.12,-.044),p(.078,-.078));
+      }
+      panel(skin,[0,-.024,-.149],[-.016,-.063,-.146],[.008,-.067,-.17]);
+      rod(shade,[-.029,-.099,-.139],[.033,-.093,-.14],.004);
+      shape(ink, [[-.089,.13,.064,0,.064],[.049,.165,.169],[.16,.165,.162],[.229,.085,.096]]);
+      band(primary,.06,.118,.174,.175,12);
+      band(gold,.067,.079,.176,.176,12);
+      for (const s of sides) {
+        rod(ink,[s*.124,.107,-.055],[s*.136,-.052,-.073],.047,.008,5);
+        for (let i=0; i<4; i++) {
+          const z = i*.081-.125;
+          rod(i%2 ? ink : navy, [s*.084,.14,z], [s*(.2+.024*i),.212-.044*i,z+.077],.079,.004,5);
+        }
+      }
+      for (let i = -2; i <= 2; i++) {
+        const x = .053*i, h = .329 - .046*Math.abs(i);
+        rod(ink,[x,.174,.045],[x*1.54-.08,h,.143],.084,.003,6);
+        rod(i===1 ? edge : navy,[x,.169,-.078],[x*1.54-.077,h+.028,-.033],.065,.002,5);
+      }
+      rod(navy,[-.068,.19,-.114],[-.14,.018,-.15],.064,.002,5);
+      rod(ink,[.04,.191,-.123],[-.023,.051,-.181],.064,.002,5);
+    });
+    const limbs = sides.map(s => {
+      const thigh = group(hips, s*.122, 0);
+      const shin = group(thigh, 0, -.395);
+      part(thigh, ({ shape }) => {
+        shape(navy,[[-.428,.103,.112],[-.352,.122,.134],[-.23,.111,.126],
+          [-.135,.135,.152],[-.044,.121,.136],[.042,.112,.112]]);
+        shape(denim,[[-.373,.128,.132],[-.313,.098,.119],[-.27,.119,.139]]);
+      });
+      part(shin, ({ shape, band }) => {
+        shape(navy,[[-.275,.084],[-.209,.121],[-.093,.139],[-.031,.112],[.04,.107]]);
+        shape(primary,[[-.427,.084],[-.315,.091],[-.239,.108],[-.202,.116]]);
+        band(ink,-.259,-.212,.114);
+        band(gold,-.225,-.211,.119);
+        band(ink,-.413,-.383,.095);
+        shape(ink,[[-.5,.103,.168,0,-.067],[-.438,.103,.168,0,-.067],[-.371,.089,.094]]);
+        shape(white,[[-.504,.105,.172,0,-.067],[-.479,.105,.172,0,-.067]]);
+      });
+      const arm = group(torso, s*.299, .47, 0);
+      const forearm = group(arm, 0, -.307);
+      const wrist = group(forearm, 0, -.26);
+      wrist.rotation.set(Math.PI, s*.49, 0);
+      wrist.scale.x = s;
+      part(arm, ({ shape, band }) => {
+        shape(skin,[[-.351,.053],[-.291,.076],[-.171,.092],[-.05,.088],[.042,.066]]);
+        shape(primary,[[-.119,.112],[-.011,.125],[.056,.097],[.082,.042]]);
+        band(shadow,-.142,-.111,.114);
+        band(gold,-.138,-.126,.116);
+      });
+      glove(wrist,false);
+      return { thigh, shin, arm, forearm, wrist, s };
+    });
+
+    remote.visible = false;
+    const farCast = { weight: 0 }, target = vector(0, 0, 0);
+    let remoteStride = 0, remoteRun = 0, remoteLift = 0, remoteFly = 0;
+    let look = 0, strafe = 0, forward = 1;
+    function animate(dt,t,other,action,impact) {
+      const ease = 1 - Math.exp(-14*dt);
+      team(remote,other.slot);
+      if (!local) nameplate(other.name, other.slot);
+      target.set(other.x,other.y,other.z);
+      const snap = !remote.visible || remote.position.distanceToSquared(target) > 9;
+      remote.visible = true;
+      const dx = target.x - remote.position.x, dz = target.z - remote.position.z;
+      const distance = Math.hypot(dx,dz);
+      if (!snap && distance > .0001) {
+        const yaw = other.yaw;
+        const side = (dx*Math.cos(yaw)-dz*Math.sin(yaw))/distance;
+        const ahead = -(dx*Math.sin(yaw)+dz*Math.cos(yaw))/distance;
+        strafe += (side-strafe)*ease;
+        forward += (ahead-forward)*ease;
+      }
+      const blend = snap ? 1 : 1 - Math.exp(-24*dt);
+      remote.position.lerp(target, local ? 1 : blend);
+      const turn = other.yaw - remote.rotation.y;
+      remote.rotation.y = local || snap ? other.yaw : remote.rotation.y + Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+      const attack = punch(action);
+      cast(farCast,action,dt);
+      remoteFly += (Number(!!other.flying)-remoteFly)*ease;
+      const flinch = recoil(impact);
+      const twist = attack.side*(.44*attack.reach - .16*attack.load);
+      look += (clamp(other.pitch,-.85,.85) - look)*blend;
+      head.rotation.x = look + .18*attack.reach + .19*flinch;
+      head.rotation.y = -twist;
+      remoteRun += (clamp(other.speed/7,0,1)-remoteRun)*blend;
+      remoteLift += ((other.grounded ? 0 : 1)-remoteLift)*ease;
+      remoteStride += dt*(6+remoteRun*7);
+      const swing = Math.sin(remoteStride)*remoteRun*(1-remoteLift);
+      const glide = remoteFly*(1-Math.max(attack.guard,farCast.weight));
+      const tilt = glide*(.12+.56*remoteRun);
+      head.rotation.x += tilt*.88;
+      hips.rotation.x = -tilt;
+      hips.rotation.z = -.075*strafe*remoteRun;
+      hips.position.y = .905 + .068*Math.abs(swing);
+      torso.rotation.x = -.14*remoteRun - .085*remoteLift - .23*attack.reach + .32*flinch;
+      torso.rotation.y = (.19*swing + .03*Math.sin(t*2))*(1-attack.reach) + twist;
+      torso.position.y = .008*Math.sin(t*2.9);
+      sash.rotation.x = -remoteRun*.66 + Math.sin(t*4)*.12;
+      for (const { thigh,shin,arm,forearm,wrist,s } of limbs) {
+        const strike = s === attack.side;
+        const reach = strike ? attack.reach : 0;
+        const guard = strike ? attack.load : attack.guard;
+        thigh.rotation.z = s*(.155-.083*remoteRun)+s*.34*strafe*swing;
+        thigh.rotation.x = .11+s*.71*swing*forward+.2*remoteRun+(.62+s*.28)*remoteLift;
+        shin.rotation.x = -.24-.79*Math.max(0,s*Math.cos(remoteStride))*remoteRun-.63*remoteLift;
+        thigh.rotation.x = lerp(thigh.rotation.x, -.06 + s*.19, remoteFly);
+        shin.rotation.x = lerp(shin.rotation.x,-.34-s*.14,remoteFly);
+        arm.rotation.z = s*lerp(.36+.4*remoteLift+.23*flinch, .13, reach);
+        arm.rotation.x = lerp(.15-s*.77*swing+.05*Math.sin(t*2.9)+.51*guard, 1.99+look+.14*remoteRun, reach);
+        arm.rotation.y = s*.31*(1-reach);
+        forearm.rotation.x = lerp(1.4-.43*remoteRun+.08*Math.sin(t*2.9+s)+.58*guard, .15, reach);
+        forearm.rotation.z = -s*(.19+.26*guard)*(1-reach);
+        wrist.rotation.y = s*(.49+.86*reach);
+        arm.rotation.x = lerp(arm.rotation.x,.14-remoteRun*.85,glide);
+        forearm.rotation.x = lerp(forearm.rotation.x,.38,glide);
+        const w = farCast.side && farCast.side !== s ? 0 : farCast.weight;
+        wrist.userData.cast(w);
+        if (w) {
+          const f = farCast.fire;
+          const high = farCast.kind === 'masenko', cross = farCast.kind === 'galick';
+          const shoulder = high ? 2.52 : cross ? .86+s*.42 : .19;
+          arm.rotation.x = lerp(arm.rotation.x,lerp(shoulder,1.66+look+.14*remoteRun,f),w);
+          arm.rotation.z = lerp(arm.rotation.z,s*lerp(high ? .15 : .34,-.24,f),w);
+          arm.rotation.y = lerp(arm.rotation.y,0,w);
+          forearm.rotation.x = lerp(forearm.rotation.x,lerp(high ? .64 : 1.53,.18,f),w);
+          forearm.rotation.z = lerp(forearm.rotation.z,-s*lerp(.92,.065,f),w);
+          wrist.rotation.y = lerp(wrist.rotation.y,s*lerp(high ? 1.32 : -.80,-1.32,f),w);
+        }
       }
     }
-    for (let i = -2; i <= 2; i++) {
-      const x = .053*i, h = .329 - .046*Math.abs(i);
-      rod(ink,[x,.174,.045],[x*1.54-.08,h,.143],.084,.003,6);
-      rod(i===1 ? edge : navy,[x,.169,-.078],[x*1.54-.077,h+.028,-.033],.065,.002,5);
-    }
-    rod(navy,[-.068,.19,-.114],[-.14,.018,-.15],.064,.002,5);
-    rod(ink,[.04,.191,-.123],[-.023,.051,-.181],.064,.002,5);
-  });
-  const limbs = sides.map(s => {
-    const thigh = group(hips, s*.122, 0);
-    const shin = group(thigh, 0, -.395);
-    part(thigh, ({ shape }) => {
-      shape(navy,[[-.428,.103,.112],[-.352,.122,.134],[-.23,.111,.126],
-        [-.135,.135,.152],[-.044,.121,.136],[.042,.112,.112]]);
-      shape(denim,[[-.373,.128,.132],[-.313,.098,.119],[-.27,.119,.139]]);
-    });
-    part(shin, ({ shape, band }) => {
-      shape(navy,[[-.275,.084],[-.209,.121],[-.093,.139],[-.031,.112],[.04,.107]]);
-      shape(primary,[[-.427,.084],[-.315,.091],[-.239,.108],[-.202,.116]]);
-      band(ink,-.259,-.212,.114);
-      band(gold,-.225,-.211,.119);
-      band(ink,-.413,-.383,.095);
-      shape(ink,[[-.5,.103,.168,0,-.067],[-.438,.103,.168,0,-.067],[-.371,.089,.094]]);
-      shape(white,[[-.504,.105,.172,0,-.067],[-.479,.105,.172,0,-.067]]);
-    });
-    const arm = group(torso, s*.299, .47, 0);
-    const forearm = group(arm, 0, -.307);
-    const wrist = group(forearm, 0, -.26);
-    wrist.rotation.set(Math.PI, s*.49, 0);
-    wrist.scale.x = s;
-    part(arm, ({ shape, band }) => {
-      shape(skin,[[-.351,.053],[-.291,.076],[-.171,.092],[-.05,.088],[.042,.066]]);
-      shape(primary,[[-.119,.112],[-.011,.125],[.056,.097],[.082,.042]]);
-      band(shadow,-.142,-.111,.114);
-      band(gold,-.138,-.126,.116);
-    });
-    glove(wrist,false);
-    return { thigh, shin, arm, forearm, wrist, s };
-  });
-
+    return { root:remote, animate };
+  }
+  const avatar = makeFighter(true), opponent = makeFighter(false);
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
@@ -264,7 +346,7 @@ export function createPlayers(T, scene, camera) {
   const label = new T.Sprite(new T.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   label.scale.set(2.16,.405,1);
   label.position.y = 2.28;
-  remote.add(label);
+  opponent.root.add(label);
   let labelKey;
   function nameplate(name, slot) {
     const key = slot + '/' + name;
@@ -307,7 +389,7 @@ export function createPlayers(T, scene, camera) {
     return smoothstep(age, 0, .042) * (1 - smoothstep(age, .045, .28));
   }
   // Retain the last charge pose briefly so hands can settle after releasing fire.
-  const nearCast = { weight: 0 }, farCast = { weight: 0 };
+  const nearCast = { weight: 0 };
   function cast(pose, action, dt) {
     if (action?.kind === 'ki') {
       pose.kind = 'ki';
@@ -347,15 +429,18 @@ export function createPlayers(T, scene, camera) {
     const fire = w*pose.fire;
     blend(fire,s*(.189+tremor),-.126+tremor,-.546,-1.03,-1.04,.71);
   }
-  const target = vector(0, 0, 0);
-  let stride = 0, run = 0, lift = 0, remoteStride = 0, remoteRun = 0, remoteLift = 0;
-  let look = 0, fly = 0, remoteFly = 0;
-  hands.visible = remote.visible = false;
+  let stride = 0, run = 0, lift = 0;
+  let fly = 0;
+  hands.visible = false;
   function update(dt, t, self, other, menu, combat) {
-    hands.visible = !menu && !combat?.dead;
+    const third = !!combat?.thirdPerson;
+    hands.visible = !menu && !combat?.dead && !third;
+    if (!menu && third && !combat?.dead) {
+      avatar.animate(dt,t,self,combat.local,combat.hurt);
+    } else avatar.root.visible = false;
     if (menu) {
-      remote.visible = false;
-      nearCast.weight = farCast.weight = fly = remoteFly = 0;
+      opponent.root.visible = false;
+      nearCast.weight = fly = 0;
       return;
     }
     team(hands,self.slot);
@@ -395,71 +480,11 @@ export function createPlayers(T, scene, camera) {
       viewCast(wrist,s,nearCast,fly*(1-local.guard),t);
     }
     // Don't fill the whole screen with the inside of a head when crossing paths.
-    if (!other || Math.hypot(self.x-other.x, self.y-other.y, self.z-other.z) < .52) {
-      remote.visible = false;
+    if (!other || Math.hypot(camera.position.x-other.x, camera.position.y-other.y-1.65, camera.position.z-other.z) < .52) {
+      opponent.root.visible = false;
       return;
     }
-    team(remote,other.slot);
-    nameplate(other.name, other.slot);
-    target.set(other.x,other.y,other.z);
-    const snap = !remote.visible || remote.position.distanceToSquared(target) > 9;
-    remote.visible = true;
-    const blend = snap ? 1 : 1 - Math.exp(-24*dt);
-    remote.position.lerp(target, blend);
-    const turn = other.yaw - remote.rotation.y;
-    remote.rotation.y = snap ? other.yaw : remote.rotation.y + Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-    const attack = punch(combat?.remote);
-    cast(farCast,combat?.remote,dt);
-    remoteFly += (Number(!!other.flying)-remoteFly)*ease;
-    const flinch = recoil(combat?.landed);
-    const twist = attack.side*(.44*attack.reach - .16*attack.load);
-    look += (clamp(other.pitch,-.85,.85) - look)*blend;
-    head.rotation.x = look + .18*attack.reach + .19*flinch;
-    head.rotation.y = -twist;
-    remoteRun += (clamp(other.speed/7,0,1)-remoteRun)*blend;
-    remoteLift += ((other.grounded ? 0 : 1)-remoteLift)*ease;
-    remoteStride += dt*(6+remoteRun*7);
-    const swing = Math.sin(remoteStride)*remoteRun*(1-remoteLift);
-    const glide = remoteFly*(1-Math.max(attack.guard,farCast.weight));
-    const tilt = glide*(.12+.56*remoteRun);
-    head.rotation.x += tilt*.88;
-    hips.rotation.x = -tilt;
-    hips.position.y = .905 + .068*Math.abs(swing);
-    torso.rotation.x = -.14*remoteRun - .085*remoteLift - .23*attack.reach + .32*flinch;
-    torso.rotation.y = (.19*swing + .03*Math.sin(t*2))*(1-attack.reach) + twist;
-    torso.position.y = .008*Math.sin(t*2.9);
-    sash.rotation.x = -remoteRun*.66 + Math.sin(t*4)*.12;
-    for (const { thigh,shin,arm,forearm,wrist,s } of limbs) {
-      const strike = s === attack.side;
-      const reach = strike ? attack.reach : 0;
-      const guard = strike ? attack.load : attack.guard;
-      thigh.rotation.z = s*(.155-.083*remoteRun);
-      thigh.rotation.x = .11+s*.71*swing+.2*remoteRun+(.62+s*.28)*remoteLift;
-      shin.rotation.x = -.24-.79*Math.max(0,s*Math.cos(remoteStride))*remoteRun-.63*remoteLift;
-      thigh.rotation.x = lerp(thigh.rotation.x, -.06 + s*.19, remoteFly);
-      shin.rotation.x = lerp(shin.rotation.x,-.34-s*.14,remoteFly);
-      arm.rotation.z = s*lerp(.36+.4*remoteLift+.23*flinch, .13, reach);
-      arm.rotation.x = lerp(.15-s*.77*swing+.05*Math.sin(t*2.9)+.51*guard, 1.99+look+.14*remoteRun, reach);
-      arm.rotation.y = s*.31*(1-reach);
-      forearm.rotation.x = lerp(1.4-.43*remoteRun+.08*Math.sin(t*2.9+s)+.58*guard, .15, reach);
-      forearm.rotation.z = -s*(.19+.26*guard)*(1-reach);
-      wrist.rotation.y = s*(.49+.86*reach);
-      arm.rotation.x = lerp(arm.rotation.x,.14-remoteRun*.85,glide);
-      forearm.rotation.x = lerp(forearm.rotation.x,.38,glide);
-      const w = farCast.side && farCast.side !== s ? 0 : farCast.weight;
-      wrist.userData.cast(w);
-      if (w) {
-        const f = farCast.fire;
-        const high = farCast.kind === 'masenko', cross = farCast.kind === 'galick';
-        const shoulder = high ? 2.52 : cross ? .86+s*.42 : .19;
-        arm.rotation.x = lerp(arm.rotation.x,lerp(shoulder,1.66+look+.14*remoteRun,f),w);
-        arm.rotation.z = lerp(arm.rotation.z,s*lerp(high ? .15 : .34,-.24,f),w);
-        arm.rotation.y = lerp(arm.rotation.y,0,w);
-        forearm.rotation.x = lerp(forearm.rotation.x,lerp(high ? .64 : 1.53,.18,f),w);
-        forearm.rotation.z = lerp(forearm.rotation.z,-s*lerp(.92,.065,f),w);
-        wrist.rotation.y = lerp(wrist.rotation.y,s*lerp(high ? 1.32 : -.80,-1.32,f),w);
-      }
-    }
+    opponent.animate(dt,t,other,combat?.remote,combat?.landed);
   }
   return { update };
 }
