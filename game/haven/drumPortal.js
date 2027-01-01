@@ -113,6 +113,46 @@ function opening(k,T,world,u,keep){
         if(i%6!==0)continue
         line(x-2,y,x,y+2,8);line(x,y+2,x+3,y,8)
       }
+      // The miller waits on the far bank. A length of line rests in
+      // her left hand, the other end already out over the stream.
+      const skirt=[
+        '    oooo        ',
+        '   orrrroo      ',
+        '  ogggggGro     ',
+        '  oGogooorrro   ',
+        '  oggoorrrooto  ',
+        '   ggooorro  oo ',
+        '    ogtooo      ',
+        '   owwwwto      ',
+        '  otowgttto     ',
+        ' otobwbstto     ',
+        'ggobbbbbggo     ',
+        '   oggggbo      ',
+        '   owwgtbo      ',
+        '   owggtbbo     ',
+        '  owgggtbbo     ',
+        '  obtttsbbbo    ',
+        ' obbbsbsbbbo    ',
+        ' oosssbsbbbbo   ',
+        '  ogggggggggo   ',
+        '   oo  ooo      ',
+        '  ooo   ooo     '
+      ]
+      const thread={o:21,r:11,g:4,G:5,w:6,t:13,b:22,s:23}
+      for(let i=0;i<5;i++)rect(199+i,197+i,28-i*2,1,i===0?20:i===4?9:17)
+      for(let j=0;j<skirt.length;j++)for(let i=0;i<skirt[j].length;i++){
+        const c=thread[skirt[j][i]]
+        if(c!==undefined)dot(i+204,j+176,c)
+      }
+      for(let i=0;i<18;i++){
+        const x=204-i,y=186+round(.061*i*i)
+        line(x,y,x-1,186+round(.061*(i+1)**2),15)
+        dot(x,y-1,5)
+      }
+      for(let a=0;a<2*PI;a+=.04){
+        const x=214+6*cos(a),y=193+7*sin(a)
+        dot(x,y,15);dot(x,y-1,4)
+      }
     })
   const view=keep(new T.MeshBasicMaterial({map,fog:false}))
   const vista=new T.Mesh(keep(new T.PlaneGeometry(9.8,9.8)),view)
@@ -243,7 +283,7 @@ export function drawPortal(k,m,T,world,u,keep){
     })
     return door
   })
-  const chains=sides.map(s=>k.island('Brass chain',()=>chain(k,cx+s*4.43,cz+.42,20)))
+  const chains=sides.map(s=>k.island('Brass chain',()=>chain(k,cx+s*4.43,cz+.42,25)))
   // Keep moving shutters within the stone housing. The parts of the
   // landscape outside the aperture are covered by the receiving lock wall.
   for(const s of sides){
@@ -263,7 +303,7 @@ export function drawPortal(k,m,T,world,u,keep){
     for(let i=0;i<2;i++){
       const s=sides[i]
       doors[i].position.set(cx+s*(3.86*reveal),cy,cz-1.03)
-      chains[i].position.y=-1.42+s*turn*3.72
+      chains[i].position.y=-5.14+s*turn*3.72
     }
     back(t)
   }

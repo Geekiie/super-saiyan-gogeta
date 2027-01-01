@@ -218,7 +218,7 @@ export function pool(T,scene,camera,renderer,uniforms,keep,{height=waterY,plan}=
   let last=-1
   return view=>{
     if(!renderer?.setRenderTarget)return
-    const t=uniforms.clock.value
+    const t=uniforms.reflectClock?.value??uniforms.clock.value
     const moving=!saved.equals(camera.projectionMatrix)||mirror.position.x!==camera.position.x||
       mirror.position.y!==2*height-camera.position.y||mirror.position.z!==camera.position.z
     if(!moving && t-last<(view.resonance ? .095 : .35))return

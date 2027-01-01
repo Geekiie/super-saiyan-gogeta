@@ -30,7 +30,7 @@ export function createDrum(ctx){
   const resources=new Set(),keep=item=>(resources.add(item),item)
   const u={clock:{value:0},daylight:{value:.38},player:{value:new T.Vector3()},dynamicPitch:true,
     scale:{value:1800},singing:{value:new T.Vector4(0,0,0,0)},still:{value:0},fury:{value:0},
-    opening:{value:0},answer:{value:0},fight:{value:0}}
+    reflectClock:{value:0},answer:{value:0},fight:{value:0}}
   const base=new T.Color('#19495d'),low=new T.Color('#0c2944'),high=new T.Color('#46636c')
   world.name='Dry Bell · The Chain Drum'
   scene.add(world)
@@ -65,6 +65,8 @@ export function createDrum(ctx){
     const hush=u.still.value=sat(v.still??0)
     const surge=u.fury.value=sat(v.fury??0)
     if(!reduceMotion)u.clock.value+=delta*(1-.94*hush)
+    // The reflected scene still changes when the ripple motion freezes.
+    u.reflectClock.value+=delta
     const won=coda?.win||v.liberated
     const full=(coda?.win&&coda.fullCombo)||v.brood
     // Let the wheel take the weight, then lift the seal as the
@@ -86,7 +88,6 @@ export function createDrum(ctx){
       reveal+=max(-delta*.98,min(delta*1.42,gate-reveal))
     }
     first=false
-    u.opening.value=turn
     u.answer.value=reveal
     const night=hush*(reduceFlashes?.33:1)
     u.daylight.value=.38+.3*reveal-.18*night-.17*fight
