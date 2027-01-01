@@ -13,7 +13,7 @@ button, input { font: inherit; outline: none; border: 0; color: inherit; backgro
 button { display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .14s, filter .14s }
 button:hover { filter: brightness(1.15); transform: translateY(-2px) }
 button:active { transform: translateY(1px) }
-button:focus-visible, .entry:focus-within { outline: 3px solid white; outline-offset: 3px }
+button:focus-visible, .entry:focus-within, [data-pad-focus] { outline: 3px solid white; outline-offset: 3px }
 button:disabled { pointer-events: none; opacity: .75 }
 svg { width: 1.28em; height: 1.28em; flex: none }
 #game { position: fixed; inset: 0; width: 100%; height: 100% }
@@ -81,6 +81,7 @@ h2 { font-size: 1.95em; margin: 0 }
 #close { padding: 4px }
 section output, #check { color: var(--gold); float: right }
 section input { display: block; width: 100%; margin: 14px 0 0; accent-color: var(--gold); cursor: pointer }
+#sound { width: 1.3em; height: 1.3em; margin: 0 }
 section small { color: #bac9e0 }
 #check { font-size: .92em; gap: .45em }
 #hud { font-size: clamp(15px,1.18vw,22px) }
@@ -103,6 +104,76 @@ section small { color: #bac9e0 }
 #update small { display: block; color: #d7e9ff; margin-top: 2px }
 #update #apply { gap: .4em; border-radius: 7px; padding: .45em .7em; font-size: 1.18em }
 #update kbd { font-size: .7em; color: white }
+#equipped, .tray, #clash {
+  background: linear-gradient(145deg,#1e3454f7,#0d1932fa 74%); border: 2px solid #06162e;
+  border-radius: 13px; box-shadow: inset 0 2px #ffffff20,0 5px #0617376b;
+}
+#equipped, #clash { position: fixed; left: 50%; bottom: var(--edge); transform: translateX(-50%); pointer-events: none }
+#equipped { display: flex; align-items: center; padding: .42em 1em .42em .25em; gap: .85em; white-space: nowrap; font-size: clamp(12px,1.1vw,19px) }
+#equipped strong, .move strong { font: italic 800 1.47em/1.1 "Barlow Condensed",sans-serif; text-transform: uppercase }
+#equipped small { display: block; color: #c7ddf3 }
+#equipped span { border-left: 1px solid #ffffff30; padding: .32em 0 .32em .85em }
+#equipped kbd { margin-right: .18em }
+#air[data-flying=true] { color: #6ee6ff }
+#active-art { width: 4.4em }
+.move-art { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 .55em currentColor) }
+#picker {
+  display: grid; position: fixed; inset: 0; place-items: center; z-index: 2; overflow-y: auto;
+  background: #08183273; backdrop-filter: blur(4px);
+}
+.tray { width: min(94vw, 1000px); padding: 1.45em; font-size: clamp(14px,1.48vw,20px); animation: appear .13s ease-out }
+.tray h2, #clash h2 {
+  font: 400 2.6em/1 Bangers, Impact, sans-serif; letter-spacing: .025em;
+  color: var(--gold); text-shadow: .04em .05em var(--ink),.04em .075em #ab5500;
+}
+.tray .row > span { color: #cee4ff; font-size: .9em }
+.move-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .66em; margin-top: 1.15em }
+.move {
+  display: flex; position: relative; flex-direction: column; align-items: stretch; overflow: hidden;
+  gap: .15em; border-radius: 10px; padding: 1em .1em .85em; border: 2px solid #405578;
+  background: repeating-linear-gradient(128deg,#ffffff06 0 3px,transparent 3px 14px),linear-gradient(#233d64,#14284a);
+}
+.move::before { content: ""; position: absolute; inset: 0; opacity: .24; background: radial-gradient(ellipse at center 40%, var(--move), transparent 65%) }
+.move > * { position: relative }
+.move .move-art { width: 90%; align-self: center; color: var(--move); margin: .4em 0 .55em }
+.move kbd { position: absolute; top: .5em; left: .5em; font-size: .78em; min-width: 1.85em; z-index: 1 }
+.move small { color: var(--move); font: 800 .6em Barlow,sans-serif; text-transform: uppercase; letter-spacing: .13em }
+.move strong { font-size: 1.16em }
+.move:is(:hover,:focus-visible,[data-pad-focus]) { transform: translateY(-4px); border-color: var(--move) }
+.move:is(:hover,:focus-visible,[data-pad-focus]) .move-art { transform: scale(1.08) }
+.move[aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 -4px var(--gold); background-color: #304e74 }
+.move[aria-pressed=true] kbd, .mash .next { color: var(--ink); background: var(--gold); border-color: #fff484 #ffc646 #e88111 }
+#move-tip { margin: 1em 0; text-align: center; color: #f0f7ff; font-size: .96em }
+.flight-keys { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1.25em; border-top: 1px solid #ffffff24; padding-top: 1.25em; font-size: .85em }
+.flight-keys kbd { margin-right: .2em }
+#clash { width: min(440px,85vw); padding: 1em 1.5em; text-align: center; font-size: clamp(14px,1.25vw,20px) }
+#clash h2 { font-size: 2em }
+#clash .row { margin: .2em 0; font-weight: 800 }
+#clash .row span:first-child { color: #86f5ff }
+#clash .row span:last-child { color: #ff9d7f }
+#clash time { font-variant-numeric: tabular-nums }
+#pressure { position: relative; height: .9em; border-radius: .14em; transform: skew(-14deg); background: linear-gradient(#ffb389,#ff424e) }
+#pressure::before { content: ""; display: block; height: 100%; width: var(--share); background: linear-gradient(#a9faff,#00a7ff); transition: width 70ms }
+#pressure i { position: absolute; top: -.22em; left: var(--share); margin-left: -.15em; width: .3em; height: 1.35em; background: white; box-shadow: 0 0 .5em white; transition: left 70ms }
+.mash { display: flex; justify-content: center; align-items: center; gap: 1em; margin-top: 1em; text-transform: uppercase; font: italic 800 1.33em "Barlow Condensed",sans-serif }
+.mash kbd { font-size: 1em; min-width: 2.1em; opacity: .65 }
+.mash .next { transform: scale(1.1); opacity: 1 }
+@media (max-width: 1000px) {
+  #controls { flex-wrap: wrap; gap: .85em }
+  .tray { padding: 1em }
+}
+@media (max-width: 710px) {
+  .move-grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .move strong { font-size: 1em }
+  .move .move-art { max-width: 105px }
+  .flight-keys { gap: .9em }
+}
+@media (max-width: 420px) {
+  .move-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .tray .row { flex-wrap: wrap; gap: .55em }
+  #active-art { display: none }
+  #equipped { padding-left: .7em }
+}
 @keyframes appear { from {opacity: 0; transform: translateY(-8px)} }
 @media (max-aspect-ratio: 11/10) {
   #home { left: 50%; transform: translate(-50%,-50%); width: min(93vw, 60vh) }

@@ -21,10 +21,54 @@ function icon(key) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" fill="none" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</svg>`
 }
 
+const moves = [
+  ['punch', 'Punch', 'Melee', '#ff9051', 'Get close and hold left click to chain punches.'],
+  ['ki', 'Ki Blast', 'Projectile', '#ffe480', 'Fire small, fast bursts of ki at your target.'],
+  ['kame', 'Kamehameha', 'Beam', '#52dcff', 'Hold left click to charge and sustain a blue beam.'],
+  ['galick', 'Galick Gun', 'Beam', '#eb92ff', 'Hold left click to unleash a violet beam.'],
+  ['masenko', 'Masenko', 'Beam', '#ffdb43', 'Hold left click to fire a golden beam.']
+]
+
+// Use the same small illustrations on the move picker and the equipped HUD.
+function moveArt(id) {
+  const art = {
+    punch: `<path d="M18 76 48 47l-7-16 27-8 9-12 4 10 23-9-4 17 28 2-20 17 10 13-26-2-2 16-28-9-22 26Z" fill="currentColor"/>
+      <g transform="rotate(-28 77 48)" stroke="#101b38" stroke-width="3" stroke-linejoin="round">
+        <path d="M32 39h30v28H32" fill="#ffbe58"/><path d="M46 35h24v34H46Z" fill="#293f68"/>
+        <path d="M55 38v28" stroke="#fff3aa" stroke-width="5"/>
+        <path d="m61 38 8-12 26-5 12 6 3 29-10 11-34-2Z" fill="#ffb663"/>
+        <path d="m71 45 10-6 23 1 5 16-9 10-29-2Z" fill="#dd6438"/>
+        <path d="m76 26 2 13m9-15 2 14m8-14 3 14M65 44l11-8 15 2 1 9-15 1-3 6" fill="#ffe7a7"/>
+      </g>`,
+    ki: `<path d="M5 82 71 24l-8 14L100 20 89 60 33 85l21-15Z" fill="currentColor"/>
+      <ellipse cx="89" cy="44" rx="33" ry="28" transform="rotate(-35 89 44)" fill="currentColor"/>
+      <circle cx="91" cy="43" r="21" fill="white"/><path d="M76 40 33 75l56-22Z" fill="white"/>
+      <path d="M41 33Q97-13 116 28m-52 54q64-13 60-50" fill="none" stroke="white" stroke-width="2"/>`,
+    kame: `<path d="M13 94 54 36 89 11l28 7 2 31-34 24-50 24Z" fill="currentColor"/>
+      <circle cx="90" cy="37" r="30" fill="currentColor"/><circle cx="91" cy="37" r="22" fill="white"/>
+      <path d="M16 95 76 21l29 32-62 42Z" fill="white"/>
+      <path d="M22 40 68 9 57 21 77 14M68 86l39-19-4 7 35-44" fill="none" stroke="currentColor" stroke-width="3"/>`,
+    galick: `<path d="M17 89 105 3 83 38l59-18-41 34 17 2-81 33Z" fill="currentColor"/>
+      <path d="m3 91 93-68-6 12 40-11L53 82Z" fill="white"/>
+      <g transform="rotate(-35 84 45)" stroke="white" fill="none" stroke-width="2.8">
+        <ellipse cx="86" cy="45" rx="9" ry="31"/><ellipse cx="62" cy="45" rx="8" ry="35"/>
+      </g>`,
+    masenko: `<path d="m1 83 82-55 1-18 12 13 16-21-2 22 34-12-23 24 24 1-28 11 7 24-20-17-12 23-2-17-62 32Z" fill="currentColor"/>
+      <path d="M14 92 95 33l5-11 6 10 17-5-14 14 4 10-12-5-56 44Z" fill="white"/>
+      <path d="M23 53 69 14 56 35M85 81l-30 4 25-14Z" fill="currentColor"/>`
+  }
+  return `<svg class="move-art" viewBox="0 0 150 92" aria-hidden="true">
+    <path fill="currentColor" opacity=".5" d="M0 63 56 34 0 75M44 90l88-40-48 33M119 16l25-9-18 13M13 40l36-12-31 7"/>
+    ${art[id]}
+    <path fill="white" d="m124 55 2 9 9 2-9 2-2 9-2-9-9-2 9-2zM38 18l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+  </svg>`
+}
+
 export function createUI(ctx) {
   const { element, modules, state, net, updates, toast } = ctx
   const $ = selector => element.querySelector(selector)
-  const controls = `<span><kbd>WASD</kbd>Move</span><span>${icon('mouse')}Look</span><span><kbd>Space</kbd>Jump</span><span><kbd>Shift</kbd>Sprint</span><span><kbd>Esc</kbd>Menu</span>`
+  const controls = `<span><kbd>WASD</kbd>Move</span><span>${icon('mouse')}Look</span><span><kbd>LMB</kbd>Attack</span><span><kbd>Q</kbd>Moves</span><span><kbd>F</kbd>Fly</span><span><kbd>Space</kbd>Jump</span><span><kbd>Shift</kbd>Sprint</span><span><kbd>Esc</kbd>Menu</span>`
+  const padControls = '<span><kbd>LS</kbd>Move</span><span><kbd>RS</kbd>Look</span><span><kbd>RT</kbd>Attack</span><span><kbd>Y / △</kbd>Moves</span><span><kbd>B</kbd>Fly</span><span><kbd>A</kbd>Jump</span><span><kbd>LT</kbd>Boost</span><span><kbd>Start</kbd>Menu</span>'
   element.innerHTML = `
     <div class="vignette"></div>
     <div class="toolbar">
@@ -53,6 +97,28 @@ export function createUI(ctx) {
         <div class="roster"><div>${icon('group')}<b></b></div><span></span></div>
       </div>
       <div class="crosshair"></div>
+      <div id="equipped" hidden>
+        <div id="active-art"></div>
+        <div><strong></strong><small>Left click to attack</small></div>
+        <span><kbd>Q</kbd> Moves</span><span id="air"></span>
+      </div>
+      <div id="picker" hidden>
+        <div class="tray" role="dialog" aria-modal="true" aria-labelledby="moves-title">
+          <div class="row"><h2 id="moves-title">Moves</h2><span>Click to equip or press <kbd>1–5</kbd></span></div>
+          <div class="move-grid">${moves.map(([id,name,type,color],i) => `
+            <button class="move" type="button" data-kind="${id}" style="--move:${color}" aria-label="${name}" aria-keyshortcuts="${i+1}">
+              <kbd>${i+1}</kbd>${moveArt(id)}<small>${type}</small><strong>${name}</strong>
+            </button>`).join('')}</div>
+          <p id="move-tip"></p>
+          <div class="flight-keys"><span><kbd>F</kbd> Fly</span><span><kbd>Space</kbd> Rise</span><span><kbd>C</kbd> Descend</span><span><kbd>Shift</kbd> Boost</span></div>
+        </div>
+      </div>
+      <div id="clash" hidden>
+        <h2>Beam struggle</h2>
+        <div class="row"><span>You</span><time></time><span>Rival</span></div>
+        <div id="pressure" role="meter" aria-label="Beam advantage" aria-valuemin="-12" aria-valuemax="12"><i></i></div>
+        <div class="mash"><kbd data-key="a">A</kbd> Alternate rapidly <kbd data-key="d">D</kbd></div>
+      </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
         <div class="row" style="gap:10px;white-space:nowrap">
           <button id="invite">${icon('link')} Copy invite link</button>
@@ -66,11 +132,12 @@ export function createUI(ctx) {
         <div class="row"><h2 id="options-title">Settings</h2><button id="close" aria-label="Close settings">${icon('close')}</button></div>
         <label>Mouse sensitivity <output id="sens-value"></output><input type="range" min=".2" max="3" step=".05" id="sensitivity"></label>
         <label>Field of view <output id="fov-value"></output><input type="range" min="60" max="95" step="1" id="fov"></label>
+        <label class="row">Sound effects <input id="sound" type="checkbox"></label>
         <div class="row"><small id="version"></small><button id="check">${icon('refresh')}<span></span></button></div>
       </section>
     </div>
     <aside id="update" hidden><div>${icon('bolt')}<div><b>Update available</b><small></small></div></div>
-      <button id="apply">Update <kbd>U</kbd></button>
+      <button id="apply">Update</button>
     </aside>
     <div id="toast" role="status" hidden></div>
   `
@@ -130,6 +197,11 @@ export function createUI(ctx) {
   $('#options').onclick = e => { if (e.target === $('#options')) $('#close').click() }
   $('#sensitivity').value = state.settings.sensitivity
   $('#fov').value = state.settings.fov
+  $('#sound').checked = state.settings.sound !== false
+  $('#sound').onchange = e => {
+    state.settings.sound = e.target.checked
+    ctx.save()
+  }
   for (const id of ['sensitivity', 'fov']) {
     $('#' + id).oninput = e => {
       state.settings[id] = +e.target.value
@@ -137,9 +209,88 @@ export function createUI(ctx) {
       refresh()
     }
   }
-  $('#apply').onclick = ctx.apply
+  $('#apply').onclick = () => {
+    if (state.resumeAfterPatch && state.inRoom && !state.picker && !state.gamepad) ctx.lock()
+    state.resumeAfterPatch = false
+    ctx.apply()
+  }
   $('#check').onclick = ctx.check
   const events = new AbortController()
+  const cards = [...element.querySelectorAll('.move')]
+  const selected = () => moves.find(([kind]) => kind === state.selected) || moves[0]
+  function describe(move) {
+    $('#move-tip').textContent = state.gamepad ? move[4].replace('left click', 'RT') : move[4]
+  }
+  cards.forEach((card, i) => {
+    card.onclick = () => (state.equip || state.controls?.equip)?.(moves[i][0])
+    card.onmouseenter = card.onfocus = () => describe(moves[i])
+    card.onmouseleave = card.onblur = () => describe(selected())
+  })
+  let lastMove, lastPad, timer
+  function countdown() {
+    const seconds = Math.max(0, (state.clash?.until - performance.now()) / 1000)
+    $('#clash time').textContent = seconds.toFixed(1) + 's'
+  }
+  function combatUI() {
+    const { inRoom, picker, clash, self } = state
+    const pad = !!state.gamepad
+    const locked = inRoom && (state.locked || pad) && !state.paused
+    if (pad !== lastPad) {
+      lastPad = pad
+      lastMove = null
+      $('#controls').innerHTML = pad ? padControls : controls
+      $('#resume').innerHTML = pad ? '<kbd>Start</kbd> Resume' : icon('mouse') + ' Click to play'
+      $('#equipped span kbd').textContent = pad ? 'Y / △' : 'Q'
+      $('#picker .row span').innerHTML = pad ? '<kbd>D-pad</kbd> Select · <kbd>A</kbd> Equip' : 'Click to equip or press <kbd>1–5</kbd>'
+      const labels = pad ? ['B','A','X','LT'] : ['F','Space','C','Shift']
+      element.querySelectorAll('.flight-keys kbd').forEach((key,i) => { key.textContent = labels[i] })
+      for (const card of cards) card.querySelector('kbd').hidden = pad
+      $('#air').dataset.flying = ''
+      $('.mash [data-key=a]').textContent = pad ? 'L1' : 'A'
+      $('.mash [data-key=d]').textContent = pad ? 'R1' : 'D'
+    }
+    const choosing = !!picker && !clash && inRoom
+    const hideMenu = locked || choosing || !!clash
+    $('#escape').hidden = hideMenu
+    $('.toolbar').hidden = hideMenu
+    $('footer').hidden = hideMenu
+    $('.crosshair').hidden = !locked || choosing || !!clash
+    $('.vignette').hidden = inRoom && hideMenu
+    $('#picker').hidden = !choosing
+    $('#equipped').hidden = !inRoom || !locked || !!clash || choosing
+    $('#clash').hidden = !clash || !inRoom
+    const move = selected()
+    if (move !== lastMove) {
+      lastMove = move
+      cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.kind === move[0])))
+      $('#active-art').innerHTML = moveArt(move[0])
+      $('#active-art').style.color = move[3]
+      $('#equipped strong').textContent = move[1]
+      $('#equipped small').textContent = move[2] === 'Beam' ? (pad ? 'Hold RT' : 'Hold left click') : (pad ? 'RT to attack' : 'Left click to attack')
+    }
+    if (choosing) {
+      const preview = $(pad ? '.move[data-pad-focus]' : '.move:hover')
+      describe(moves[cards.indexOf(preview)] || move)
+    }
+    if ($('#air').dataset.flying !== String(!!self.flying)) {
+      $('#air').dataset.flying = String(!!self.flying)
+      $('#air').innerHTML = `<kbd>${pad ? 'B' : 'F'}</kbd> ${self.flying ? 'Flying' : 'Fly'}`
+    }
+    if (clash && inRoom) {
+      const score = Math.max(-12, Math.min(12, (net.slot === 0 ? 1 : -1) * clash.score))
+      $('#pressure').style.setProperty('--share', (score + 12) / 24 * 100 + '%')
+      $('#pressure').setAttribute('aria-valuenow', score)
+      for (const key of element.querySelectorAll('.mash kbd')) {
+        key.classList.toggle('next', !clash.next || key.dataset.key === clash.next)
+      }
+      countdown()
+      timer ??= setInterval(countdown, 50)
+    } else if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+  document.addEventListener('combatui', combatUI, {signal: events.signal})
   document.addEventListener('fullscreenchange', refresh, {signal: events.signal})
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
@@ -148,17 +299,13 @@ export function createUI(ctx) {
   }, {signal: events.signal})
 
   function refresh() {
-    const { inRoom, page, locked, settingsOpen } = state
+    const { inRoom, page, settingsOpen } = state
     const joining = page === 'join', busy = net.status === 'connecting'
     $('#home').hidden = inRoom
     $('#hud').hidden = !inRoom
     $('#choose').hidden = joining
     $('#join-form').hidden = !joining
-    $('#escape').hidden = locked
-    $('.toolbar').hidden = locked
-    $('footer').hidden = locked
-    $('.crosshair').hidden = !locked
-    $('.vignette').hidden = inRoom && locked
+    combatUI()
     $('#fullscreen').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'full')
     $('#options').hidden = !settingsOpen
     $('#home').inert = $('#hud').inert = $('.toolbar').inert = settingsOpen
@@ -171,10 +318,16 @@ export function createUI(ctx) {
     $('#error').textContent = state.error
     $('#toast').hidden = !state.toast
     $('#toast').textContent = state.toast
+    if (updates.pending && !updates.applying && state.shownPatch !== updates.pending.revision &&
+        state.inRoom && !state.clash && !state.picker && document.pointerLockElement) {
+      state.shownPatch = updates.pending.revision
+      state.resumeAfterPatch = true
+      document.exitPointerLock()
+    }
     $('#update').hidden = !updates.pending
     $('#update small').textContent = updates.count ? `${updates.count} changed file${updates.count === 1 ? '' : 's'}` : 'New build'
     $('#apply').disabled = updates.applying
-    $('#apply').innerHTML = updates.applying ? 'Updating…' : 'Update <kbd>U</kbd>'
+    $('#apply').textContent = updates.applying ? 'Updating…' : 'Update'
     if (inRoom) {
       $('#copy strong').textContent = net.code
       $('.roster b').textContent = net.other ? '2 / 2' : '1 / 2'
@@ -188,5 +341,5 @@ export function createUI(ctx) {
       for (const input of element.querySelectorAll('form input,form button')) input.disabled = busy
     }
   }
-  return { refresh, dispose: () => events.abort() }
+  return { refresh, dispose() { events.abort(); clearInterval(timer) } }
 }

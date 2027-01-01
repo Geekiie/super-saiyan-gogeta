@@ -1,17 +1,23 @@
 const motionKey = Symbol.for('gogeta.localMotion')
-const controls = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space'])
+const controls = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyC', 'KeyF'])
 const limit = 17.5
 const bodyRadius = 0.34
+const ceiling = 18
 
-export function createMovement({ canvas, camera, obstacles, self, settings, onLockChange }) {
+export function createMovement({ canvas, camera, obstacles, self, settings, state = {}, onLockChange }) {
   // Local state survives a module swap but stays out of network packets.
   const motion = self[motionKey] ??= {
-    keys: new Set(), vx: 0, vz: 0, jumpBuffer: 0, zoom: 0, active: false
+    keys: new Set(), vx: 0, vz: 0, jumpBuffer: 0, active: false
   }
+  motion.push ??= { x: 0, y: 0, z: 0 }
+  self.flying ??= false
+  const push = motion.push
   const { keys } = motion
   const events = new AbortController()
   const { signal } = events
   const locked = () => document.pointerLockElement === canvas
+  const canControl = () => motion.active && (locked() || state.gamepad) && !state.paused &&
+    !state.frozen && !state.picker && !state.settingsOpen
 
   function clearInput() {
     keys.clear()
@@ -20,46 +26,72 @@ export function createMovement({ canvas, camera, obstacles, self, settings, onLo
 
   function lockChanged() {
     if (signal.aborted) return
-    if (!locked()) clearInput()
+    clearInput()
+    if (locked()) motion.lockTime = performance.now()
     onLockChange(locked())
   }
 
-  function lock() {
-    if (locked()) return
-    // Older browsers report failure by event only, newer ones can also reject.
+  async function lock() {
+    if (locked() || signal.aborted) return
     try {
-      canvas.requestPointerLock()?.catch(lockChanged)
-    } catch {
+      await canvas.requestPointerLock({ unadjustedMovement: true })
+    } catch (error) {
+      // Browsers without raw mouse support can still use normal pointer lock.
+      if (error.name === 'NotSupportedError' && !signal.aborted && !locked()) {
+        try { return await canvas.requestPointerLock() } catch {}
+      }
       lockChanged()
     }
   }
 
   canvas.addEventListener('click', () => {
-    if (motion.active) lock()
+    if (motion.active && !state.picker) lock()
   }, { signal })
   document.addEventListener('pointerlockchange', lockChanged, { signal })
   document.addEventListener('pointerlockerror', lockChanged, { signal })
   window.addEventListener('blur', clearInput, { signal })
+  function flight() {
+    if (!canControl()) return
+    self.flying = !self.flying
+    self.vy = motion.jumpBuffer = 0
+    motion.lift = self.flying && self.y < .7 ? .22 : 0
+  }
+  function jump() {
+    if (canControl() && !self.flying) motion.jumpBuffer = .11
+  }
   window.addEventListener('keydown', event => {
     if (!motion.active || !locked()) return
     if (event.code === 'Escape') {
       document.exitPointerLock()
       return
     }
-    if (!controls.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
+    if (!canControl() || !controls.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
     event.preventDefault()
     if (event.repeat) return
+    if (event.code === 'KeyF') return flight()
     keys.add(event.code)
-    if (event.code === 'Space') motion.jumpBuffer = 0.11
+    if (event.code === 'Space' && !self.flying) motion.jumpBuffer = 0.11
   }, { signal })
   window.addEventListener('keyup', event => keys.delete(event.code), { signal })
   document.addEventListener('mousemove', event => {
-    if (!motion.active || !locked()) return
+    if (!locked() || !canControl() || state.gamepad) return
+    const { movementX: dx, movementY: dy } = event
+    // Some drivers report a cursor warp when capture starts. Discard that
+    // packet, keeping all normal mouse deltas linear and independent of FPS.
+    const magnitude = Math.max(Math.abs(dx), Math.abs(dy))
+    if (!Number.isFinite(magnitude) || magnitude > 640 ||
+        (performance.now() - motion.lockTime < 70 && magnitude > 96)) return
     const scale = 0.002 * settings.sensitivity
-    const yaw = self.yaw - event.movementX * scale
+    const yaw = self.yaw - dx * scale
     self.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
-    self.pitch = Math.max(-1.53, Math.min(1.53, self.pitch - event.movementY * scale))
+    self.pitch = Math.max(-1.53, Math.min(1.53, self.pitch - dy * scale))
   }, { signal })
+
+  function shove(dx, dz, force = 1, dy = 0) {
+    push.x += dx * force * .7
+    push.z += dz * force * .7
+    push.y += dy * force * .7
+  }
 
   // Push out of contact and remove only the velocity pointing into the wall.
   function slide(nx, nz, depth) {
@@ -71,7 +103,9 @@ export function createMovement({ canvas, camera, obstacles, self, settings, onLo
   }
 
   function collide() {
-    for (const { x, z, r } of obstacles) {
+    for (const { x, z, r, height } of obstacles) {
+      // Clear the lanterns, banners and gate posts once above their tops.
+      if (self.y > (height ?? (r >= .8 ? 8.8 : r === .45 ? 6.1 : 3))) continue
       const dx = self.x - x
       const dz = self.z - z
       const radius = r + bodyRadius
@@ -88,53 +122,72 @@ export function createMovement({ canvas, camera, obstacles, self, settings, onLo
     motion.active = active
     if (!active) {
       clearInput()
-      motion.vx = motion.vz = motion.zoom = 0
+      self.flying = false
+      motion.vx = motion.vz = motion.lift = push.x = push.y = push.z = 0
       return
     }
-    if (!locked()) clearInput()
-    const right = keys.has('KeyD') - keys.has('KeyA')
-    const forward = keys.has('KeyW') - keys.has('KeyS')
-    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
-    const scale = (sprint ? 9 : 5.2) / Math.max(1, Math.hypot(right, forward))
+    if (!canControl()) clearInput()
+    if (state.frozen) {
+      motion.vx = motion.vz = self.vy = motion.lift = 0
+      dt = 0
+    }
+    const pad = canControl() && state.gamepad ? state.pad : null
+    const right = pad ? pad.right : keys.has('KeyD') - keys.has('KeyA')
+    const forward = pad ? pad.forward : keys.has('KeyW') - keys.has('KeyS')
+    const sprint = pad ? pad.boost : keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const descend = pad ? pad.up < 0 : keys.has('KeyC')
+    const rise = self.flying ? (pad ? pad.up : keys.has('Space') - descend) : 0
+    const pitch = self.flying ? self.pitch : 0
+    const ahead = forward * Math.cos(pitch)
+    const up = forward * Math.sin(pitch) + rise
+    const speed = self.flying ? (sprint ? 15 : 8) : (sprint ? 9 : 5.2)
+    const scale = speed / Math.max(1, Math.hypot(right, ahead, up))
     const c = Math.cos(self.yaw)
     const s = Math.sin(self.yaw)
-    const vx = (right * c - forward * s) * scale
-    const vz = (-forward * c - right * s) * scale
+    const vx = (right * c - ahead * s) * scale
+    const vz = (-ahead * c - right * s) * scale
 
     // Short substeps keep collisions and jumps consistent on slower frames.
     dt = Math.min(dt, 0.12)
     const steps = Math.max(1, Math.ceil(dt * 120))
     const step = dt / steps
     for (let i = 0; i < steps; i++) {
-      const response = 1 - Math.exp(-step * (self.grounded ? 22 : 7))
+      const response = 1 - Math.exp(-step * (self.flying ? 14 : self.grounded ? 22 : 7))
       motion.vx += (vx - motion.vx) * response
       motion.vz += (vz - motion.vz) * response
-      self.x += motion.vx * step
-      self.z += motion.vz * step
-      collide()
-
-      if (motion.jumpBuffer > 0 && self.grounded) {
-        self.vy = 7.8
-        motion.jumpBuffer = 0
+      if (self.flying) {
+        const vy = motion.lift > 0 && !descend ? 6 : up * scale
+        motion.lift = Math.max(0, (motion.lift || 0) - step)
+        self.vy += (vy - self.vy) * response
+      } else {
+        if (motion.jumpBuffer > 0 && self.grounded) {
+          self.vy = 7.8
+          motion.jumpBuffer = 0
+        }
+        motion.jumpBuffer = Math.max(0, motion.jumpBuffer - step)
+        self.vy -= 21 * step
       }
-      motion.jumpBuffer = Math.max(0, motion.jumpBuffer - step)
-      self.vy -= 21 * step
-      self.y = Math.max(0, self.y + self.vy * step)
-      self.grounded = self.y === 0
-      if (self.grounded) self.vy = 0
+      const decay = Math.exp(-step * 14)
+      self.x += motion.vx * step + push.x * (1 - decay)
+      self.z += motion.vz * step + push.z * (1 - decay)
+      self.y = Math.min(ceiling, Math.max(0, self.y + self.vy * step + push.y * (1 - decay)))
+      push.x *= decay
+      push.y *= decay
+      push.z *= decay
+      self.grounded = !self.flying && self.y === 0
+      if (self.y === 0 || self.y === ceiling) self.vy = 0
+      collide()
     }
 
     self.speed = Math.hypot(motion.vx, motion.vz)
     camera.position.set(self.x, self.y + 1.65, self.z)
     camera.rotation.set(self.pitch, self.yaw, 0, 'YXZ')
-    const boost = Math.max(0, self.speed - 5.2) * 0.8
-    motion.zoom += (boost - motion.zoom) * (1 - Math.exp(-dt * 9))
-    const fov = settings.fov + Math.round(motion.zoom * 100) / 100
+    const fov = settings.fov
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
   }
 
-  return { update, lock, dispose: () => events.abort() }
+  return { update, lock, shove, flight, jump, dispose: () => events.abort() }
 }

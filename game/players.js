@@ -92,8 +92,11 @@ export function createPlayers(T, scene, camera) {
   }
 
   function glove(parent, held) {
-    part(parent, ({ shape, rod, band, panel }) => {
+    part(parent, ({ shape, band }) => {
       // Wrapped arm, contrast stitching, wide wrist strap.
+      // The cuff can pull clear of the frame when striking. Continue the
+      // sleeve toward the elbow so the arm always runs off the screen.
+      if (held) shape(primary, [[-.68,.096],[-.365,.082],[-.272,.068]]);
       shape(navy, [[-.275, .073], [-.19, .071], [-.064, .048], [0, .041]]);
       band(primary, -.28, -.185, .075);
       band(shadow, -.202, -.183, .076);
@@ -106,6 +109,9 @@ export function createPlayers(T, scene, camera) {
       shape(primary, [[-.06, .059], [-.012, .054]]);
       band(edge, -.029, -.02, .0565);
       band(gold, -.01, -.004, .053);
+    }, held);
+    const palm = group(parent);
+    part(palm, ({ shape, panel }) => {
       shape(navy, [[0, .042, .045], [.061, .054, .069], [.102, .049, .067], [.114, .034, .058]]);
       // Raised plate on the back of the glove with a chevron insignia.
       shape(ink, [[.016,.012,.035,.036], [.049,.014,.06,.043], [.092,.012,.056,.042]], 8);
@@ -113,6 +119,8 @@ export function createPlayers(T, scene, camera) {
         panel(primary, [.059,.04,0], [.054,.062,s*.043], [.054,.08,s*.042], [.059,.057,0]);
         panel(gold, [.059,.062,0], [.054,.084,s*.038], [.054,.091,s*.038], [.059,.069,0]);
       }
+    }, held);
+    const closed = part(palm, ({ rod }) => {
       // Four knuckles, leather half-fingers and exposed fingertips curled into the palm.
       for (let i = 0; i < 4; i++) {
         const z = .05 - .033 * i, y = [.119,.122,.118,.109][i], r = i === 3 ? .015 : .017;
@@ -128,6 +136,21 @@ export function createPlayers(T, scene, camera) {
       rod(light, [-.054,.069,.053], [-.064,.083,.028], .022,.02);
       rod(skin, [-.064,.083,.028], [-.064,.088,.015], .02,.014);
     }, held);
+    const open = part(palm, ({ rod }) => {
+      for (let i=0;i<4;i++) {
+        const z = .049 - i*.033, len = [.068,.075,.063,.046][i];
+        rod(navy, [.008,.093,z], [.006,.123,z*1.18], .017, .016);
+        rod(light,[.006,.122,z*1.18],[-.003,.113+len*.62,z*1.39],.015,.014);
+        rod(skin,[-.003,.113+len*.62,z*1.39],[-.018,.113+len,z*1.53],.014,.011);
+      }
+      rod(ink,[-.014,.034,.024],[-.038,.054,.067],.03,.023);
+      rod(light,[-.038,.054,.067],[-.057,.079,.098],.021,.014);
+    }, held);
+    parent.userData.cast = amount => {
+      open.visible = amount > .4;
+      closed.visible = !open.visible;
+      palm.rotation.z = -amount * 1.05;
+    };
   }
 
   const hands = group(camera);
@@ -230,7 +253,7 @@ export function createPlayers(T, scene, camera) {
       band(gold,-.138,-.126,.116);
     });
     glove(wrist,false);
-    return { thigh, shin, arm, forearm, s };
+    return { thigh, shin, arm, forearm, wrist, s };
   });
 
   const canvas = document.createElement('canvas');
@@ -268,13 +291,71 @@ export function createPlayers(T, scene, camera) {
   }
 
   const clamp = T.MathUtils.clamp;
+  const { smoothstep, lerp } = T.MathUtils;
+  // A short load, a fast straight and a slower pull back to guard.
+  // Use time since the swing started, independent of the render frame rate.
+  function punch(action) {
+    if (!action || (action.kind && action.kind !== 'punch') || action.age >= .34)
+      return { side: 0, load: 0, reach: 0, guard: 0 };
+    const { side, age } = action;
+    const load = smoothstep(age, 0, .035) * (1 - smoothstep(age, .035, .09));
+    const reach = smoothstep(age, .035, .115) * (1 - smoothstep(age, .155, .335));
+    const guard = smoothstep(age, 0, .09) * (1 - smoothstep(age, .18, .34));
+    return { side, load, reach, guard };
+  }
+  function recoil(age = Infinity) {
+    return smoothstep(age, 0, .042) * (1 - smoothstep(age, .045, .28));
+  }
+  // Retain the last charge pose briefly so hands can settle after releasing fire.
+  const nearCast = { weight: 0 }, farCast = { weight: 0 };
+  function cast(pose, action, dt) {
+    if (action?.kind === 'ki') {
+      pose.kind = 'ki';
+      pose.side = action.side;
+      pose.fire = 1;
+      pose.weight = smoothstep(action.age,0,.085)*(1-smoothstep(action.age,.16,.32));
+    } else if (['kame','galick','masenko'].includes(action?.kind)) {
+      pose.kind = action.kind;
+      pose.side = 0;
+      pose.weight = smoothstep(action.age,0,.18);
+      pose.fire = action.firing ? smoothstep(action.age,.47,.56) : 0;
+    } else pose.weight = Math.max(0,pose.weight - dt*7);
+  }
+  function viewCast(wrist, s, pose, fly, t) {
+    const {position:p, rotation:r} = wrist;
+    const blend = (w,x,y,z,ax,ay,az) => {
+      p.x = lerp(p.x,x,w);
+      p.y = lerp(p.y,y,w);
+      p.z = lerp(p.z,z,w);
+      r.x = lerp(r.x,ax,w);
+      r.y = lerp(r.y,s*ay,w);
+      r.z = lerp(r.z,s*az,w);
+    };
+    blend(fly,s*.29,-.217+.015*Math.sin(t*4+s),-.51,-1.04,-.94,.44);
+    const w = pose.side && pose.side !== s ? 0 : pose.weight;
+    wrist.userData.cast(w);
+    if (!w) return;
+    const charge = w*(1-pose.fire);
+    if (pose.kind === 'masenko') {
+      blend(charge,s*.191,.172,-.405,-.43,-1.15,1.92);
+    } else if (pose.kind === 'galick') {
+      blend(charge,s*.184,-.185+s*.085,-.462,-.74,-1.7,.91+s*.46);
+    } else {
+      blend(charge,s*.210+.115,-.212+s*.038,-.42,-.33,-.62,1.05);
+    }
+    const tremor = .006*Math.sin(t*52+s);
+    const fire = w*pose.fire;
+    blend(fire,s*(.189+tremor),-.126+tremor,-.546,-1.03,-1.04,.71);
+  }
   const target = vector(0, 0, 0);
   let stride = 0, run = 0, lift = 0, remoteStride = 0, remoteRun = 0, remoteLift = 0;
+  let look = 0, fly = 0, remoteFly = 0;
   hands.visible = remote.visible = false;
-  function update(dt, t, self, other, menu) {
+  function update(dt, t, self, other, menu, combat) {
     hands.visible = !menu;
     if (menu) {
       remote.visible = false;
+      nearCast.weight = farCast.weight = fly = remoteFly = 0;
       return;
     }
     team(hands,self.slot);
@@ -287,16 +368,31 @@ export function createPlayers(T, scene, camera) {
     // Scaling the whole rig about the eye keeps it inside the collision radius.
     hands.scale.set(zoom,zoom,1).multiplyScalar(.34);
     const aspect = clamp(camera.aspect,.65,2.4);
+    const local = punch(combat?.local);
+    const hurt = recoil(combat?.hurt);
+    cast(nearCast,combat?.local,dt);
+    fly += (Number(!!self.flying) - fly)*ease;
     for (let i=0; i<2; i++) {
       const s = sides[i], wrist = fists[i];
       const swing = run * Math.sin(stride) * s * (1-lift);
       const breath = Math.sin(t*2.9 + s*.6);
+      const strike = s === local.side;
+      const reach = strike ? local.reach : 0;
+      const load = strike ? local.load : 0;
+      const guard = strike ? 0 : local.guard;
+      const arc = reach * (1 - reach);
       wrist.position.set(
-        s*(.181*aspect + .01*breath + .022*swing),
-        -.251 + .009*breath + .035*swing - .031*run + .045*lift - s*.009,
-        -.427 + .04*swing + .007*breath
+        s*(lerp(.181*aspect + .01*breath + .022*swing, .13, reach) + .024*load - .045*guard + .027*hurt),
+        lerp(-.251 + .009*breath + .035*swing - .031*run + .045*lift - s*.009, -.091, reach)
+          + .048*guard + .055*arc - .025*load - .05*hurt,
+        lerp(-.427 + .04*swing + .007*breath, -.55, reach) + .037*load + .025*guard
       );
-      wrist.rotation.set(-.45 - .33*swing + .24*lift, -s*.95, s*(.74 + .13*swing + .03*breath), 'ZXY');
+      wrist.rotation.set(
+        lerp(-.45 - .33*swing + .24*lift, -.95, reach) + .24*guard + .12*load,
+        -s*(.95 + .54*reach - .19*load),
+        s*lerp(.74 + .13*swing + .03*breath - .18*guard, .76, reach), 'ZXY'
+      );
+      viewCast(wrist,s,nearCast,fly*(1-local.guard),t);
     }
     // Don't fill the whole screen with the inside of a head when crossing paths.
     if (!other || Math.hypot(self.x-other.x, self.y-other.y, self.z-other.z) < .52) {
@@ -312,25 +408,57 @@ export function createPlayers(T, scene, camera) {
     remote.position.lerp(target, blend);
     const turn = other.yaw - remote.rotation.y;
     remote.rotation.y = snap ? other.yaw : remote.rotation.y + Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-    head.rotation.x += (clamp(other.pitch,-.65,.65) - head.rotation.x)*blend;
+    const attack = punch(combat?.remote);
+    cast(farCast,combat?.remote,dt);
+    remoteFly += (Number(!!other.flying)-remoteFly)*ease;
+    const flinch = recoil(combat?.landed);
+    const twist = attack.side*(.44*attack.reach - .16*attack.load);
+    look += (clamp(other.pitch,-.85,.85) - look)*blend;
+    head.rotation.x = look + .18*attack.reach + .19*flinch;
+    head.rotation.y = -twist;
     remoteRun += (clamp(other.speed/7,0,1)-remoteRun)*blend;
     remoteLift += ((other.grounded ? 0 : 1)-remoteLift)*ease;
     remoteStride += dt*(6+remoteRun*7);
     const swing = Math.sin(remoteStride)*remoteRun*(1-remoteLift);
+    const glide = remoteFly*(1-Math.max(attack.guard,farCast.weight));
+    const tilt = glide*(.12+.56*remoteRun);
+    head.rotation.x += tilt*.88;
+    hips.rotation.x = -tilt;
     hips.position.y = .905 + .068*Math.abs(swing);
-    torso.rotation.x = -.14*remoteRun - .085*remoteLift;
-    torso.rotation.y = .19*swing + .03*Math.sin(t*2);
+    torso.rotation.x = -.14*remoteRun - .085*remoteLift - .23*attack.reach + .32*flinch;
+    torso.rotation.y = (.19*swing + .03*Math.sin(t*2))*(1-attack.reach) + twist;
     torso.position.y = .008*Math.sin(t*2.9);
     sash.rotation.x = -remoteRun*.66 + Math.sin(t*4)*.12;
-    for (const { thigh,shin,arm,forearm,s } of limbs) {
+    for (const { thigh,shin,arm,forearm,wrist,s } of limbs) {
+      const strike = s === attack.side;
+      const reach = strike ? attack.reach : 0;
+      const guard = strike ? attack.load : attack.guard;
       thigh.rotation.z = s*(.155-.083*remoteRun);
       thigh.rotation.x = .11+s*.71*swing+.2*remoteRun+(.62+s*.28)*remoteLift;
       shin.rotation.x = -.24-.79*Math.max(0,s*Math.cos(remoteStride))*remoteRun-.63*remoteLift;
-      arm.rotation.z = s*(.36+.4*remoteLift);
-      arm.rotation.x = .15-s*.77*swing+.05*Math.sin(t*2.9);
-      arm.rotation.y = s*.31;
-      forearm.rotation.x = 1.4-.43*remoteRun+.08*Math.sin(t*2.9+s);
-      forearm.rotation.z = -s*.19;
+      thigh.rotation.x = lerp(thigh.rotation.x, -.06 + s*.19, remoteFly);
+      shin.rotation.x = lerp(shin.rotation.x,-.34-s*.14,remoteFly);
+      arm.rotation.z = s*lerp(.36+.4*remoteLift+.23*flinch, .13, reach);
+      arm.rotation.x = lerp(.15-s*.77*swing+.05*Math.sin(t*2.9)+.51*guard, 1.99+look+.14*remoteRun, reach);
+      arm.rotation.y = s*.31*(1-reach);
+      forearm.rotation.x = lerp(1.4-.43*remoteRun+.08*Math.sin(t*2.9+s)+.58*guard, .15, reach);
+      forearm.rotation.z = -s*(.19+.26*guard)*(1-reach);
+      wrist.rotation.y = s*(.49+.86*reach);
+      arm.rotation.x = lerp(arm.rotation.x,.14-remoteRun*.85,glide);
+      forearm.rotation.x = lerp(forearm.rotation.x,.38,glide);
+      const w = farCast.side && farCast.side !== s ? 0 : farCast.weight;
+      wrist.userData.cast(w);
+      if (w) {
+        const f = farCast.fire;
+        const high = farCast.kind === 'masenko', cross = farCast.kind === 'galick';
+        const shoulder = high ? 2.52 : cross ? .86+s*.42 : .19;
+        arm.rotation.x = lerp(arm.rotation.x,lerp(shoulder,1.66+look+.14*remoteRun,f),w);
+        arm.rotation.z = lerp(arm.rotation.z,s*lerp(high ? .15 : .34,-.24,f),w);
+        arm.rotation.y = lerp(arm.rotation.y,0,w);
+        forearm.rotation.x = lerp(forearm.rotation.x,lerp(high ? .64 : 1.53,.18,f),w);
+        forearm.rotation.z = lerp(forearm.rotation.z,-s*lerp(.92,.065,f),w);
+        wrist.rotation.y = lerp(wrist.rotation.y,s*lerp(high ? 1.32 : -.80,-1.32,f),w);
+      }
     }
   }
   return { update };

@@ -1,0 +1,210 @@
+const colors = { punch:0xffb228, ki:0xffe329, kame:0x42cfff, galick:0xde61ff, masenko:0xffd328 }
+const beam = kind => kind === 'kame' || kind === 'galick' || kind === 'masenko'
+const refresh = () => document.dispatchEvent(new Event('combatui'))
+function pose({x,y,z,yaw,pitch,grounded,flying,speed}) {
+  return {x,y,z,yaw,pitch,grounded,flying,speed}
+}
+function ray(p) {
+  const c = Math.cos(p.pitch)
+  return {x:p.x,y:p.y+1.55,z:p.z,dx:-Math.sin(p.yaw)*c,dy:Math.sin(p.pitch),dz:-Math.cos(p.yaw)*c}
+}
+function at(p,d) {return {x:p.x+p.dx*d,y:p.y+p.dy*d,z:p.z+p.dz*d}}
+
+// Sweep against the target's vertical capsule, including between fast projectile frames.
+export function trace(p,length,target,radius,obstacles) {
+  let distance = p.dy < 0 ? Math.min(length, -p.y/p.dy) : length
+  const flat = p.dx*p.dx + p.dz*p.dz
+  for (const b of obstacles) {
+    const t = ((b.x-p.x)*p.dx+(b.z-p.z)*p.dz) / (flat || 1)
+    if (t <= 0 || t > distance + b.r || p.y + p.dy*t > (b.r >= .8 ? 8.8 : b.r === .45 ? 6 : 3)) continue
+    const d = Math.hypot(p.x+p.dx*t-b.x,p.z+p.dz*t-b.z)
+    if (d < b.r) distance = Math.min(distance, Math.max(0, t-Math.sqrt((b.r*b.r-d*d)/flat)))
+  }
+  if (target) {
+    const dx = target.x-p.x, dz = target.z-p.z
+    const t = (dx*p.dx+dz*p.dz)/(flat || 1)
+    const y = Math.max(target.y+.35,Math.min(target.y+1.78,p.y+p.dy*t))
+    const along = dx*p.dx+dz*p.dz+(y-p.y)*p.dy
+    const d = Math.hypot(dx-p.dx*along,y-p.y-p.dy*along,dz-p.dz*along)
+    if (along >= 0 && along <= distance && d <= radius) return { point: at(p,along), hit:true }
+  }
+  return {point:at(p,distance), blocked:distance<length}
+}
+
+export function createCombat(ctx,movement,obstacles,energy,sound) {
+  const {net,state,modules,toast} = ctx
+  const self = state.self
+  const localServer = location.hostname === '127.0.0.1' && location.search.includes('localRooms')
+  const channel = state.channel ??= modules['channel.js'].createChannel(localServer
+    ? 'ws://127.0.0.1:8788' : 'wss://super-saiyan-gogeta-battle.ratom-us.workers.dev')
+  const v = state.battle ??= {self,other:null,local:null,remote:null,balls:[],hurt:Infinity,
+    landed:Infinity,held:false,queued:0,side:-1,cooldown:0}
+  const send = msg => channel.send(msg)
+  function attack(held) {
+    v.held = held && !state.frozen && state.inRoom
+    if (v.held) { v.queued = .12; sound.enable() }
+  }
+  function mash(key) {
+    const clash = state.clash
+    if (!clash || (clash.next && key !== clash.next)) return
+    send({type:'mash',key})
+    clash.next = key === 'a' ? 'd' : 'a'
+    refresh()
+  }
+  function stopClash() {
+    state.clash = v.clash = null
+    state.frozen = v.held = false
+    v.local = v.remote = null
+    v.cooldown = .25
+    refresh()
+  }
+  function begin(kind,side,p,remote) {
+    sound.play(beam(kind)?'charge':kind,remote)
+    const a = {kind,side,age:0,firing:false,next:0,end:at(ray(p),48)}
+    if (kind === 'ki') v.balls.push({...ray(p),age:0,slot:remote?1-self.slot:self.slot,remote})
+    return a
+  }
+  function receive(m) {
+    switch (m.type) {
+      case 'ready':
+      case 'peer':
+        v.peer = v.remote = null
+        if (state.clash) stopClash()
+        if (v.local && beam(v.local.kind)) { v.local = null; send({type:'stop'}) }
+        break
+      case 'pose': v.peer = m; break
+      case 'attack':
+        v.peer = m.pose
+        v.remote = begin(m.kind,m.side,m.pose,true)
+        break
+      case 'fire':
+        if (v.remote) {
+          v.remote.age = Math.max(v.remote.age,.48)
+          v.remote.firing = true
+          sound.play('fire',true)
+        }
+        break
+      case 'stop': v.remote = null; break
+      case 'hit':
+        if (!net.other || state.clash) return
+        movement.shove(m.dx,m.dz,m.kind==='punch'?1.25:m.kind==='ki'?.68:.95,m.dy)
+        v.hurt=0
+        sound.play('hurt')
+        break
+      case 'clash':
+        state.picker = false
+        state.frozen = true
+        state.clash = v.clash = {score:0,until:performance.now()+m.duration,next:null}
+        v.held = false
+        v.balls.length = 0
+        v.local ??= {kind:state.selected,side:1,age:1}
+        v.remote ??= {kind:'kame',side:1,age:1}
+        v.local.firing = v.remote.firing = true
+        sound.play('clash')
+        refresh()
+        break
+      case 'score':
+        if (state.clash) { state.clash.score = m.score; refresh() }
+        break
+      case 'result': {
+        const won = m.winner === self.slot, tie = m.winner == null
+        const end = state.clash?.point
+        if (end) energy.burst(end,0xffe158)
+        if (!won && v.other) {
+          const d = ray(v.other)
+          movement.shove(d.dx,d.dz,tie?2:7,d.dy+.14)
+          v.hurt=0
+        }
+        sound.play('result')
+        toast(tie?'Beam clash · Draw':won?'You won the beam struggle!':'Beam struggle lost')
+        stopClash()
+        break
+      }
+    }
+  }
+  function hit(kind,p,point) {
+    v.landed=0
+    sound.play('hit')
+    energy.burst(point,colors[kind])
+    send({type:'hit',kind,dx:p.dx,dy:p.dy,dz:p.dz})
+  }
+  function tickAction(a,p,target,remote,dt) {
+    if (!a || !p) return null
+    const path=ray(p)
+    a.age+=dt
+    if (a.kind==='punch') {
+      if (!remote && a.age>=.115 && !a.checked) {
+        a.checked=true
+        const r=trace(path,1.95,target,.56,obstacles)
+        if (r.hit) hit('punch',path,r.point)
+      }
+      return a.age>=.36?null:a
+    }
+    if (a.kind==='ki') return a.age>=.285?null:a
+    if (!remote && !a.firing && a.age>=.48) {
+      a.firing=true
+      send({type:'fire'})
+      sound.play('fire')
+    }
+    const r=trace(path,48,target,.72,obstacles)
+    a.end=r.point
+    if (!remote && a.firing && a.age >= a.next && a.age >= .62 && (r.hit || r.blocked)) {
+      if (r.hit) hit(a.kind,path,r.point)
+      else energy.burst(r.point,colors[a.kind])
+      a.next=a.age+.27
+    }
+    if ((!remote && a.age>1.18 && (!v.held || a.kind!==state.selected)) || a.age>(remote?7:6)) {
+      if (!remote) {send({type:'stop'}); v.cooldown=.24}
+      return null
+    }
+    return a
+  }
+  function update(dt) {
+    channel.sync(net,state,receive)
+    if (!state.inRoom) {
+      if (v.room) {
+        stopClash()
+        v.room = v.peer = v.other = null
+        v.balls.length = v.queued = 0
+        v.hurt=v.landed=Infinity
+      }
+      return v
+    }
+    v.room=net.code
+    v.other=net.other && channel.peer && v.peer ? {...net.other,...v.peer} : net.other
+    v.hurt+=dt
+    v.landed+=dt
+    if (state.clash) {
+      if (!v.other || performance.now()>state.clash.until+2000) {stopClash();return v}
+      const k=.5+state.clash.score*(self.slot===0?1:-1)*.032
+      const other=v.other
+      const point={x:self.x+(other.x-self.x)*k,y:self.y+1.53+(other.y-self.y)*k,z:self.z+(other.z-self.z)*k}
+      state.clash.point=v.local.end=v.remote.end=point
+      return v
+    }
+    v.cooldown-=dt
+    v.local=tickAction(v.local,self,v.other,false,dt)
+    v.remote=tickAction(v.remote,v.other,self,true,dt)
+    if (!v.local && v.cooldown<=0 && (v.held || v.queued>0) && !state.picker && !state.paused) {
+      const kind=state.selected || 'punch'
+      const side=v.side=-v.side
+      v.local=begin(kind,side,self,false)
+      send({type:'attack',kind,side,pose:pose(self)})
+      v.queued=0
+    }
+    v.queued=Math.max(0,v.queued-dt)
+    for (let i=v.balls.length-1;i>=0;i--) {
+      const ball=v.balls[i]
+      const r=trace(ball,dt*26,ball.remote?self:v.other,.47,obstacles)
+      ball.age+=dt
+      Object.assign(ball,r.point)
+      if (r.hit || r.blocked || ball.age>2) {
+        if (r.hit && !ball.remote) hit('ki',ball,r.point)
+        else if (ball.age<=2) energy.burst(r.point,colors.ki)
+        v.balls.splice(i,1)
+      }
+    }
+    return v
+  }
+  return {attack,mash,update}
+}

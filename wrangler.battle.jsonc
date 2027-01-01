@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "super-saiyan-gogeta-battle",
+  "main": "server/battle.js",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "BATTLES", "class_name": "Battle" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Battle"] }]
+}
