@@ -8,7 +8,7 @@ export function defaults() {
       6:['KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL'],
       7:['KeyS','KeyD','KeyF','Space','KeyJ','KeyK','KeyL'],
     },
-    layoutVersion:2,approach:2220, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.25,
+    layoutVersion:3,approach:2220, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.5,
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
     visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58,
     colorblind:false, reduceMotion:false, reduceFlashes:false,
@@ -39,9 +39,11 @@ const clamp = (value,min,max) => Math.max(min,Math.min(max,value))
 
 export function normalizeSettings(settings) {
   const fresh = defaults()
-  // Replace stock v1 values once. Preserve hand-tuned offsets and sliders,
-  // including deliberate choices equal to the old defaults after migration.
-  if (settings.layoutVersion!==2) {
+  // Only move the stock position for v2 players. Never reset a deliberate
+  // choice of the older width, timing or note size.
+  if (settings.layoutVersion===2) {
+    if (settings.highwayPosition===.25) settings.highwayPosition=fresh.highwayPosition
+  } else if (settings.layoutVersion==null || settings.layoutVersion===1) {
     for (const [key,previous] of Object.entries({approach:1600,laneWidth:1,noteSize:1,highwayPosition:0}))
       if (settings[key]===previous) settings[key]=fresh[key]
   }

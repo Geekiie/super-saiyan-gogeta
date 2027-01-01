@@ -44,7 +44,7 @@ try {
       const v=new THREE.Vector3(x,y,z).project(camera)
       return [.5+.5*v.x,.5-.5*v.y]
     }
-    window.render=({active=true,labels,events=[],upcoming,reduceMotion=false,laneWidth=.81,highwayPosition=.25,
+    window.render=({active=true,labels,events=[],upcoming,reduceMotion=false,laneWidth=.81,highwayPosition=.5,
       elapsed=2,paused=false,frames=1,reset=false,reduceFlashes=false,colorblind=false,time=3120}={})=>{
       renderer.setSize(innerWidth,innerHeight)
       Object.assign(settings,{reduceMotion,laneWidth,highwayPosition,reduceFlashes,colorblind})
