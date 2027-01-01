@@ -54,6 +54,9 @@ before exporting a fresh sheet. The PNG itself has no frame labels.
 
 ## Verify
 
+- `node tools/haven/pixels/proof.js review` draws the source cels, eight walking directions and the three combat guards. Compare the four hairstyles on `turn.png` and `guards.png` under `output/playwright/haven/ink/review`. The `-zoom` copies use integer nearest-neighbor scaling.
+- `node --test server/haven-poses.test.js server/haven-guard.test.js` checks the traveling sprites, face palettes, collar contact and weapon clearance in the preview.
+
 - `node tools/haven/pixels/press.js --preview output/heads.png` creates a 4× contact sheet for inspection without rebuilding the game data. Rows follow the printed role list. Empty columns mark absent optional frames.
 - `node tools/haven/pixels/press.js --check` verifies the source and reports missing or stale exports without writing.
 - `node --test server/haven-pixels.test.js` exercises indexed export, RGBA import, validation and rebuild in an isolated directory.

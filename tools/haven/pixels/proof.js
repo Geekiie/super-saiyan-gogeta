@@ -4,6 +4,7 @@ import {mkdir} from 'node:fs/promises'
 import sharp from 'sharp'
 import * as THREE from 'three'
 import {sheet} from './press.js'
+import {drawGuard,guardFrame} from '../../../game/haven/tailor.js'
 const name=process.argv[2]??'working'
 if(!/^[a-zA-Z0-9_-]+$/.test(name))throw Error('Pass name must be a simple slug')
 const dir='output/playwright/haven/ink/'+name
@@ -18,7 +19,7 @@ for(const role of roles)art[role]=(await import('./art/'+role+'.js')).default
 sources['haven/heads.json']=JSON.stringify(art)
 const ctx={modules,sources,THREE}
 const mod=k=>modules['haven/'+k+'.js']
-const entries=[],faces=[]
+const entries=[],faces=[],guards=[]
 for(const [row,role]of roles.entries()){
   const suite=art[role]
   const suit=mod('appearance').resolveLook(ctx,looks[row])
@@ -35,12 +36,23 @@ for(const [row,role]of roles.entries()){
     entries.push({input,left:i*41,top:row*80})
   }
   raster.texture.dispose()
+  // Compare combat guards against the walking turnaround using the
+  // exact same cut, dyes, stance and physical canvas as the Outfitter.
+  const {width,height,x,y}=guardFrame
+  const stance=mod('spriteRaster').createRaster(THREE,width,height,x,y,suit.palette)
+  for(const [column,weapon] of ['longsword','hammer','daggers'].entries()){
+    drawGuard(stance,mod('spriteKeeper'),suit.heads,weapon,.52)
+    const input=await sharp(Buffer.from(stance.texture.image.data),{raw:{width,height,channels:4}})
+      .extract({left:0,top:36,width,height:82}).png().toBuffer()
+    guards.push({input,left:column*width,top:row*84})
+  }
+  stance.texture.dispose()
   for(let i=0;i<9;i++){
     const input=await sharp(sheet(suite)).extract({left:i*32+2,top:4,width:27,height:28}).png().toBuffer()
     faces.push({input,left:i*28,top:row*29})
   }
 }
-for(const [id,width,height,content,scale] of [['cels',251,115,faces,6],['turn',327,318,entries,3]]){
+for(const [id,width,height,content,scale] of [['cels',251,115,faces,6],['turn',327,318,entries,3],['guards',384,334,guards,3]]){
   const png=await sharp({create:{width,height,channels:4,background:'#676273'}}).composite(content).png().toBuffer()
   await sharp(png).toFile(dir+'/'+id+'.png')
   await sharp(png).resize(width*scale,null,{kernel:'nearest'}).toFile(dir+'/'+id+'-zoom.png')
