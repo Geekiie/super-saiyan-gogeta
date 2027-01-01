@@ -26,9 +26,49 @@ const moves = [
   ['punch', 'Punch', 'Melee', '#ff9051', 'Hold left click to chain punches. Hold right click to block.'],
   ['ki', 'Ki Blast', 'Rapid fire', '#ffe480', 'Hold left click to fire a rapid stream of small ki blasts.'],
   ['kame', 'Kamehameha', 'Balanced beam', '#52dcff', 'Balanced power and speed. Hold left click to charge up to level 10, then release to fire.'],
-  ['galick', 'Galick Gun', 'Heavy beam', '#eb92ff', 'Slow charge, heavy impact. Hold left click to charge up to level 10, then release to fire.'],
-  ['masenko', 'Masenko', 'Light beam', '#ffdb43', 'Fast charge, light impact. Hold left click to charge up to level 10, then release to fire.']
+  ['galick', 'Galick Gun', 'Heavy beam', '#eb92ff', 'Slow beam, heavy impact. Hold left click to charge up to level 10, then release to fire.'],
+  ['masenko', 'Masenko', 'Light beam', '#ffdb43', 'Fast beam, light impact. Hold left click to charge up to level 10, then release to fire.']
 ]
+
+function worldMenu() {
+  return `<div class="world-menu" role="group" aria-labelledby="world-title">
+    <div class="row"><h2 id="world-title">Worlds</h2><small>Both players travel together</small></div>
+    <div class="world-list">
+      <button type="button" id="arena-world">
+        <svg aria-hidden="true" viewBox="0 0 200 92" preserveAspectRatio="xMidYMid slice">
+          <circle cx="132" cy="38" r="27" fill="#fff6b1"/>
+          <path fill="#fff6d1" d="M0 26h12a8 8 0 0 1 14-3q15-23 29 1h13l12 4H0ZM119 17l32-2q9-10 18-5 13-14 31 1v6Z"/>
+          <path fill="#d88150" d="M0 54 24 27l24 24 30-15 24 15 35-28 20 19 21-11 22 11v50H0Z"/>
+          <path fill="#995059" d="m0 49 43-9 40 22 26-6 27 6 38-19 26-2v51H0Z"/>
+          <path fill="#382a45" d="M0 48h11l8-18 5 14h9l8-20 9 22 23 14h55l27-10 10-29 9 21 18-9 8 6v53H0Z"/>
+          <g fill="#7e2519">
+            <path d="M67 17h10l-3 46H63Zm56 0h10l4 46h-11Z"/>
+            <path d="M55 30h90v5H55ZM97 20h6v13h-6Z"/>
+          </g>
+          <path fill="#ee4923" d="M68 20h5l-3 38h-6Zm56 0h5l3 38h-6ZM55 30h90v2H55ZM48 12q52 10 104 0l-6 9q-46 6-92 0Z"/>
+          <path fill="#242039" d="M44 8q56 12 112 0l-4 7q-52 10-104 0Zm49 11h14v14H93ZM56 57h88v7H56ZM42 65h116v7H42Z"/>
+          <circle cx="100" cy="26" r="4" fill="#ffcb3a"/>
+        </svg>
+        <strong>Gogeta</strong>
+      </button>
+      <button type="button" id="night-world">
+        <svg aria-hidden="true" viewBox="0 0 200 92" preserveAspectRatio="xMidYMid slice">
+          <circle cx="83" cy="29" r="21" fill="#97ffcd" opacity=".8"/>
+          <path fill="#18564d" d="M0 32h26V21h14v21h19V25h7v16h44V30h12V7h6v28h11V20h20v31h18V28h23v64H0Z"/>
+          <path fill="#062629" d="M0 30h10V8h6v22h12V14h4v17h22v16h21l21-10v13h34l15-12v8l13-9v9l14-10v10h28v46H0Z"/>
+          <path fill="#80e8ab" d="M17 36h7v3h-7zm12 0h7v3h-7zm12 0h7v3h-7zm103 15h7v3h-7zm13 0h7v3h-7zm13 0h7v3h-7z"/>
+          <path fill="none" stroke="#c6ffee" stroke-width=".8" opacity=".4" d="M200 0 123 51M200 0 92 4M200 0l-23 70M155 0q0 19 9 24 10 7 22 11m-55-33q1 21 12 36 13 12 38 18"/>
+          <g fill="#03151c" stroke="#03151c" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="102" cy="25" rx="11" ry="14"/><circle cx="102" cy="41" r="10"/>
+            <path fill="none" stroke-width="4" d="M98 33 78 15 66 28m30 6L68 25 56 44m39-7-29 1-16 24m49-21L78 51l-9 21m37-39 20-18 12 13m-30 6 28-9 12 19m-39-7 29 1 16 24m-49-21 21 10 9 21"/>
+          </g>
+          <path fill="#edff79" d="m95 37 6 2v3h-4zm14 0-6 2v3h4z"/>
+        </svg>
+        <strong>Night Shift</strong>
+      </button>
+    </div>
+  </div>`
+}
 
 // Use the same small illustrations on the move picker and the equipped HUD.
 function moveArt(id) {
@@ -144,6 +184,7 @@ export function createUI(ctx) {
       </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
         <div id="pause-update" hidden></div>
+        ${worldMenu()}
         <div class="row" style="gap:10px;white-space:nowrap">
           <button id="share">${icon('screen')}<span>Share screen</span></button>
           <button id="pause-full" title="Alt + Enter" aria-keyshortcuts="Alt+Enter"></button>
@@ -207,6 +248,11 @@ export function createUI(ctx) {
   }
   $('#leave').onclick = ctx.leave
   $('#share').onclick = () => state.share?.toggle()
+  for (const world of ['arena', 'night']) {
+    $('#' + world + '-world').onclick = () => {
+      if (state.inRoom && (state.world || 'arena') !== world) state.switchWorld?.(world)
+    }
+  }
   $('#invite').onclick = async () => {
     try {
       const url = 'https://geekiie.github.io/super-saiyan-gogeta/#' + net.code
@@ -280,7 +326,7 @@ export function createUI(ctx) {
         bar.classList.toggle('critical', value <= 20)
       }
     })
-    const dead = state.inRoom && !!state.dead
+    const dead = state.inRoom && state.world !== 'night' && !!state.dead
     $('#knockout').hidden = !dead
     if (dead) {
       respawnClock()
@@ -317,7 +363,7 @@ export function createUI(ctx) {
   function chargeUI() {
     const beam = state.battle?.local
     const color = beamColors.get(beam?.kind)
-    meter.hidden = !color || beam.firing || !state.inRoom || !(state.locked || state.gamepad) ||
+    meter.hidden = !color || beam.firing || !state.inRoom || state.world === 'night' || !(state.locked || state.gamepad) ||
       !!(state.paused || state.picker || state.dead || state.clash || state.settingsOpen)
     if (meter.hidden) return
     meter.style.setProperty('--energy', color)
@@ -337,7 +383,9 @@ export function createUI(ctx) {
   }
   function combatUI() {
     chargeUI()
-    const { inRoom, picker, clash, self } = state
+    const { inRoom, picker, self } = state
+    const night = inRoom && state.world === 'night'
+    const clash = !night && state.clash
     const pad = !!state.gamepad
     const locked = inRoom && (state.locked || pad) && !state.paused
     if (pad !== lastPad) {
@@ -356,21 +404,26 @@ export function createUI(ctx) {
       $('.mash [data-key=a]').textContent = pad ? 'L1' : 'A'
       $('.mash [data-key=d]').textContent = pad ? 'R1' : 'D'
     }
-    const choosing = !!picker && !clash && inRoom && !state.dead
+    const choosing = !night && !!picker && !clash && inRoom && !state.dead
     const hideMenu = locked || choosing || !!clash
+    $('#hud').classList.toggle('night-world', night)
+    $('#arena-world').setAttribute('aria-pressed', String(!night))
+    $('#night-world').setAttribute('aria-pressed', String(night))
+    $('.vitals').hidden = night
+    $('.room').classList.toggle('share-only', night && hideMenu)
     $('#escape').hidden = hideMenu
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
-    $('.toolbar').classList.toggle('in-game', inRoom)
-    $('footer').hidden = hideMenu
-    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead
+    $('.toolbar').classList.toggle('in-game', inRoom && !night)
+    $('footer').hidden = night || hideMenu
+    $('.crosshair').hidden = night || !locked || choosing || !!clash || !!state.dead
     $('#view-key b').textContent = state.thirdPerson ? '3rd person' : '1st person'
     $('#lock-key b').textContent = state.targetLock ? 'Unlock' : 'Lock on'
     $('#lock-key').classList.toggle('active', !!state.targetLock)
     $('#knockout').classList.toggle('with-menu', !hideMenu)
     $('.vignette').hidden = inRoom && hideMenu
     $('#picker').hidden = !choosing
-    $('#equipped').hidden = !inRoom || !locked || !!clash || choosing || !!state.dead
+    $('#equipped').hidden = night || !inRoom || !locked || !!clash || choosing || !!state.dead
     $('#clash').hidden = !clash || !inRoom
     const move = selected()
     if (move !== lastMove) {

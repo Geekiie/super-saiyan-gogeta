@@ -11,7 +11,7 @@ function stick(axes, offset, dead) {
 function buttonsFor(state) {
   if (state.picker) return [...document.querySelectorAll('#picker button[data-kind]')]
   const ids = state.settingsOpen ? ['close', 'sound', 'check', 'apply']
-    : state.inRoom ? ['resume', 'apply', 'share', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
+    : state.inRoom ? ['resume', 'apply', 'arena-world', 'night-world', 'share', 'pause-full', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
     : ['create', 'join', 'connect', 'back', 'settings', 'fullscreen', 'apply']
   return ids.map(id => document.getElementById(id)).filter(el =>
     el && !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length)
@@ -103,6 +103,7 @@ export function createGamepad(state) {
     }
     if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && pressed(3)) {
       release()
+      if (state.world==='night') {state.nightInput?.('map'); return}
       controls().menu(!state.picker)
       if (state.picker) navigate(0, false, false)
       else highlight(null)
@@ -124,14 +125,19 @@ export function createGamepad(state) {
     pad.forward = -y
     pad.up = Number(!!buttons[0]) - Number(!!buttons[2])
     pad.boost = !!buttons[6]
-    if (pressed(10)) controls().view()
-    if (pressed(11)) controls().target()
+    if (state.world!=='night' && pressed(10)) controls().view()
+    if (state.world!=='night' && pressed(11)) controls().target()
     const { self } = state
     if (rx || ry) state.aimUntil = performance.now() + 280
     const turn = dt * 3.1 * state.settings.sensitivity
     const yaw = self.yaw - rx * turn
     self.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
     self.pitch = Math.max(-1.53, Math.min(1.53, self.pitch - ry * turn))
+    if (state.world==='night') {
+      if (pressed(0)||pressed(7)) state.nightInput?.('use')
+      if (pressed(1)||pressed(4)) state.nightInput?.('light')
+      return
+    }
     if (pressed(1)) controls().flight()
     if (pressed(0) && self.grounded && !self.flying) controls().jump()
     if (pressed(4)) {

@@ -133,8 +133,52 @@ section small { color: #bac9e0 }
 #lock-key.active { color: var(--gold) }
 @media (max-width: 630px) { #equipped #view-key, #equipped #lock-key { display: none } }
 @media (prefers-reduced-motion: reduce) { #lock-target svg, #lock-target circle { animation: none } }
-#escape { position: fixed; bottom: 17%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 12px }
+#escape {
+  position: fixed; left: 50%; top: 54%; transform: translate(-50%,-50%);
+  width: min(26em,96vw); display: grid; gap: .65em; padding: .6em;
+  max-height: 78vh; overflow-y: auto; font-size: clamp(13px,min(1.3vw,2.25vh),21px);
+  scrollbar-width: thin;
+}
 #escape button { gap: .6em; padding: .6em 1em; border-radius: 8px; font-size: .92em }
+#escape > .row { display: grid; grid-template-columns: 1fr 1fr }
+#escape > .row button { width: 100%; padding-inline: .35em }
+#hud.night-world :is(#lock-target,#knockout) { display: none }
+#hud.night-world .room { top: var(--edge) }
+.room.share-only :is(#copy,.roster), .room.share-only:not(:has(#sharing:not([hidden]))) { display: none }
+.room.share-only #sharing { margin: 0 }
+.world-menu {
+  padding: .75em; background: linear-gradient(150deg,#213857fa,#0c1933fa);
+  border: 2px solid #081833; border-radius: 10px; box-shadow: inset 0 2px #ffffff1c, 0 4px #0c1b3340;
+}
+.world-menu h2 { font-size: 1.36em; letter-spacing: .02em }
+.world-menu small { color: #d0e3fc; font-size: .8em }
+.world-list { margin-top: .65em; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65em }
+#escape .world-list button {
+  position: relative; padding: 0; overflow: hidden; border: 2px solid #657999; box-shadow: none;
+  background: linear-gradient(#f38e41,#ffdc79 37%,#ff8043); aspect-ratio: 200/92;
+}
+#escape #night-world { background: radial-gradient(ellipse at 42% 42%,#96fdba,#216356 50%,#092b30 80%) }
+#escape .world-list button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); cursor: default }
+.world-list button[aria-pressed=true]::after {
+  content: ''; position: absolute; top: .36em; right: .36em; width: 1.5em; height: 1.5em;
+  border-radius: 50%; background: var(--gold) url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M5 12l5 5L19 7' fill='none' stroke='%23101c38' stroke-width='3.4'/%3E%3C/svg%3E") center/90% no-repeat;
+  box-shadow: 0 1px 3px #06162ebf;
+}
+.world-list svg { width: 100%; height: 100%; transition: transform .18s }
+.world-list button[aria-pressed=false]:hover svg { transform: scale(1.08) }
+.world-list strong {
+  position: absolute; inset: auto 0 0; text-align: left; padding: 1em .43em .28em;
+  background: linear-gradient(transparent,#07142aef); color: white; text-shadow: 0 2px #081933;
+  font: italic 800 1.37em/1 'Barlow Condensed',sans-serif; letter-spacing: .02em; text-transform: uppercase;
+}
+@media (max-width: 760px) and (min-height: 551px) {
+  #escape { top: calc(var(--under-bars) + 6.5em); transform: translateX(-50%); max-height: calc(100vh - var(--under-bars) - 12em) }
+  #hud.night-world #escape { top: calc(var(--edge) + 6.5em); max-height: calc(100vh - var(--edge) - 7em) }
+}
+@media (max-height: 550px) {
+  #escape { top: 54%; max-height: 70vh; gap: .48em; font-size: 12px }
+  #hud:not([hidden]) ~ footer { display: none }
+}
 #escape #resume, #apply { background: var(--gold); color: var(--ink); font: italic 800 1.38em 'Barlow Condensed'; text-transform: uppercase; padding: .52em 1.3em }
 #toast { z-index: 6; position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%); text-align: center; padding: .75em 1em; pointer-events: none }
 #update { position: fixed; top: calc(var(--edge) + 76px); right: var(--edge); z-index: 5; padding: .85em; display: flex; align-items: center; gap: 1.25em; animation: appear .2s ease-out }

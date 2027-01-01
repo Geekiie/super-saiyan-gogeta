@@ -1,0 +1,246 @@
+// Relay 09. The torch projects its reflector through a shadow map, so the
+// ribs of a ladder or a moving leg throw shadows across the walls behind it.
+function reflector(T) {
+  const n=192, pixels=new Uint8Array(n*n*4)
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    const u=(x+.5)*2/n-1, v=(y+.5)*2/n-1
+    const r=Math.hypot(u,v), arc=Math.atan2(v,u)
+    const ring=(d,width)=>Math.exp(-(((r-d)/width)**2))
+    const beam=.145+.85*ring(0,.295)+.165*ring(.32,.05)+.06*ring(.59,.028)
+    const ripple=.98+.022*Math.cos(arc*13+r*3)+.014*Math.sin(r*70)
+    const value=Math.min(255,252*beam*ripple)
+    pixels.set([value,value,value,255],(y*n+x)*4)
+  }
+  const map=new T.DataTexture(pixels,n,n)
+  map.minFilter=map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+// Dust only catches the light close to a fixture or in the torch beam.
+function driftingDust(T) {
+  const count=1800, positions=new Float32Array(count*3)
+  for(let i=0; i<count; i++) {
+    positions[3*i]=Math.random()*24-12
+    positions[3*i+1]=Math.random()*4.2
+    positions[3*i+2]=Math.random()*24-12
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3))
+  const material=new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    uniforms:{clock:{value:0},lights:{value:0},lamp:{value:0}},
+    vertexShader:`
+      uniform float clock, lights, lamp;
+      varying float strength;
+      void main() {
+        vec3 p=position;
+        p.y=mod(p.y-clock*(.034+.011*sin(p.x*52.)),4.2);
+        p.xz+=.14*sin(p.zx*31.+clock*vec2(.41,.69));
+        vec3 v=(modelViewMatrix*vec4(p,1.)).xyz;
+        float d=max(.001,-v.z);
+        float spot=1.-smoothstep(.08,.49,length(v.xy)/d);
+        float ceiling=smoothstep(1.3,3.9,p.y)*lights;
+        strength=(.32*spot*lamp+.09*ceiling)*smoothstep(.1,.5,d)*(1.-smoothstep(2.,9.,d));
+        gl_PointSize=clamp(5./d,1.,5.);
+        gl_Position=projectionMatrix*vec4(v,1.);
+      }
+    `,
+    fragmentShader:`
+      varying float strength;
+      void main() {
+        float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));
+        gl_FragColor=vec4(.83,.91,.82,a*strength);
+      }
+    `
+  })
+  return new T.Points(geometry,material)
+}
+
+function lens(T,renderer) {
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')
+  const target=new T.WebGLRenderTarget(1,1,{
+    type:hdr?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1)
+  })
+  const scene=new T.Scene(), view=new T.Camera(), size=new T.Vector2()
+  const uniforms={
+    image:{value:target.texture},zMap:{value:target.depthTexture},
+    texel:{value:new T.Vector2()},clip:{value:new T.Vector2()},
+    pulse:{value:0},glitch:{value:0},danger:{value:0},clock:{value:0}
+  }
+  const material=new T.ShaderMaterial({
+    uniforms, depthTest:false, depthWrite:false,
+    vertexShader:`
+      varying vec2 pos;
+      void main(){ pos=uv; gl_Position=vec4(position.xy,0.,1.); }
+    `,
+    fragmentShader:`
+      uniform sampler2D image,zMap;
+      uniform vec2 texel,clip;
+      uniform float pulse,glitch,danger,clock;
+      varying vec2 pos;
+      float hash(vec2 p) {
+        vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
+        p3+=dot(p3,p3.yzx+33.33);
+        return fract((p3.x+p3.y)*p3.z);
+      }
+      float distanceAt(vec2 uv) {
+        float z=texture2D(zMap,uv).r;
+        return (clip.x*clip.y)/(clip.y-z*(clip.y-clip.x));
+      }
+      float crease(vec2 uv,vec2 offset,float depth) {
+        // Opposite samples cancel out on an unbroken sloping surface.
+        float a=depth-distanceAt(uv+offset);
+        float b=depth-distanceAt(uv-offset);
+        return smoothstep(.012,.26,a+b)*(1.-smoothstep(.36,1.15,max(a,b)));
+      }
+      vec3 scatter(vec2 uv) {
+        vec3 c=texture2D(image,uv).rgb;
+        return max(c-.44,vec3(0.));
+      }
+      void main() {
+        vec2 q=pos*2.-1.;
+        float r=dot(q,q);
+        float jitter=hash(vec2(floor(pos.y*71.),floor(clock*22.)));
+        float noise=hash(gl_FragCoord.xy+fract(clock)*161.);
+        vec2 uv=pos;
+        uv.x+=glitch*step(.88,jitter)*.024*(noise*.18+jitter-.95)*6.;
+        vec2 fringe=q*texel*(.38*r+danger*1.6+pulse*1.1+glitch*3.);
+        vec3 c=texture2D(image,uv).rgb;
+        c.r=texture2D(image,uv+fringe).r;
+        c.b=texture2D(image,uv-fringe).b;
+        float d=distanceAt(uv);
+        vec2 stepUV=texel*clamp(34./d,2.,14.);
+        float ao=crease(uv,stepUV*vec2(.9,.43),d)+crease(uv,stepUV*vec2(-.43,.9),d);
+        c*=1.-.21*ao;
+        vec2 radius=texel*(4.+noise*8.);
+        vec2 a=radius*vec2(1.,.35),b=radius*vec2(-.45,.77);
+        vec3 bloom=scatter(uv+a)+scatter(uv-a)+scatter(uv+b)+scatter(uv-b);
+        c+=min(bloom*.052,vec3(.24));
+        // Compressed highlights retain close-up detail inside the beam.
+        c=max(c,vec3(0.));
+        c=(1.13*c)/(1.+.85*c);
+        float luma=dot(c,vec3(.22,.68,.10));
+        c=mix(vec3(luma),c,.89);
+        c+=vec3(.001,.0023,.0033)*(1.-luma);
+        float edge=smoothstep(.12,1.8,r);
+        c*=1.-edge*(.54+.32*danger+.12*pulse);
+        c.r+=edge*(danger*.026+pulse*.052);
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb+=(noise-.5)*(.024+.016*danger+.17*glitch);
+      }
+    `
+  })
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
+  quad.frustumCulled=false
+  scene.add(quad)
+  function render(world,camera,t,threat,glitch) {
+    renderer.getDrawingBufferSize(size)
+    const scale=Math.min(1,Math.sqrt(1550000/Math.max(1,size.x*size.y)))
+    const w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale))
+    if (target.width!==w || target.height!==h) target.setSize(w,h)
+    uniforms.texel.value.set(1/w,1/h)
+    uniforms.clip.value.set(camera.near,camera.far)
+    uniforms.clock.value=t
+    uniforms.danger.value=threat
+    uniforms.glitch.value=glitch
+    const beat=t*1.57%1
+    uniforms.pulse.value=threat*(Math.exp(-beat*17)+.56*Math.exp(-Math.abs(beat-.22)*21))
+    const previous=renderer.getRenderTarget()
+    try {
+      renderer.setRenderTarget(target)
+      renderer.render(world,camera)
+    } finally { renderer.setRenderTarget(previous) }
+    renderer.render(scene,view)
+  }
+  return {render,dispose(){ target.dispose(); material.dispose(); quad.geometry.dispose() }}
+}
+
+export function createNightLight(T,scene,camera,renderer) {
+  const fog=scene.fog,background=scene.background
+  scene.fog=new T.FogExp2(0x101c20,.064)
+  scene.background=new T.Color(0x0c161b)
+  const tubes=new Map(),emergency=new Map()
+  scene.traverse(node=>{
+    if(!node.material) return
+    for(const mat of [node.material].flat()) {
+      if(mat.name==='tube') tubes.set(mat,mat.emissiveIntensity)
+      if(mat.name==='emergency') emergency.set(mat,mat.emissiveIntensity)
+    }
+  })
+  const rig=new T.Group(), dust=driftingDust(T), post=lens(T,renderer)
+  const fill=new T.HemisphereLight(0xb3d8e2,0x6a708a,.58)
+  const banks=[], cold=new T.Color(0xc3f8f2), warm=new T.Color(0xff501e)
+  // One fixture per bay serves both the normal and emergency circuits.
+  for(const z of [-8,0,8]) for(const x of [-8,0,8]) {
+    const lamp=new T.PointLight(cold,26,7.35,2)
+    lamp.position.set(x,3.59,z)
+    rig.add(lamp)
+    banks.push(lamp)
+  }
+  const hand=new T.SpotLight(0xfff5d6,0,18,.685,.64,1.55)
+  hand.map=reflector(T)
+  hand.castShadow=true
+  hand.shadow.mapSize.set(768,768)
+  hand.shadow.camera.near=.095
+  hand.shadow.bias=-.00016
+  hand.shadow.normalBias=.019
+  const partner=new T.SpotLight(0xd7ebff,0,12,.49,.8,1.65)
+  const direction=new T.Vector3(), aim=new T.Vector3()
+  rig.add(fill,dust,hand,hand.target,partner,partner.target)
+  scene.add(rig)
+  let stageBefore, flash=0, threat=0
+  function render(dt,t,stage=0,lightOn=true,peer,danger=0) {
+    const dark=stage>=2 && stage<4
+    if(stageBefore!==undefined && stageBefore!==stage && (stage===2 || stage===4)) flash=1
+    if(danger>.84 && threat<.55) flash=Math.max(flash,.48)
+    stageBefore=stage
+    flash=Math.max(0,flash-dt*2.35)
+    threat+=(Math.max(0,Math.min(1,danger))-threat)*(1-Math.exp(-dt*6))
+    const brownout=Math.max(0,Math.cos(t*1.27)*Math.sin(t*2.8)-.83)*4.4
+    const line=(1-brownout)*(.978+.022*Math.cos(t*35))*(1-flash*.87)
+    const cycle=.7+.3*Math.sin(t*3.25)
+    fill.intensity=dark?.285:.54
+    scene.fog.density=dark?.084:.064
+    for(let i=0;i<banks.length;i++) {
+      const lamp=banks[i]
+      const blink=i===2 || i===6 ? Math.max(0,Math.sin(t*2.21+i)-.78)*2.8 : 0
+      lamp.color.copy(dark ? warm : cold)
+      lamp.intensity=dark ? (i%2===0?7:3)*cycle*line : (26+(i%3)*2)*(line*(1-blink))
+    }
+    for(const [mat,base] of tubes) mat.emissiveIntensity=base*(dark?.012:line)
+    for(const [mat,base] of emergency) mat.emissiveIntensity=base*(dark?1.9*cycle:.55)
+    camera.getWorldDirection(direction)
+    // Keep the source inside the player's collision radius even at a wall.
+    hand.position.set(.23,-.17,-.17).applyQuaternion(camera.quaternion).add(camera.position)
+    hand.target.position.copy(camera.position).addScaledVector(direction,5.8)
+    hand.target.position.y+=.026*Math.sin(t*2.75)-.07
+    hand.intensity=lightOn ? 46*(1-.24*flash) : 0
+    hand.shadow.autoUpdate=!!lightOn
+    partner.intensity=peer && peer.light ? 30 : 0
+    if(partner.intensity) {
+      const yaw=peer.yaw||0, pitch=peer.pitch||0
+      aim.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+      partner.position.set(peer.x+.24*Math.cos(yaw),(peer.y||0)+1.29,peer.z-.24*Math.sin(yaw)).addScaledVector(aim,.21)
+      partner.target.position.copy(partner.position).add(aim)
+    }
+    const u=dust.material.uniforms
+    u.clock.value=t
+    u.lights.value=dark?.15:line
+    u.lamp.value=lightOn?1:0
+    post.render(scene,camera,t,threat,flash)
+  }
+  function dispose() {
+    scene.remove(rig)
+    scene.fog=fog
+    scene.background=background
+    for(const [mat,value] of [...tubes,...emergency]) mat.emissiveIntensity=value
+    hand.map.dispose()
+    hand.shadow.dispose()
+    dust.material.dispose()
+    dust.geometry.dispose()
+    post.dispose()
+  }
+  return {render,dispose}
+}
