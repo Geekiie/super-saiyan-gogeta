@@ -1,5 +1,6 @@
 // A codex grade is the best personal showing for this creature across all
-// official weapons. It is independent of a ranked high score, award or level.
+// official weapons and key counts. It is independent of a ranked high score,
+// award or level.
 // Call only once per completed attempt, using the trusted chart and the
 // judge's own result. This reducer neither authenticates nor stores inputs.
 export const grades=Object.freeze(['F','D','C','B','A','S','SS','SS+'])
@@ -16,7 +17,7 @@ export function storyFacts(record) {
 // Preserve the original two-argument API during a hot install. The game
 // and character Worker supply a catalog entry for each new encounter.
 const firstEdition={
-  id:'bellhart',version:1,keys:4,duration:66000,finalImpact:55034,weapon:'longsword',
+  id:'bellhart',version:1,keys:4,fifth:'haven/bellhartFive.js',duration:66000,finalImpact:55034,weapon:'longsword',
   phraseCount:10,algorithmVersion:1,heads:{longsword:90,hammer:142,daggers:141},
   releases:{longsword:6,hammer:0,daggers:0}
 }
@@ -24,10 +25,11 @@ const firstEdition={
 // The editor and the rolled duelling arrangements both set chart.practice.
 // Only the attempt owner can distinguish a rehearsal from a complete duel.
 function eligible(chart,stats,entry) {
-  if (!entry || !chart || chart.id!==entry.id || chart.version!==entry.version || chart.keys!==entry.keys ||
+  if (!entry || !chart || chart.id!==entry.id || chart.version!==entry.version ||
     chart.local || chart.tutorial || chart.modifiers!=null || !Array.isArray(chart.phrases) ||
     chart.phrases.length!==(entry.phraseStarts?.length??entry.phraseCount) ||
     chart.duration!==entry.duration || chart.finalImpact!==entry.finalImpact || !Array.isArray(chart.notes)) return false
+  if (chart.keys!==entry.keys && !(entry.fifth && chart.keys===5 && chart.notes.some(n=>n?.lane===4))) return false
   const {weapon,seed}=chart
   if (seed==null) {
     if (chart.practice || weapon!==entry.weapon || chart.algorithmVersion!=null) return false
@@ -53,7 +55,8 @@ export function advance(saved,{stats,chart,practice=false,replay=false}={},entry
   const improved=!previous || score>previous.score ||
     (score===previous.score && (accuracy>previous.accuracy ||
       (accuracy===previous.accuracy && fullCombo && !previous.fullCombo)))
-  const best=improved?{score,accuracy,fullCombo,weapon:chart.weapon}:{...previous}
+  // Older saves have no key count. Leave their four-key shape intact.
+  const best=improved?{score,accuracy,fullCombo,weapon:chart.weapon,...(chart.keys===5&&{keys:5})}:{...previous}
   const clears=(saved?.clears??0)+(cleared?1:0)
   const fullComboClear=storyFacts(saved).crossing || (cleared && fullCombo)
   return {seen:true,clears,fullComboClear,mastery:grades[highest],best}

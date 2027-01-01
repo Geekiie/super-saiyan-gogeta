@@ -782,7 +782,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     animateKeeper(keeper,dt,view,false)
     animateKeeper(ally,dt,view,true)
     if(!flight)animateHart(dt,view.upcoming)
-    if(view.art&&!view.spectating&&!view.idle&&ending===null)seal(view.art)
+    if(view.art&&!view.idle&&ending===null)seal(view.art)
     effects(dt)
     if(ending!==null)finishAge+=dt
   }

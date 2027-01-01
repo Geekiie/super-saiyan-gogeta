@@ -20,7 +20,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   const journey=s.journey??={zone:'dunlin',pos:null}
   const books=mod('chapters').createChapters(s,name,mod('mastery'))
   const {chapter}=books
-  let boarding=null,quayFocus=0
+  let boarding=null,quayFocus=0,quayInset=0
   function relay(action,...args){
     if(action!=='boarding')return onAction(action,...args)
     const [event,index]=args
@@ -405,12 +405,16 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     returnAge=playing?0:returnAge+dt
     const landing=journey.zone==='dunlin'&&!!town.signal
     const lean=Number(landing&&town.dialogue?.id==='ferry')
+    // Keep the line, chimes and their answer in the clear band above the
+    // dialogue. Leave the camera in place when a shorter page follows.
+    if(lean)quayInset=Math.max(quayInset,Math.min(6.8,(.72-hud.conversationTop)*26))
+    else if(quayFocus<.001)quayInset=0
     quayFocus=reduceMotion?lean:quayFocus+(lean-quayFocus)*(1-Math.exp(-dt*6.5))
     const aim=site&&(playing||returnAge<.71)?
       camera.frameCamera(view,playing?view.elapsed:returnAge,t,site.origin):quayFocus>.001?{
         frameCamera({position}){
           position.x+=(12.4-player.x)*quayFocus
-          position.z+=(16-player.z)*quayFocus
+          position.z+=(16+quayInset-player.z)*quayFocus
         }
       }:null
     watchId=watching?.id
@@ -435,10 +439,11 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
       resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
+    const visitor=spectator||view.peer?null:camera.separateCast(site,cast.player??player,partner)
     people.update(dt,t,{...cast,look:s.look,partnerLook:s.partnerLook,
-      partner:spectator||view.peer?null:camera.separateCast(site,cast.player,partner),reduceMotion,ground:stage.ground,
-      visitorFade:playing && partner && site && partner.z>=site.origin.z-.1 &&
-        Math.abs(partner.x-site.origin.x)<3.85?.7:0,
+      partner:visitor,reduceMotion,ground:stage.ground,
+      visitorFade:playing && visitor && site && visitor.z>=site.origin.z-.1 &&
+        Math.abs(visitor.x-site.origin.x)<3.85?.7:0,
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?journey.zone==='dry'||drum?{daylight:.6}:sky:{})})
     duellists?.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:site.origin,
       art:spectator?spectator.art:view.art,

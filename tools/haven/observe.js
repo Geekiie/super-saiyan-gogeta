@@ -1,4 +1,4 @@
-// npm run haven, then node tools/haven/observe.js [--quick] [--walk | --windray | --dredger].
+// npm run haven, then node tools/haven/observe.js [--quick] [--walk | --five | --windray | --dredger].
 // Both clients stay in the shared world. Only the performer is given
 // synthetic timed inputs. For Windray, leave the spectator in Dunlin
 // until the live performance starts in a different district.
@@ -7,6 +7,7 @@ import { Color } from 'three'
 import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chart as bellhart } from '../../game/haven/bellhart.js'
+import { arrangeFive } from '../../game/haven/bellhartFive.js'
 import { chart as windray } from '../../game/haven/windray.js'
 import { chart as dredger } from '../../game/haven/dredger.js'
 import { sites } from '../../game/haven/fieldCamera.js'
@@ -15,10 +16,12 @@ import { windrayColors } from '../../game/haven/spriteWindray.js'
 const quick=process.argv.includes('--quick')
 const ray=process.argv.includes('--windray')
 const lock=process.argv.includes('--dredger')
-const auto=ray||lock||process.argv.includes('--walk')
-const chart=lock?dredger:ray?windray:bellhart
+const five=process.argv.includes('--five')
+assert.ok([ray,lock,five].filter(Boolean).length<=1,'Choose a single encounter.')
+const auto=ray||lock||five||process.argv.includes('--walk')
+const chart=lock?dredger:ray?windray:five?arrangeFive(bellhart):bellhart
 const site=lock?sites.drum:ray?sites.latch:sites.dunlin
-const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(lock?'-dredger':ray?'-windray':auto?'-walk':'')
+const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(lock?'-dredger':ray?'-windray':five?'-five':auto?'-walk':'')
 await mkdir(dir,{recursive:true})
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
@@ -32,8 +35,8 @@ const both=fn=>Promise.all(seats.map(({page},i)=>fn(page,i)))
 
 // Observe actual uploads from the deck without reading client state. A
 // healthy relay alone won't catch a renderer still bound to the causeway.
-function flightProbe({ruby,ice,gold}) {
-  const probe=window.flight={keeper:0,ray:0,dredger:0,net:0,school:0,attack:0,guard:0}
+function flightProbe({ruby,ice,gold,ember}) {
+  const probe=window.flight={keeper:0,ray:0,dredger:0,net:0,school:0,attack:0,guard:0,seal:0}
   const gl=WebGL2RenderingContext.prototype
   const {texSubImage2D,bufferSubData}=gl
   gl.texSubImage2D=function(...args) {
@@ -58,12 +61,15 @@ function flightProbe({ruby,ice,gold}) {
   gl.bufferSubData=function(...args) {
     const [,,data,from,count]=args
     if(data instanceof Float32Array&&data.length===24000*4) {
-      let attack=false,guard=false
+      let attack=false,guard=false,hands=0
       for(let i=from;i<from+count;i+=4) {
         if(data[i+3]<.1)continue
         if(data[i]===ice[0]&&data[i+1]===ice[1]&&data[i+2]===ice[2])attack=true
         if(data[i]===gold[0]&&data[i+1]===gold[1]&&data[i+2]===gold[2])guard=true
+        if(data[i]===ember[0]&&data[i+1]===ember[1]&&data[i+2]===ember[2])hands++
       }
+      // Six ember hands on the Overclock seal, one six-vertex diamond each.
+      if(hands===36)probe.seal++
       if(attack)probe.attack++
       if(guard)probe.guard++
     }
@@ -92,10 +98,11 @@ async function open(code) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
   // Measure starts from the actual audio source so the UI and judge can
   // be tested without accessing application state or rewriting the clock.
-  if((ray||lock)&&code)await page.addInitScript(flightProbe,{
+  if((ray||lock||five)&&code)await page.addInitScript(flightProbe,{
     ruby:[...Buffer.from(windrayColors.ruby,'hex')],
     ice:new Color(0x40baf9).toArray().map(Math.fround),
-    gold:new Color(0xffb736).toArray().map(Math.fround)
+    gold:new Color(0xffb736).toArray().map(Math.fround),
+    ember:new Color(0xff7142).toArray().map(Math.fround)
   })
   await page.addInitScript(duration=>{
     const start=AudioBufferSourceNode.prototype.start
@@ -115,6 +122,14 @@ async function open(code) {
   // exercises the entire dungeon with completely empty saves.
   if(lock)await page.addInitScript(name=>localStorage.setItem('haven.dry.1.'+name,
     JSON.stringify({version:1,load:2,bridge:true,left:true,turn:true,answer:'ward'})),code?'Rowan':'Aster')
+  // Only the performer has a local Hunter rank and three first-clear points.
+  if(five&&!code)await page.addInitScript(()=>{
+    const best={score:1000000,accuracy:1,fullCombo:true}
+    localStorage.setItem('haven.guest.hunter.1.Aster',JSON.stringify({...best,rank:'F'}))
+    for(const id of ['','windray.','dredger.'])localStorage.setItem('haven.guest.codex.'+id+'1.Aster',
+      JSON.stringify({seen:true,clears:1,mastery:'SS+',fullComboClear:true,best:{...best,weapon:'longsword'}}))
+    localStorage.setItem('haven.arts.1.Aster','13')
+  })
   await page.goto(url)
   await page.fill('#nickname',code?'Rowan':'Aster')
   if (code) {
@@ -140,15 +155,19 @@ async function eastWatch(page) {
   assert.equal(await page.textContent('.rh-song span'),chart.title)
 }
 
-function perform(notes) {
-  const edges=notes.flatMap(n=>[[n.time,n.lane,'keydown'],[n.end??n.time+60,n.lane,'keyup']])
+function perform({notes,keys}) {
+  const codes=keys===5?['KeyD','KeyF','Space','KeyJ','KeyK']:['KeyD','KeyF','KeyJ','KeyK']
+  const edges=notes.flatMap(n=>keys===5&&n.time===4013?[]:
+    [[n.time,codes[n.lane],'keydown'],[n.end??n.time+60,codes[n.lane],'keyup']])
+  if(keys===5)for(const [at,code] of [[800,'KeyZ'],[11200,'Slash'],[22700,'Period']])
+    edges.push([at-60,'ShiftLeft','keydown'],[at,code,'keydown'],[at+45,code,'keyup'],[at+90,'ShiftLeft','keyup'])
   edges.sort((a,b)=>a[0]-b[0])
   function advance() {
     while(edges.length) {
-      const [at,lane,type]=edges[0],delay=at-window.elapsed()
+      const [at,code,type]=edges[0],delay=at-window.elapsed()
       if(delay>1)return setTimeout(advance,Math.min(180,delay))
-      const code='Key'+'DFJK'[lane]
-      window.dispatchEvent(new KeyboardEvent(type,{code,key:code.at(-1).toLowerCase(),bubbles:true}))
+      const key=({Space:' ',ShiftLeft:'Shift',Period:'.',Slash:'/'})[code]??code.at(-1).toLowerCase()
+      window.dispatchEvent(new KeyboardEvent(type,{code,key,bubbles:true}))
       edges.shift()
     }
   }
@@ -215,11 +234,16 @@ try {
     await q.waitForSelector(town)
     if (!auto) await walk(q,'z',5.8)
   }
+  if(five){
+    assert.equal(await q.isEnabled('#rh-fifth'),false)
+    await p.click('#rh-fifth')
+    assert.equal(await p.locator('.rh-keys kbd').count(),5)
+  }
   await p.click('#rh-solo')
   await Promise.all([
     (async()=>{
       await p.waitForFunction(()=>window.songs.length===1,undefined,{timeout:45000})
-      await p.evaluate(perform,chart.notes)
+      await p.evaluate(perform,{notes:chart.notes,keys:chart.keys})
       await p.waitForSelector('.rh-play')
       await shot(p,'stance')
     })(),
@@ -361,7 +385,23 @@ try {
   }
   assert.equal(await q.evaluate(()=>window.songs.length),0)
   assert.equal(await q.locator('#copy strong').textContent(),room)
-  const flight=ray||lock?await q.evaluate(()=>window.flight):undefined
+  const flight=ray||lock||five?await q.evaluate(()=>window.flight):undefined
+  if(five){
+    assert.ok(events.every(m=>m.keys===5))
+    assert.ok(events.some(m=>m.art?.active===0))
+    if(!quick){
+      assert.deepEqual([...new Set(events.filter(m=>m.art).map(m=>m.art.active))],[0,3,2])
+      assert.ok(events.some(m=>m.event?.ghost))
+      assert.ok(events.some(m=>m.event?.bonus&&m.event.defense))
+      assert.ok(events.some(m=>m.event?.bonus&&!m.event.defense))
+      assert.ok(events.some(m=>m.event?.lane===4))
+      assert.ok(flight.seal>0&&flight.guard>0&&flight.attack>0,JSON.stringify(flight))
+    }
+    assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.codex.1.Rowan')),null)
+    assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.hunter.1.Rowan')),null)
+    assert.equal(await q.locator('.rh-arts-hud:not([hidden])').count(),0)
+    for(const {sockets} of seats)assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
+  }
   if(lock){
     assert.ok(flight.dredger>0&&flight.keeper>0&&flight.attack>0,JSON.stringify(flight))
     if(!quick){

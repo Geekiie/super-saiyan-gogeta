@@ -170,6 +170,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
       player.haven = { token: attempt, start, expires, seq: 0, ...(practice ? { practice } : { selection:chosen }) }
       ws.serializeAttachment(player)
       send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon,
+        ...(chosen?.keys === 5 && {keys:5}),
         ...(chosen?.arts && {arts:chosen.arts}),
         ...(!practice && { id:arrangement.id, version:arrangement.version }) })
     }

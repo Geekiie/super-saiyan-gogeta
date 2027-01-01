@@ -9,10 +9,11 @@ export function performanceEvent(socket,p,peer,msg,now,send) {
   if (!packet) return
   const other = peer.deserializeAttachment()
   if (other?.world!=='haven') return
-  const {run,seq,kind,weapon,age,pose,id,version} = packet
+  const {run,seq,kind,weapon,age,pose,id,version,keys} = packet
   const current = p.performance
   if (run<=p.performanceClosed || (current && (run<current.run ||
-      (run===current.run && (seq<=current.seq || current.id!==id || current.version!==version))))) return
+      (run===current.run && (seq<=current.seq || current.id!==id || current.version!==version ||
+        current.keys!==keys))))) return
 
   if (kind==='stop') {
     if (run!==current?.run) return
@@ -26,7 +27,7 @@ export function performanceEvent(socket,p,peer,msg,now,send) {
             (current.ending && current.ending!==pose)) return
       }
       const ending = pose==='playing'||pose==='paused' ? null : pose
-      p.performance = {run,seq,id,version,weapon,age,ending,until:now+3000}
+      p.performance = {run,seq,id,version,...(keys===5&&{keys}),weapon,age,ending,until:now+3000}
     } else {
       if (current?.run!==run || current.ending || current.until<now) return
       current.seq = seq

@@ -269,7 +269,12 @@ export class HavenCharacter extends DurableObject {
           this.sql.exec('UPDATE keeper SET revision=?, arts=?',++keeper.revision,keeper.arts)
         }
       }
+      if (keeper.hunter === null) delete keeper.hunter
+      else keeper.hunter = JSON.parse(keeper.hunter)
       if (action === 'start') {
+        // Only the fixed tavern trial opens the fifth lane. Check our own
+        // record before retiring an older, still valid four-key attempt.
+        if (body.chart.keys===5 && keeper.hunter?.rank!=='F') return error('rank_required',409)
         // Legacy clients can always play without arts. Bind any equipped
         // loadout to this attempt before another tab can respecialize.
         const {arts}=body.chart
@@ -282,8 +287,6 @@ export class HavenCharacter extends DurableObject {
           attempt,now,JSON.stringify(body.chart))
         return reply({attempt})
       }
-      if (keeper.hunter === null) delete keeper.hunter
-      else keeper.hunter = JSON.parse(keeper.hunter)
       if (action === 'finish') {
         const prior = this.sql.exec('SELECT * FROM attempts WHERE id=?',body.attempt).toArray()[0]
         if (!prior || (prior.finished === null ? prior.issued + maxAge : prior.finished + retryWindow) <= now)
@@ -292,14 +295,17 @@ export class HavenCharacter extends DurableObject {
           if (digest !== prior.receipt) return error('invalid_attempt',409)
         } else {
           const elapsed = now - prior.issued
-          const resolved = resolveAttempt(JSON.parse(prior.descriptor))
+          const requested = JSON.parse(prior.descriptor)
+          const resolved = resolveAttempt(requested)
           if (!resolved) return error('invalid_chart',409)
+          if (requested.keys===5 && keeper.hunter?.rank!=='F') return error('rank_required',409)
           const {entry,part} = resolved
           // The score can end before the recording's reverb tail. A replay
           // without any inputs still has to wait for this song's last note.
           if (elapsed + clockAllowance < entry.finalImpact) return error('too_early',409)
           const chart = entry === trial ? trial : scoreFor(part)
-          if (chart?.id !== entry.id || chart.version !== entry.version) return error('invalid_chart',409)
+          if (chart?.id !== entry.id || chart.version !== entry.version || chart.keys !== requested.keys)
+            return error('invalid_chart',409)
           const performance = verify(chart,body.replay,elapsed,resolved.arts)
           if (!performance) return error('invalid_replay')
           const {stats} = performance

@@ -6,6 +6,7 @@ const messages = {
   invalid_attempt:'This duel expired or another duel started on your account.',
   invalid_chart:'The server has a different arrangement. Check for an update.',
   invalid_arts:'Your keeper’s arts changed. Check the register and try again.',
+  rank_required:'Pass All Hands in the Knotted Oar to unlock the center bell.',
   invalid_replay:'The server could not verify this performance.',
   unavailable:'Couldn’t confirm this duel. Check your codex after reconnecting.'
 }
@@ -42,7 +43,8 @@ function loadGuest(name,mastery,id) {
         best.accuracy >= 0 && best.accuracy <= 1 && best.score === Math.round(best.accuracy*1e6) &&
         typeof best.fullCombo === 'boolean' && ['longsword','daggers','hammer'].includes(best.weapon)) {
       const {score,accuracy,fullCombo,weapon} = best
-      guest.entry = {seen,clears,mastery:grade,best:{score,accuracy,fullCombo,weapon},
+      guest.entry = {seen,clears,mastery:grade,best:{score,accuracy,fullCombo,weapon,
+        ...(id==='bellhart'&&best.keys===5&&{keys:5})},
         fullComboClear:mastery.storyFacts({clears,mastery:grade,fullComboClear}).crossing}
     }
   } catch { /* Storage may be disabled or an old record damaged. */ }
@@ -138,6 +140,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const accountId = passport?.account?.id ?? prior?.accountId
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
+      if(chart.keys===5&&shared.hunter.entry?.rank!=='F')return report('rank_required')
       shared.attempt = {chart:plan.chart,arts:chart.arts,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
       return
     }

@@ -7,25 +7,39 @@ const phases = new Set(['head','tap','release'])
 const positive = n => Number.isSafeInteger(n) && n > 0
 const interval = .75, timeout = 2.5
 
-// Keep the original pose and strike sizes for Bellhart. New encounters
+// Preserve the original four-key packet sizes. Extra lanes and new encounters
 // identify themselves on every packet, including after a lost start.
 function identity(msg,catalog) {
-  const {id,version} = msg
+  const {id,version,keys=4} = msg
+  if (keys!==4 && !(keys===5 && (id??'bellhart')==='bellhart' && (version??1)===1)) return
   if (id===undefined && version===undefined) return catalog?.opening??{id:'bellhart',version:1}
   if (catalog) return catalog.encounter(id,version)
   if (version===1 && (id==='bellhart'||id==='windray'||id==='dredger')) return msg
 }
-function wire({id,version}) {
-  return id==='bellhart' && version===1 ? {} : {id,version}
+function wire({id,version},keys) {
+  if (id==='bellhart' && version===1 || id===undefined) return keys===5?{keys}:{}
+  return {id,version}
 }
 function same(view,packet) {
-  return (view.id??'bellhart')===(packet.id??'bellhart') && (view.version??1)===(packet.version??1)
+  return (view.id??'bellhart')===(packet.id??'bellhart') && (view.version??1)===(packet.version??1) &&
+    (view.keys??4)===(packet.keys??4)
 }
 
-function visual(event) {
+function visual(event,keys=4) {
   const {lane,grade,defense,phase='tap'} = event ?? {}
-  if (Number.isInteger(lane) && lane>=0 && lane<4 && grades.has(grade) &&
-      typeof defense==='boolean' && phases.has(phase)) return {lane,grade,defense,phase}
+  if (!Number.isInteger(lane) || lane<0 || lane>=keys || !grades.has(grade) ||
+      typeof defense!=='boolean' || !phases.has(phase)) return
+  const hit={lane,grade,defense,phase}
+  if (event.ghost===true && grade==='miss') hit.ghost=true
+  if (event.bonus===true && grade!=='miss' && (!defense || grade==='perfect')) hit.bonus=true
+  return hit
+}
+
+// A spectator only needs the active seal and its animation age. Keep the
+// player's key presses, SP, cooldown, equipment and actual damage private.
+function seal(active,ms) {
+  if (Number.isInteger(active) && active>=0 && active<4 && Number.isFinite(ms) && ms>=0 && ms<10000)
+    return {active,ms:Math.floor(ms)}
 }
 
 // This pure allowlist is used on both sides of the socket. Construct a new
@@ -37,14 +51,16 @@ export function readPerformance(msg,catalog) {
   const encounter=identity(msg,catalog)
   if (!positive(run) || !positive(seq) || !encounter) return
   if (msg.kind==='scene' && encounter.id==='bellhart' && encounter.version===1) return
-  const packet = {type:'haven',op:'performance',kind,run,seq,...wire(encounter)}
+  const packet = {type:'haven',op:'performance',kind,run,seq,...wire(encounter,msg.keys)}
   if (kind==='stop') return packet
   if (kind==='strike') {
-    const event = visual(msg.event)
+    const event = visual(msg.event,packet.keys)
     if (event) return {...packet,event}
   } else if (kind==='pose' && heads.has(weapon) && (!catalog || Object.hasOwn(encounter.heads,weapon)) && poses.has(pose) &&
              Number.isFinite(age) && age>=0 && age<=(encounter.id==='dredger'?140:120)) {
     const body={...packet,weapon,pose,age:Math.round(age*100)/100}
+    const art=seal(msg.art?.active,msg.art?.ms)
+    if (art && (pose==='playing'||pose==='paused')) body.art=art
     if(encounter.id==='dredger'&&Number.isFinite(msg.ms)&&msg.ms>=-10000&&msg.ms<=129000)
       body.ms=Math.round(msg.ms)
     return body
@@ -60,11 +76,11 @@ function publicPose(plan,catalog) {
   const c = plan.chart ?? plan
   const encounter=identity(c,catalog)
   if (!heads.has(c.weapon) || !encounter || (catalog && !Object.hasOwn(encounter.heads,c.weapon))) return
-  const pose={weapon:c.weapon,...wire(encounter)}
-  if (!plan.chart && Object.keys(plan).every(k=>k==='weapon'||k==='id'||k==='version')) return pose
+  const pose={weapon:c.weapon,...wire(encounter,c.keys)}
+  if (!plan.chart && Object.keys(plan).every(k=>k==='weapon'||k==='id'||k==='version'||k==='keys')) return pose
   if (catalog) return catalog.campaignPlan(plan,encounter) && pose
   if (!c.local && !c.tutorial && c.id==='bellhart' && c.version===1 &&
-      c.keys===4 && c.duration===66000 && c.finalImpact===55034 &&
+      (c.keys===4||c.keys===5) && c.duration===66000 && c.finalImpact===55034 &&
       c.notes?.length===heads.get(c.weapon) && c.phrases?.length===10) return pose
 }
 
@@ -92,13 +108,14 @@ export function createObserver(state,callbacks={}) {
   function emit(kind,fields) {
     const a = s.mine
     if (!a || !online()) return false
-    return state.channel.send({type:'haven',op:'performance',kind,run:a.run,seq:++a.seq,...wire(a),...fields})
+    return state.channel.send({type:'haven',op:'performance',kind,run:a.run,seq:++a.seq,...wire(a,a.keys),...fields})
   }
   function pose() {
     const a = s.mine
     a.elapsed = 0
     a.sent = now()
-    const sent = emit('pose',{...(a.id==='dredger'?{ms:a.ms}:{}),age:Math.round(a.age*100)/100,weapon:a.weapon,pose:a.pose})
+    const sent = emit('pose',{...(a.id==='dredger'?{ms:a.ms}:{}),...(a.art&&{art:a.art}),
+      age:Math.round(a.age*100)/100,weapon:a.weapon,pose:a.pose})
     s.connected = !!online() && sent!==false
   }
   function stop() {
@@ -121,7 +138,7 @@ export function createObserver(state,callbacks={}) {
   }
   function strike(hit) {
     if (!current() || !s.mine || s.mine.ended || hit?.remote || !online()) return false
-    const event = visual(hit)
+    const event = visual({...hit,bonus:Number.isFinite(hit?.bonus)&&hit.bonus>0},s.mine.keys)
     if (!event) return false
     if (!s.connected || s.mine.pose==='paused') {
       s.mine.pose = 'playing'
@@ -132,6 +149,7 @@ export function createObserver(state,callbacks={}) {
   function finish(won,survived=false,fullCombo=false) {
     if (!current() || !s.mine || s.mine.ended) return
     s.mine.ended = true
+    s.mine.art = null
     s.mine.pose = won ? (fullCombo?'ferry':'rescue') : survived?'retreat':'defeat'
     pose()
   }
@@ -162,6 +180,7 @@ export function createObserver(state,callbacks={}) {
       restore()
       b.received = now()
       b.elapsed = 0
+      if (m.event.ghost && b.view.art?.active===0) delete b.view.art
       callbacks.strike?.(m.event)
       return
     }
@@ -169,6 +188,7 @@ export function createObserver(state,callbacks={}) {
       clear()
       s.last = m.run
       b = s.other = {run:m.run,view:{id:m.id??'bellhart',version:m.version??1,weapon:m.weapon,age:m.age,finished:false}}
+      if (m.keys===5) b.view.keys=5
       rebind = true
     }
     if (b.view.weapon!==m.weapon) return
@@ -179,6 +199,8 @@ export function createObserver(state,callbacks={}) {
     v.age = m.age
     if(m.ms!=null)v.ms=m.ms
     v.paused = m.pose==='paused'
+    if (m.art && !v.finished) v.art={active:m.art.active,start:0,time:m.art.ms,until:10000}
+    else delete v.art
     restore()
     if (!v.finished && !v.paused && m.pose!=='playing') {
       v.finished = true
@@ -188,26 +210,29 @@ export function createObserver(state,callbacks={}) {
       callbacks.finish?.(v.won,v.survived)
     }
   }
-  function update(dt,songMs) {
+  function update(dt,songMs,art) {
     if (!current()) return
     const delta = Number.isFinite(dt) && dt>0 ? dt : 0
-    const a = s.mine, b = s.other, previous = a?.pose
+    const a = s.mine, b = s.other, previous = a?.pose, priorSeal=a?.art?.active
     if (a) {
       a.age = Math.min(a.id==='dredger'?140:120,a.age+delta)
       if(a.id==='dredger' && Number.isFinite(songMs)) a.ms=Math.round(songMs)
+      a.art=!a.ended && art ? seal(art.active,art.time-art.start) : null
       a.elapsed += delta
       if (!a.ended) a.pose = dt===0?'paused':'playing'
     }
     if (!online()) return disconnect()
     // A paused solo still sends liveness. A missed start or a new socket
     // can reconstruct the pose without waiting for a fresh attack.
-    if (a && (!s.connected || previous!==a.pose || a.elapsed>=interval || now()-a.sent>=interval*1000)) pose()
+    if (a && (!s.connected || previous!==a.pose || priorSeal!==a.art?.active ||
+        a.elapsed>=interval || now()-a.sent>=interval*1000)) pose()
     if (b) {
       b.elapsed += delta
       if (b.elapsed>=timeout || now()-b.received>=timeout*1000) return clear()
       if (!b.view.paused) {
         b.view.age += delta
         if(b.view.ms!=null)b.view.ms+=1000*delta
+        if(b.view.art && (b.view.art.time+=1000*delta)>=b.view.art.until) delete b.view.art
       }
       restore()
     }

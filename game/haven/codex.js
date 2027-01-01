@@ -246,7 +246,7 @@ export function readCodex(progress,mastery,id='bellhart') {
       Number.isFinite(best.accuracy) && best.accuracy>=0 && best.accuracy<=1 &&
       Object.hasOwn(instruments,best.weapon) ? {
         score:comma(best.score),accuracy:(best.accuracy*100).toFixed(2)+'%',
-        weapon:instruments[best.weapon],fullCombo:best.fullCombo===true
+        weapon:instruments[best.weapon]+(best.keys===5?' · 5K':''),fullCombo:best.fullCombo===true
       }:null,
     next:nextGrade?`${nextGrade} mastery  ·  ${gate}% accuracy${gate>=80?' and a personal clear':''}`:''
   }

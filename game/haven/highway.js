@@ -4,7 +4,7 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const serif = 'Georgia, "Times New Roman", serif'
 const sans = 'Barlow, Arial, sans-serif'
 const labels = {
-  Space:'SP', Semicolon:';', Quote:"'", Comma:',', Period:'.', Slash:'/',
+  Space:'Spc', Semicolon:';', Quote:"'", Comma:',', Period:'.', Slash:'/',
   Backslash:'\\', Backquote:String.fromCharCode(96), Minus:'−', Equal:'=',
   BracketLeft:'[', BracketRight:']', ArrowLeft:'←', ArrowRight:'→',
   ArrowUp:'↑', ArrowDown:'↓', IntlBackslash:'<>', IntlRo:'Ro', IntlYen:'¥',

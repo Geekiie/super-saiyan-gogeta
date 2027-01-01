@@ -1,4 +1,5 @@
 import { chart as opening } from '../game/haven/bellhart.js'
+import { arrangeFive } from '../game/haven/bellhartFive.js'
 import { chart as windray } from '../game/haven/windray.js'
 import { chart as dredger } from '../game/haven/dredger.js'
 import { arrange } from '../game/haven/quantum.js'
@@ -11,15 +12,16 @@ const songs = [opening, windray, dredger]
 
 export { selection } from '../game/haven/catalog.js'
 
-export function scoreFor({ id, version, weapon, seed }) {
+export function scoreFor({ id, version, weapon, seed, keys = 4 }) {
   const song = id === undefined && version === undefined ? opening :
     songs.find(chart => chart.id === id && chart.version === version)
-  if (!song) return
-  if (seed === null) return song
-  const key = [song.id, song.version, weapon, seed].join('/')
+  if (!song || (keys !== 4 && !(keys === 5 && song === opening))) return
+  if (seed === null && keys === 4) return song
+  const key = [song.id, song.version, keys, weapon, seed].join('/')
   if (!cache.has(key)) {
     if (cache.size >= 16) cache.delete(cache.keys().next().value)
-    cache.set(key, arrange(song, { weapon, seed }))
+    const part = seed === null ? song : arrange(song, { weapon, seed })
+    cache.set(key, keys === 5 ? arrangeFive(part) : part)
   }
   return cache.get(key)
 }
@@ -43,21 +45,33 @@ function matches(record, chart, arts) {
     JSON.stringify(fields[k]) === JSON.stringify(record[k]))
 }
 
-// Bit 31 marks a technique. Bits 3–30 store count-in adjusted microseconds,
-// bits 1–2 the lane or slot, and bit 0 the key direction (always 1 for casts).
-// The total is bounded at 2048 edges including accidental taps.
-const micros = edge => ((edge & 0x7fffffff) >>> 3) - 6000000
+// The trusted seat selection decides the codec even for mixed-width pairs.
+// Decode casts to the same signed slots as the original timing journal.
+function decode(edge, keys) {
+  if (keys === 5) {
+    // 0–9 are press/release pairs. 10–13 are the four technique slots.
+    const code = edge & 15
+    if (code >= 14) return
+    const us = (edge >>> 4) - 6000000
+    return code < 10 ? [us, code >>> 1, code & 1] : [us, 9 - code, 1]
+  }
+  // Preserve the original four-key layout for existing room attachments.
+  const us = ((edge & 0x7fffffff) >>> 3) - 6000000
+  const lane = (edge >>> 1) & 3
+  return [us, edge >= 0x80000000 ? -1 - lane : lane, edge & 1]
+}
 function append(journal, msg, elapsed, song, arts) {
   if (msg.offset !== journal.edges.length || !Array.isArray(msg.edges) ||
       msg.edges.length !== Math.min(32, journal.total - msg.offset)) return false
   for (const edge of msg.edges) {
     if (!integer(edge, 0, 0xffffffff)) return false
-    const us = micros(edge)
-    const lane = (edge >>> 1) & 3, down = edge & 1
+    const sample = decode(edge, song.keys)
+    if (!sample) return false
+    const [us,lane,down] = sample
     if (us < journal.last || us > Math.min(song.duration, elapsed + 500) * 1000) return false
-    if (edge >= 0x80000000) {
+    if (lane < 0) {
       // At the same instant the judge orders a cast before every lane.
-      if (!down || !(arts & (1 << lane)) || us === journal.last || us < 0 || us >= song.finalImpact * 1000) return false
+      if (!down || !(arts & (1 << (-1-lane))) || us === journal.last || us < 0 || us >= song.finalImpact * 1000) return false
     } else {
       if (((journal.held >> lane) & 1) === down) return false
       journal.held ^= 1 << lane
@@ -73,15 +87,18 @@ function append(journal, msg, elapsed, song, arts) {
 
 function evaluate(round, journal) {
   const chart = scoreFor(round.selection)
+  if (!chart) return
   const judge = createJudge(chart,{arts:round.selection.arts})
   for (const edge of journal.edges) {
-    const time = micros(edge) / 1000
-    const lane = (edge >>> 1) & 3
-    if (edge >= 0x80000000) {
+    const sample = decode(edge, chart.keys)
+    if (!sample) return
+    const [us,lane,down] = sample
+    const time = us / 1000
+    if (lane < 0) {
       // The same chronological judge enforces SP, overlapping effects,
       // ghost consumption and cooldowns across the whole input journal.
-      if (!judge.cast(lane, time)) return
-    } else if (edge & 1) judge.press(lane, time)
+      if (!judge.cast(-1-lane, time)) return
+    } else if (down) judge.press(lane, time)
     else judge.release(lane, time)
   }
   const { score, accuracy, hp, stamina, fullCombo } = judge.finish()
@@ -97,6 +114,7 @@ function evaluate(round, journal) {
   // cover up to one quarter of the other's share, never the entire song.
   const contribution = Math.min(1.25, judge.work / judge.staminaTarget)
   const personal = { weapon: chart.weapon, score, accuracy, hp, stamina, fullCombo, contribution }
+  if (chart.keys === 5) personal.keys = 5
   return { personal, hits }
 }
 

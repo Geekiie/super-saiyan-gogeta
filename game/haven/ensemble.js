@@ -211,7 +211,11 @@ export function createEnsemble(state, callbacks = {}) {
     }
     if (m.op !== 'start' || (a.local && !a.proved)) return
     const song = a.local ? null : identity(m)
-    if (m.arts !== a.arts || (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version))) {
+    // A private rehearsal has no replay upload. Existing four-key clients
+    // omit the width on start. Only the seat using five keys opts in.
+    const width = !a.local && a.chart.keys === 5 ? 5 : undefined
+    if (m.keys !== width || m.arts !== a.arts ||
+        (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version))) {
       send({ op: 'cancel', token: a.token })
       return interrupted(rejected.encounter)
     }
@@ -241,6 +245,7 @@ export function createEnsemble(state, callbacks = {}) {
     const { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished, inputs } = record ?? {}
     if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version || record.arts !== a.arts ||
+        keys !== a.chart.keys || (keys !== 4 && keys !== 5) ||
         !Array.isArray(inputs) || inputs.length > 2048) return false
     const meta = { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished }
@@ -250,10 +255,18 @@ export function createEnsemble(state, callbacks = {}) {
       if (!Array.isArray(sample) || sample.length !== 3) return false
       const [ms, lane, down] = sample
       if (!Number.isFinite(ms) || ms < -6000 || ms > a.chart.duration || !Number.isInteger(lane) ||
-          lane < -4 || lane >= 4 || (down !== 0 && down !== 1)) return false
+          lane < -4 || lane >= keys || (down !== 0 && down !== 1)) return false
       const us = Math.round(ms * 1000)
       const slot = lane < 0 ? -lane-1 : lane
       if (lane < 0 && (!(a.arts & (1 << slot)) || !down || ms < 0 || ms !== us/1000)) return false
+      if (keys === 5) {
+        // Each microsecond has ten lane edges, then four cast codes.
+        // Arithmetic avoids JS signed bitwise coercion for longer scores.
+        const edge = (us + 6000000) * 16 + (lane < 0 ? 10 + slot : lane * 2 + down)
+        if (edge > 0xffffffff) return false
+        edges.push(edge)
+        continue
+      }
       // Bit 31 distinguishes a technique from a physical edge. Keep
       // pre-roll keys, signed replay lanes and all original packets intact.
       const edge = (us + 6000000) * 8 + slot * 2 + down

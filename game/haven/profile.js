@@ -217,7 +217,7 @@ export function createProfile(ctx,root,{self,peer}){
       const row=line(rows,'')
       line(row,item.mastery,'strong')
       const detail=line(row,name)
-      line(detail,count(item.clears,'clear')+' · '+instruments[item.best.weapon],'small')
+      line(detail,count(item.clears,'clear')+' · '+instruments[item.best.weapon]+(item.best.keys===5?' · 5K':''),'small')
       const total=line(row,score(item.best.score))
       line(total,(item.best.fullCombo?'FC · ':'')+(item.best.accuracy*100).toFixed(2)+'%','small')
     }

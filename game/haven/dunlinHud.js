@@ -130,6 +130,7 @@ export function createDunlinHud(ctx,root,story,actions) {
   target.onclick=actions.interact
   for (const el of ui.querySelectorAll('.rh-close')) el.onclick=close
   return {frame,close,journal,drawDialog,navigate,choose,
+    get conversationTop(){return speech.hidden?1:speech.getBoundingClientRect().top/Math.max(1,innerHeight)},
     get modal(){return !book.hidden||!speech.hidden}, get reading(){return !book.hidden},
     visible(flag){ui.hidden=!flag;if(!flag)close()},
     dispose(){ui.remove();style.remove()}}

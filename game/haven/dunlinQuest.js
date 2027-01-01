@@ -229,7 +229,7 @@ function journal(s,hunter) {
     'Four pans, four hooks. Hob has put my place at the Low Table.':
     'Practice with Hob inside the Knotted Oar. '+lessons.filter((_,i)=>s.lessons&(1<<i)).length+' of 4 phrases mastered.',s.lessons===15)
   if (hunter) add('trial','All Hands · Hunter rank F',
-    'Hob stamped my brass. At the Hunter board in the Knotted Oar I can practice with five keys. The middle lane rings the ship’s bell.',true)
+    'Hob stamped my brass. I can practice with five keys at the Hunter board, then choose 5K at the Bellhart. The middle lane rings the ship’s bell.',true)
   else if (s.lessons===15) add('trial','All Hands · Hunter rank F−',
     'Read the Hunter board across the galley. Finish Hob’s four-pan trial with at least 80% accuracy and HP left to earn rank F.',false)
   if (s.spoons||s.wet) add('spoons','The spoons at Wick End',spoonHint(s),s.solved)
@@ -625,7 +625,8 @@ function roomRoster(stage) {
 const phraseStarts=[0,8024,12020,15959,24021,32009,35999,40003,48028,51995]
 function consequence(s,result) {
   const {chart,stats,practice,replay,duet,won}=result??{}
-  if (replay||chart?.id!=='bellhart'||chart.version!==1||chart.keys!==4||
+  if (replay||chart?.id!=='bellhart'||chart.version!==1||!(chart.keys===4||
+      (chart.keys===5&&!practice&&chart.notes?.some(n=>n?.lane===4)))||
       chart.local||chart.tutorial||!stats||!Number.isFinite(stats.hp)||stats.hp<0||stats.hp>100||
       !Number.isFinite(stats.accuracy)||stats.accuracy<0||stats.accuracy>1||
       !Number.isInteger(stats.total)||stats.total<=0||stats.judged!==stats.total||
@@ -712,6 +713,7 @@ export function createDunlinQuest({saved,onSave,onAction,hunter,drum,dry}={}) {
     return choice.next?open(id,choice.next):null
   }
   function encounter(result,registered=false) {
+    if(result?.chart?.keys===5&&!pass())return false
     let next=consequence(state,result)
     // The keeper's personal clear and print arrive via the verified journal.
     // The team can still continue the local story after an assisted rescue.

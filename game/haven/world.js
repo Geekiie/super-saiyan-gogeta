@@ -64,10 +64,17 @@ export function createHaven(ctx) {
       prepare({chart,practice:true,lesson:true,end:chart.duration})
     },
     weapon:id=>{ if (!s.selecting && !ensemble.waiting) {s.weapon=id;select(s.index)} },
+    unlocked:()=>claims?.hunter?.rank==='F',
+    fifth:()=>{
+      if(!s.selecting&&!ensemble.waiting&&claims.hunter?.rank==='F'){
+        s.fifth=s.selected.keys!==5
+        select(s.index)
+      }
+    },
     duet:()=>prepare({chart:entry().chart,practice:true,duet:true}),
     decline:()=>{ensemble.decline();hud.status('')},
-    settings:()=>tuning.open(entry().chart.keys),
-    best:()=>s.best && prepare({chart:entry().chart,replay:s.best.replay})
+    settings:()=>tuning.open(s.selected.keys),
+    best:()=>s.best && prepare({chart:s.selected,replay:s.best.replay})
   })
   const highway=mod('highway').createHighway(ctx,root)
   const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
@@ -227,9 +234,15 @@ export function createHaven(ctx) {
     if (action==='practice') practice(chart.phrases[phrase].start,
       chart.phrases[phrase+1]?.start??chart.duration,false,'',chart,!!explore.pans)
   }
+  function withBell(chart) {
+    if(!s.fifth||chart.local||chart.keys!==4||chart.id!=='bellhart'||claims.hunter?.rank!=='F')return chart
+    return mod('bellhartFive').arrangeFive(chart)
+  }
   function arrangement(chart,weapon=s.weapon) {
-    if (!weapon || chart.local || weapon==='longsword') return chart
-    return mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
+    if (chart.local) return chart
+    const part=!weapon||weapon==='longsword'?chart:
+      mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
+    return withBell(part)
   }
   function select(index) {
     s.index=index
@@ -288,6 +301,7 @@ export function createHaven(ctx) {
     try {
       let chart=source
       if (weapon && !chart.local) chart=mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
+      if(!pans && source===entry().chart)chart=withBell(chart)
       if (start>0 || end<chart.duration) {
         const notes=chart.notes.filter(n=>n.time>=start && n.time<end)
         if (!notes.length) throw Error('This section has no notes.')
@@ -299,6 +313,11 @@ export function createHaven(ctx) {
   }
   async function prepare(plan) {
     if (s.selecting || s.phase!=='ready') return
+    if(plan.chart.id==='bellhart'&&plan.chart.keys===5&&!plan.chart.local&&!plan.replay&&claims.hunter?.rank!=='F'){
+      select(s.index)
+      hud.status('Pass All Hands at the Knotted Oar to unlock five keys.')
+      return
+    }
     if (observer.watching && !plan.pans && !plan.practice && !plan.replay) {
       hud.status(observer.watching.id==='dredger'?'Your partner is at the Chain Drum beyond the sun wheel.':
         observer.watching.id==='windray'?
@@ -388,7 +407,8 @@ export function createHaven(ctx) {
     s.preRoll=beginAt-performance.now()
     audio.play(beginAt-pickup,from-pickup)
     const publicChart=!plan.duet&&catalog.campaignPlan(plan,catalog.encounter(plan.chart.id,plan.chart.version),modules)
-    observer.start(publicChart?{id:publicChart.id,version:publicChart.version,weapon:publicChart.weapon}:null)
+    observer.start(publicChart?{id:publicChart.id,version:publicChart.version,weapon:publicChart.weapon,
+      ...(publicChart.keys===5&&{keys:5})}:null)
     claims.start(plan)
     if (plan.pans) explore.pans.reset()
     actors.reset()
@@ -643,7 +663,6 @@ export function createHaven(ctx) {
     ensemble.update(dt)
     cards.update(profile.isOpen)
     const songMs=active()?audio.position()-settings.audioOffset:s.phase==='results'?s.until:0
-    observer.update(s.frozen?0:dt,songMs)
     root.hidden=!!state.paused
     if (previousPad!==state.gamepad) {
       release()
@@ -653,6 +672,9 @@ export function createHaven(ctx) {
     }
     audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
     let upcoming=null,elapsed=99
+    if(s.phase==='ready'&&!s.selecting&&!ensemble.waiting&&!claims.restoring&&
+        s.selected?.id==='bellhart'&&!s.selected.local&&
+        (s.selected.keys===5)!==!!(s.fifth&&claims.hunter?.rank==='F'))select(s.index)
     if(s.phase==='ready' && !s.selecting && !ensemble.waiting && ensemble.invitedId &&
         (ensemble.invitedId!=='dredger'||explore.drumOpen)&&
         !state.havenModal() && !entry().chart.local && entry().chart.id!==ensemble.invitedId){
@@ -714,6 +736,7 @@ export function createHaven(ctx) {
     const showNotes=elapsed>=.85
     const artTime=songMs-(s.plan?.replay?0:settings.inputOffset)
     view.art=arts.frame(artTime,showNotes&&active()&&!s.ending)
+    observer.update(s.frozen?0:dt,songMs,view.art)
     explore.frame(dt,t,view,observer.watching)
     hud.travel(view.distance,state.gamepad,s.plan?.pans,s.request?.watch??s.tracks[0].chart.id)
     root.classList.toggle('rh-forming',!showNotes)

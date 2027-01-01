@@ -4,6 +4,7 @@ export const opening=Object.freeze({
   id:'bellhart',version:1,name:'The Bellhart',zone:'dunlin',landmark:'causeway',
   title:'A Bell Beneath the Reeds',keys:4,weapon:'longsword',duration:66000,finalImpact:55034,
   chartModule:'haven/bellhart.js',music:'haven/music/bellhart.json',
+  fifth:'haven/bellhartFive.js',fifthChecksum:'a5aa0125',
   sprite:'haven/spriteBellhart.js',draw:'drawBellhart',
   terrain:'haven/dunlin.js',survey:'createDunlinTerrain',
   phraseStarts:Object.freeze([0,8024,12020,15959,24021,32009,35999,40003,48028,51995]),
@@ -54,14 +55,14 @@ export function encounter(id,version) {
 export function selection(chart,entry=opening) {
   if (!entry || !chart || chart.local || chart.tutorial || chart.modifiers!=null ||
       chart.generatorVersion!=null || chart.id!==entry.id || chart.version!==entry.version ||
-      chart.duration!==entry.duration || chart.keys!==entry.keys) return
+      chart.duration!==entry.duration || chart.keys!==entry.keys && !(chart.keys===5 && entry.fifth)) return
   const {weapon=entry.weapon,seed=null,algorithmVersion=null}=chart
   if (typeof weapon!=='string' || !Object.hasOwn(entry.heads,weapon)) return
   if (seed===null) {
     if (weapon!==entry.weapon || algorithmVersion!==null || chart.practice) return
   } else if (!entry.arranger || algorithmVersion!==entry.algorithmVersion ||
              !Number.isInteger(seed) || seed<0 || seed>0xffffffff) return
-  return {weapon,seed}
+  return {weapon,seed,...(chart.keys===5&&{keys:5})}
 }
 
 // Structural check shared by authored scores and complete generated variants.
@@ -100,6 +101,7 @@ export function validateChart(chart,entry=opening) {
   }
   check(index===notes.length && impact===entry.finalImpact && releases===entry.releases[weapon],
     'Incomplete phrases, final impact or release count')
+  if(keys===5)check(occupied.every(t=>t>0),'A five-key part must use each lane')
   return chart
 }
 
@@ -123,7 +125,9 @@ export function campaignPlan(plan,entry=opening,modules) {
     const {id,version,keys,duration,weapon,seed,algorithmVersion}=chart
     if (modules) {
       const base=campaignChart(modules,entry)
-      const expected=seed==null ? base : modules[entry.arranger].arrange(base,{weapon,seed})
+      const part=seed==null ? base : modules[entry.arranger].arrange(base,{weapon,seed})
+      const expected=keys===5 ? modules[entry.fifth].arrangeFive(part) : part
+      if(keys===5 && seed==null && modules['haven/timing.js'].chartInfo(expected).chartChecksum!==entry.fifthChecksum)return
       if (expected.algorithmVersion!==algorithmVersion || expected.staminaRatio!==chart.staminaRatio) return
       if (expected!==chart) {
         const differs=(a,b,keys)=>a.some((row,i)=>keys.some(key=>row[key]!==b[i]?.[key]))

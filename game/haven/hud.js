@@ -39,6 +39,7 @@ export function createHud(ctx,parent,actions) {
         <button data-weapon="longsword" title="Prelude · 90 notes, six holds" aria-pressed="true">Longsword</button>
         <button data-weapon="hammer" title="Anvil · 142 notes, heavy chords" aria-pressed="false">Hammer</button>
         <button data-weapon="daggers" title="141 notes, rapid alternation" aria-pressed="false">Daggers</button>
+        <button id="rh-fifth" aria-pressed="false" aria-label="Use five keys">5K</button>
       </div>
       <div class="rh-instruct">
         <div class="rh-keys"></div>
@@ -98,6 +99,8 @@ export function createHud(ctx,parent,actions) {
   const $ = selector=>ui.querySelector(selector)
   const ready = $('.rh-ready'), play = $('.rh-play'), modal = $('dialog')
   const start = $('#rh-start'), picker = $('#rh-track'), file = $('#rh-files')
+  const fifth=$('#rh-fifth')
+  fifth.onclick=actions.fifth
   const buttons = [...ready.querySelectorAll('button')]
   const fields = ui.querySelectorAll('.rh-stats b,.rh-vitals b')
   const bars = ui.querySelectorAll('.rh-vitals i,.rh-foot i')
@@ -105,6 +108,14 @@ export function createHud(ctx,parent,actions) {
   const set = (el,value)=>{if (el.textContent!==value) el.textContent=value}
   let opponentName='The Bellhart',chart, phrases, disabled=false
   function status(text) { $('.rh-status').textContent=text }
+  function rank(){
+    if(fifth.hidden)return
+    const pass=actions.unlocked?.()
+    fifth.disabled=disabled||!pass
+    set(fifth,pass?'5K':'5K · F')
+    const help=pass?'Toggle center bell. Each duet player chooses separately.':'Pass All Hands at the Hunter board in the Knotted Oar to unlock five keys.'
+    if(fifth.title!==help)fifth.title=help
+  }
   function select(tracks,idx,settings,padKeys,arrangement) {
     chart=arrangement??tracks[idx].chart
     const base=tracks[0].chart,entry=ctx.modules['haven/catalog.js'].encounter(base.id,base.version)
@@ -124,9 +135,12 @@ export function createHud(ctx,parent,actions) {
     $('.rh-stats').style.width=width+'%'
     $('.rh-stats').style.left=(44-width)*settings.highwayPosition+'%'
     $('.rh-song span').textContent = chart.title
-    $('#rh-learn').hidden=boss || ray || !!chart.local || !ctx.modules['haven/tutor.js']
+    $('#rh-learn').hidden=boss || ray || chart.keys!==4 || !!chart.local || !ctx.modules['haven/tutor.js']
     $('#rh-equip').hidden=!!chart.local
     $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
+    fifth.hidden=!entry?.fifth||!!chart.local
+    fifth.setAttribute('aria-pressed',String(chart.keys===5))
+    rank()
     for (const button of ui.querySelectorAll('[data-weapon]')) {
       const weapon=button.dataset.weapon
       const label=weapon==='longsword'?'Melody and holds':weapon==='hammer'?'Heavy chords':'Rapid alternation'
@@ -138,13 +152,17 @@ export function createHud(ctx,parent,actions) {
     picker.hidden = tracks.length===1
     $('.rh-song').hidden = !picker.hidden
     picker.replaceChildren(...tracks.map(({chart:c},i)=>new Option(
-      c.title+' · '+c.keys+'K '+c.difficulty, String(i))))
+      c.title+' · '+(i===idx?chart:c).keys+'K '+(i===idx?chart:c).difficulty, String(i))))
     picker.selectedIndex=idx
     $('.rh-detail').textContent = [chart.local?'Local practice':chart.difficulty,chart.keys+' keys',
       chart.bpm ? Math.round(chart.bpm)+' BPM' : chart.artist, duration(chart.finalImpact??chart.duration),
       chart.notes.length+' notes'].map(s=>s.replaceAll(' ','\u00a0')).join('  ·  ')
     $('.rh-how').textContent=chart.seed!=null?'Variable chart · Unranked, no personal best saved.':
       'Tap either color on the line. Release holds at the tip.'
+    if(!fifth.hidden&&chart.keys===5){
+      const center=padKeys?.[2]??legend(settings.bindings[5][2])
+      $('.rh-how').textContent='Ring the center bell with '+center+'. '+(chart.seed!=null?'Variable chart · Unranked.':'Your partner can stay on four keys.')
+    }
     $('.rh-keys').replaceChildren(...(padKeys??settings.bindings[chart.keys].map(legend)).map(k=>{
       const key=document.createElement('kbd')
       key.textContent=k
@@ -192,6 +210,7 @@ export function createHud(ctx,parent,actions) {
   function readyView({peer,waiting,invited,busy,best,canSync,privateInvite}) {
     start.disabled=busy
     lock(busy||waiting)
+    rank()
     $('#rh-best').hidden = !best
     $('#rh-duet').hidden = !(peer && canSync && !waiting)
     $('#rh-solo').hidden = !peer || !!chart.local || waiting

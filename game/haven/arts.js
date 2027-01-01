@@ -7,14 +7,14 @@ const dpad=[14,12,15,13]
 export const names=['Ghost Note','Cold Fingers','Overclock','Riposte']
 const shift=code=>code==='ShiftLeft'||code==='ShiftRight'
 
-export function bindArts(settings,controls,save){
-  const lanes=()=>settings.bindings[4]
+export function bindArts(settings,controls,save,countForBook=()=>4){
+  const lanes=()=>settings.bindings[countForBook()]
   const allowed=(code,index=0)=>(controls.assignable(code)||(index===0&&shift(code)))&&!lanes().includes(code)
-  function keys(count=4){
-    const src=settings.artsKeys
+  function keys(count=countForBook()){
+    const src=settings.artsByWidth?.[count]??settings.artsKeys
     const taken=new Set(settings.bindings[count])
     const out=base.map((code,i)=>{
-      const key=Array.isArray(src)&&allowed(src[i],i)?src[i]:code
+      const key=Array.isArray(src)&&(controls.assignable(src[i])||(i===0&&shift(src[i])))?src[i]:code
       if(taken.has(key))return null
       taken.add(key)
       return key
@@ -23,7 +23,7 @@ export function bindArts(settings,controls,save){
     // chosen for an earlier conflict.
     return out.map((code,i)=>{
       if(code)return code
-      const free=[base[i],...reserve].find(k=>!taken.has(k)&&allowed(k,i))
+      const free=[base[i],...reserve].find(k=>!taken.has(k)&&(!shift(k)||i===0))
       taken.add(free)
       return free
     })
@@ -33,11 +33,18 @@ export function bindArts(settings,controls,save){
     const value=keys()
     if(value.some((key,i)=>key===code&&i!==index))return false
     value[index]=code
-    settings.artsKeys=value
+    const count=countForBook()
+    if(count===4)settings.artsKeys=value
+    else settings.artsByWidth={...settings.artsByWidth,[count]:value}
     save()
     return true
   }
-  function resetKeys(){delete settings.artsKeys;save()}
+  function resetKeys(){
+    const count=countForBook()
+    if(count===4)delete settings.artsKeys
+    else if(settings.artsByWidth)delete settings.artsByWidth[count]
+    save()
+  }
   function labels(count){
     return keys(count).map(k=>shift(k)?(k==='ShiftLeft'?'L Shift':'R Shift'):controls.legend(k))
   }
@@ -47,7 +54,8 @@ export function bindArts(settings,controls,save){
 export function createArts(ctx,root,s,claims,bell){
   const {state,modules}=ctx
   const settings=state.settings.haven
-  const controls=bindArts(settings,modules['haven/settings.js'],()=>ctx.save())
+  let width=4
+  const controls=bindArts(settings,modules['haven/settings.js'],()=>ctx.save(),()=>width)
   const hud=modules['haven/artsHud.js'].createArtsHud(ctx,root)
   const editable=()=>['dunlin','mill','tavern'].includes(s.journey?.zone)
   let owner
@@ -61,8 +69,10 @@ export function createArts(ctx,root,s,claims,bell){
     if(claims.restoring)return ctx.toast('Checking keeper register…')
     const {skillPoints:points,name}=claims.progress
     owner=s.activeKeeper?.id
+    width=s.phase==='ready'&&s.selected?.keys===5?5:4
     book.open({mask:claims.arts,points,name,editable:editable(),
-      bindingsHelp:'Hold the first key and tap an art. If Space plays a note, use Shift instead.'})
+      bindingsHelp:width===5?'Editing 5K shortcuts. The center bell uses its own key.':
+        'Editing 4K shortcuts. Choose 5K at the Bellhart to adjust its keys separately.'})
   }
   let modifier=false,padHeld=false,notice='',expires=0
   let codes=[],labels=[],part
