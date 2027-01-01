@@ -55,6 +55,7 @@ export function createRuntime(ctx) {
       night=null
       state.nightInput=state.receiveNight=state.nightBoxes=null
       state.shift=null
+      Object.assign(state.self,{crouch:false,webbed:false,down:false,noise:0})
     }
     function exitKart() {
       kart?.dispose()
