@@ -36,7 +36,7 @@ function disposeScene(scene) {
   scene.clear()
 }
 
-export function createNight(ctx,movement) {
+export function createNight(ctx,movement,firstPerson) {
   const {THREE:T,modules,state,renderer}=ctx
   const {self,channel}=state, slot=self.slot, other=1-slot
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(state.settings.fov,innerWidth/innerHeight,.035,55)
@@ -59,7 +59,7 @@ export function createNight(ctx,movement) {
   audio.enable()
   let partner=null,remoteLight=true,drawSpider=null,lastSent=-Infinity
   let notice='',noticeTime=0,lastStage=-1,lastReturn=s.returns[slot],lastRound=s.round
-  let step=0,lastPeer=0
+  let lastPeer=0
   const host=()=>slot===0 || !channel.peer
   const send=data=>channel.send({type:'night',data})
   const say=(text,duration=4)=>{notice=text;noticeTime=duration}
@@ -159,13 +159,16 @@ export function createNight(ctx,movement) {
       drawSpider.mode=monster.mode
     }
     const threat=monster ? Math.max(0,1-distance(self,monster)/8) : 0
-    const pace=Math.min(1,self.speed/4)
-    step+=self.speed*dt*2.28
-    camera.position.set(self.x,down?.54:1.65+Math.sin(step*2)*.02*pace,self.z)
-    camera.rotation.set(self.pitch,self.yaw,down?-.54:Math.sin(step)*.009*pace,'YXZ')
-    camera.aspect=innerWidth/innerHeight
-    camera.fov=state.settings.fov
-    camera.updateProjectionMatrix()
+    // Use the same eye and aim as the arena. Only the held lamp sways.
+    camera.position.copy(firstPerson.position)
+    camera.quaternion.copy(firstPerson.quaternion)
+    if (down) camera.position.y=.54
+    const aspect=innerWidth/innerHeight
+    if (camera.aspect!==aspect || camera.fov!==firstPerson.fov) {
+      camera.aspect=aspect
+      camera.fov=firstPerson.fov
+      camera.updateProjectionMatrix()
+    }
     stations.update(dt,t,s.stage)
     map.update(dt,t,s.stage)
     animal.update(dt,t,drawSpider)

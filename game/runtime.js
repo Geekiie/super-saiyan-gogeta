@@ -110,7 +110,7 @@ export function createRuntime(ctx) {
         state.frozen=false
       }
       if (state.world==='night') {
-        night ??= modules['night.js'].createNight(ctx,movement)
+        night ??= modules['night.js'].createNight(ctx,movement,camera)
         controls.update(dt)
         movement.update(dt,t,true)
         const view=combat.update(dt)

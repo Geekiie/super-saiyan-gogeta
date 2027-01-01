@@ -101,14 +101,9 @@ function lens(T,renderer) {
       void main() {
         vec2 q=pos*2.-1.;
         float r=dot(q,q);
-        float jitter=hash(vec2(floor(pos.y*71.),floor(clock*22.)));
         float noise=hash(gl_FragCoord.xy+fract(clock)*161.);
         vec2 uv=pos;
-        uv.x+=glitch*step(.88,jitter)*.024*(noise*.18+jitter-.95)*6.;
-        vec2 fringe=q*texel*(.38*r+danger*1.6+pulse*1.1+glitch*3.);
         vec3 c=texture2D(image,uv).rgb;
-        c.r=texture2D(image,uv+fringe).r;
-        c.b=texture2D(image,uv-fringe).b;
         float d=distanceAt(uv);
         vec2 stepUV=texel*clamp(34./d,2.,14.);
         float ao=crease(uv,stepUV*vec2(.9,.43),d)+crease(uv,stepUV*vec2(-.43,.9),d);
@@ -215,7 +210,6 @@ export function createNightLight(T,scene,camera,renderer) {
     // Keep the source inside the player's collision radius even at a wall.
     hand.position.set(.23,-.17,-.17).applyQuaternion(camera.quaternion).add(camera.position)
     hand.target.position.copy(camera.position).addScaledVector(direction,5.8)
-    hand.target.position.y+=.026*Math.sin(t*2.75)-.07
     hand.intensity=lightOn ? 46*(1-.24*flash) : 0
     hand.shadow.autoUpdate=!!lightOn
     partner.intensity=peer && peer.light ? 30 : 0
