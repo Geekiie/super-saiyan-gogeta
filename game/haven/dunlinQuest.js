@@ -436,10 +436,16 @@ function conversation(id,s,hunter) {
       opt('read','Read the chalk below.','chalk',{manifest:true}),go),
     chalk:()=>page('“Number twenty-four, ashore with the line.” Someone has pencilled a height against it each summer. Tavi’s last mark is well above your shoulder.',go)
   }
-  if (id==='causeway'||id==='ferry') return {
+  if (id==='ferry') return {
+    hello:()=>page('A cage hangs from the mooring post. Cool air rises between its floorboards. Above it, a pull rope leads back to the causeway.',
+      opt('dry','Ride the lift to the Dry Bell.',null,null,['dry']),
+      opt('pull','Pull the Bellhart rope.','bell'),go),
+    bell:()=>page(chain(s)?'A white head lifts from the reeds. The bronze tines answer one at a time.':
+      'The rope tightens. Across the channel, the chain begins to move.',duel,practice(0,'Rehearse the opening.'),go)
+  }
+  if (id==='causeway') return {
     hello:()=>page(chain(s)?'Salt has worn a hollow in the wood. The mooring chain lies slack. A white shape turns between the reeds.':
       'A bell rings over the reeds. The chain stirs, one link at a time. Something at the other end is pulling hard.',
-      id==='ferry'&&opt('dry','Ride the lift to the Dry Bell.',null,null,['dry']),
       duel,practice(0,'Rehearse the opening.'),go)
   }
   if (id==='passenger') return {
