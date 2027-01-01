@@ -160,6 +160,42 @@ async function leave(p){
   await p.reload()
   records.get(p).received.clear()
 }
+async function stancePad(p){
+  await p.bringToFront()
+  await p.evaluate(()=>{
+    const pad={connected:true,mapping:'standard',axes:[0,0,.7,0],
+      buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+  })
+  try{
+    const press=i=>p.evaluate(async i=>{
+      const pad=navigator.getGamepads()[0]
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      await frame();await frame()
+      pad.axes.fill(0)
+      pad.buttons[i]={pressed:true,value:1}
+      await frame();await frame()
+      pad.buttons[i]={pressed:false,value:0}
+      await frame();await frame()
+    },i)
+    const width=()=>p.locator(dialog+' canvas').evaluate(c=>c.width)
+    await press(11)
+    assert.equal(await width(),128)
+    await press(2)
+    assert.equal(await p.innerText('#rh-pace'),'Hammer')
+    await press(10)
+    assert.equal(await width(),41)
+    await press(5)
+    await shot(p,'pad-mirror')
+    await press(4)
+    await press(10)
+    assert.equal(await width(),128)
+    await press(11)
+    assert.equal(await width(),112)
+    assert.equal(await p.innerText('#rh-pace'),'Walk')
+    check('Simulated controller toggled battle, grip, zoom and returned to town view')
+  }finally{await p.evaluate(()=>delete navigator.getGamepads)}
+}
 try {
   const a=await open({width:1440,height:900}),b=await open({width:1056,height:660})
   await pair()
@@ -201,6 +237,7 @@ try {
   assert.equal(await a.innerText('#rh-pace'),'Walk')
   assert.equal(await a.locator(dialog).getAttribute('data-look'),'137711')
   check('Battle view, all three grips, mirrored close-up, Chestnut on Ebony and return to town preview')
+  await stancePad(a)
   await choose(a,'177777')
   await a.click('#rh-turn-right')
   await a.click('#rh-pace')

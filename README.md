@@ -88,6 +88,9 @@ Select **Esc → Rhythm Haven**. You start at Dunlin market. Head east to face t
 | Talk or inspect | E | A / Cross |
 | Open character creator | V | LB / L1 |
 | Toggle portrait close-up in the creator | Z | Left stick click (L3) |
+| Toggle battle stance in the creator | F | Right stick click (R3) |
+| Turn or mirror the preview | ‹ and › buttons | LB / RB |
+| Walk in town view or preview another weapon in battle view | Click Walk or the weapon name | X / Square |
 | Field journal | J | Y / Triangle |
 | Keeper profile | P | LB / L1 in journal |
 | Keeper Arts and relics | K | RB / R1 in journal |
