@@ -7,7 +7,7 @@ const clamp=x=>Math.max(0,Math.min(1,x))
 export function createSound(state,sfx) {
   const bank=sfx.bank('arena')
   const tracks=[{},{}]
-  let locked=false
+  let locked=false,sea=1,birds=4
   function position(p) {
     if(!p || p===state.self)return {pan:0,gain:1}
     const self=state.self,x=p.x-self.x,z=p.z-self.z
@@ -100,6 +100,20 @@ export function createSound(state,sfx) {
   function update(view,dt=0) {
     const active=state.inRoom && state.world==='arena' && !document.hidden
     const self=active && !state.dead?state.self:null
+    // The waterfront is easier to hear toward the edges of the courtyard.
+    if(self && !view.clash && !view.local && !view.remote) {
+      const edge=clamp(Math.hypot(self.x,self.z)/18)
+      sea-=dt
+      birds-=dt
+      if(sea<=0) {
+        bank.play(Math.random()<.5?'surf1':'surf2',{gain:.043+.087*edge,rate:.84*vary(),pan:Math.sin(self.yaw)*.56})
+        sea=4.1+Math.random()*3
+      }
+      if(birds<=0) {
+        bank.play('birds',{gain:.046,rate:vary(.14),pan:Math.random()*1.6-.8})
+        birds=18+Math.random()*24
+      }
+    }
     step(0,self,view.local,view.guard,view.clash,dt)
     step(1,active?view.other:null,view.remote,view.remoteGuard,view.clash,dt)
     if(active && view.clash) {

@@ -144,10 +144,12 @@ export function createMixer({state,sources}) {
     volume()
     const menu=!!(state.inRoom && (state.paused || state.picker || state.settingsOpen ||
       (!state.locked && !state.gamepad)))
-    const now={menu,room:state.inRoom,peer:!!state.channel?.peer,world:state.world,move:state.selected}
+    const now={menu,room:state.inRoom,peer:!!state.channel?.peer,world:state.world,move:state.selected,
+      screens:Number(!!state.share?.sharing)+Number(!!state.share?.stream)}
     if(previous) {
       if(now.world!==previous.world || now.room!==previous.room || now.peer!==previous.peer)
         ui.play(now.room?'join':'close',{gain:.25,rate:now.peer?1.12:.94})
+      else if(now.screens!==previous.screens)ui.play(now.screens>previous.screens?'open':'close',{gain:.31,rate:.72})
       else if(now.move!==previous.move)ui.play('equip',{gain:.34})
       else if(now.menu!==previous.menu)ui.play(menu?'open':'close',{gain:.16})
     }

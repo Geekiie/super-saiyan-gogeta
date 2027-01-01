@@ -25,27 +25,37 @@ export function createNightAudio(state, sfx) {
   function walk(track, p, self, active) {
     const travel = !p || track.x == null ? 0 : Math.hypot(p.x-track.x,p.z-track.z)
     const landed = track.grounded === false && p?.grounded
+    const lift = track.grounded && p?.grounded === false
+    const shifted = p && track.crouch != null && track.crouch !== p.crouch
+    const switched = p && track.light != null && track.light !== p.light
+    track.crouch = p?.crouch
+    track.light = p?.light
     track.x = p?.x
     track.z = p?.z
     track.grounded = p?.grounded
-    if (!active || !p || p.down || p.grounded === false || travel > 1.25) {
+    if (!active || !p || p.down || travel > 1.25) {
       track.stride = 0
       return
     }
     const distance = Math.hypot(p.x-self.x,p.z-self.z)
     const spatial = p === self ? 1 : .72 * Math.max(0, 1-distance/10) ** 1.8
     if (spatial === 0) return
+    const pan = p === self ? 0 : direction(self,p.x-self.x,p.z-self.z)
+    if (lift || shifted) play('rustle', spatial*(lift?.22:.11), lift?1.14:.89, pan)
+    if (p!==self && switched) play(p.light?'switchOn':'switchOff',spatial*.21,1,pan)
+    if (p.grounded===false) { track.stride=0; return }
     const speed = p.speed || 0
     if (travel > .001 && speed > .1) track.stride += travel
-    else track.stride = Math.min(.31, track.stride)
+    // Partner poses arrive at 20 Hz. Preserve distance between packets.
+    else if (speed<.1) track.stride = Math.min(.31, track.stride)
     if (!landed && track.stride < (p.crouch ? .83 : .66+.113*speed)) return
     track.stride = 0
     track.side *= -1
-    const pan = p === self ? track.side*.12 : direction(self,p.x-self.x,p.z-self.z)
+    const side = p === self ? track.side*.12 : pan
     const level = spatial * (landed ? 1.12 : p.crouch ? .24 : speed > 3.55 ? .97 : .73)
     const rate = random(.92,1.065) * (p.crouch ? .88 : 1)
-    play('step' + (track.side > 0 ? 1 : Math.random()<.5 ? 2 : 3), level*.55, rate, pan)
-    play('weight', level*(landed ? .39 : .13), rate*.91, pan, .01)
+    play('step' + (track.side > 0 ? 1 : Math.random()<.5 ? 2 : 3), level*.55, rate, side)
+    play('weight', level*(landed ? .39 : .13), rate*.91, side, .01)
     if (landed || speed > 3.55) play('rustle', .11*level, rate, pan, .03)
   }
 
@@ -73,6 +83,7 @@ export function createNightAudio(state, sfx) {
     }
   }
 
+  let weaving=false
   function update(dt, t, stage, self, spider, threat, steps, partner) {
     if (disposed || !self) return
     const active = !state.paused && !document.hidden && state.settings?.sound !== false
@@ -117,6 +128,9 @@ export function createNightAudio(state, sfx) {
     if (!free) return
     if (changed) station(stage)
     if (!inside) return
+    if (spider?.mode==='weave' && !weaving && threat>.3)
+      play('silk',.13*threat,.8,direction(self,spider.x-self.x,spider.z-self.z))
+    weaving=spider?.mode==='weave'
     if (switched) play(self.light ? 'switchOn' : 'switchOff', .25, random(.96,1.06))
     if (snared) {
       play('silk', .35, .67)
