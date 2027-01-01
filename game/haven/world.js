@@ -171,7 +171,7 @@ export function createHaven(ctx) {
     if (action==='latch') return explore.enterLatch()
     if (action==='resonator') return explore.enterVault()
     if (action==='watch') {
-      const token=s.request={}
+      const token=s.request={watch:id}
       s.selecting=true
       phase('approach')
       return explore.walkToEncounter(id,true).then(arrived=>{
@@ -644,7 +644,7 @@ export function createHaven(ctx) {
     if(s.plan?.pans) view.lesson={active:true,elapsed,phase:s.phase,paused,upcoming,
       labels:padKeys(4)??settings.bindings[4].map(mod('settings').legend)}
     explore.frame(dt,t,view,observer.watching)
-    hud.travel(view.distance,state.gamepad,s.plan?.pans,s.tracks[0].chart.id)
+    hud.travel(view.distance,state.gamepad,s.plan?.pans,s.request?.watch??s.tracks[0].chart.id)
     const showNotes=elapsed>=.85
     root.classList.toggle('rh-forming',!showNotes)
     const chart=s.plan?.chart??entry().chart

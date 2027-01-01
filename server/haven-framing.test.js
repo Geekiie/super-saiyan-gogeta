@@ -1,22 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {home,mark,frameCamera} from '../game/haven/fieldCamera.js'
+import {home,mark,frameCamera,sites,separateCast} from '../game/haven/fieldCamera.js'
+import {createLatchTerrain} from '../game/haven/latchSurvey.js'
+import {createDunlinTerrain} from '../game/haven/dunlin.js'
 
 // Follow Dunlin's update order. In particular a lens shift made before
 // updateProjectionMatrix would silently disappear on every frame.
-function pose(aspect,view,elapsed=3,t=0) {
+function pose(aspect,view,elapsed=3,t=0,origin=mark) {
   const camera=new PerspectiveCamera(38,aspect,.25,170)
   camera.zoom=Math.min(1,Math.max(.65,aspect/1.2))
-  camera.position.set(home.x,15.2,home.z+17.6)
+  camera.position.set(origin.x-2,origin.y+15.2,origin.z+.06+17.6)
   camera.rotation.set(-.629,0,0)
-  const frame=frameCamera(view,elapsed,t)
+  const frame=frameCamera(view,elapsed,t,origin)
   frame.frameCamera(camera)
   camera.updateProjectionMatrix()
   frame.lens(camera)
   camera.updateMatrixWorld()
   function screen(x,y,z) {
-    const point=new Vector3(mark.x+x,mark.y+y,mark.z+z)
+    const point=new Vector3(origin.x+x,origin.y+y,origin.z+z)
     const clip=point.clone().project(camera)
     assert.ok(Math.abs(clip.z)<1)
     assert.ok(clip.clone().unproject(camera).distanceTo(point)<1e-9,'inverse projection out of sync')
@@ -64,6 +66,29 @@ test('stance settles before the notes appear and the return restores the origina
   assert.equal(back.fight,0)
   assert.deepEqual(first.camera.matrixWorld.elements,back.camera.matrixWorld.elements)
   assert.deepEqual(first.camera.projectionMatrix.elements,back.camera.projectionMatrix.elements)
+})
+
+test('Two keepers returning to the same mark stay legible without moving the actual network position',()=>{
+  for (const [site,terrain] of [[sites.dunlin,createDunlinTerrain()],[sites.latch,createLatchTerrain()]]) {
+    const remote=Object.freeze({...site.home,speed:0,yaw:1,weapon:'hammer'})
+    const posed=separateCast(site,site.home,remote)
+    assert.equal(posed.weapon,'hammer')
+    assert.ok(terrain.walkable(posed.x,posed.z))
+    assert.equal(terrain.ground(posed.x,posed.z),site.origin.y)
+    assert.equal(separateCast(site,site.stand,remote),remote)
+    assert.equal(separateCast(site,site.home,null),null)
+    for(const aspect of [4/3,16/9,9/16,21/9]){
+      for(const t of [0,.2,.5,.71]){
+        const screen=pose(aspect,{phase:'ready',peer:true},t,0,site.origin).screen
+        const a=screen(-2,.9,.06),b=screen(-3.27,.9,-1.28)
+        assert.ok(a.x>b.x+.014)
+        assert.ok(b.y<a.y)
+      }
+      const stage=pose(aspect,{phase:'playing',peer:true},3,0,site.origin)
+      assert.ok(Math.abs(stage.screen(0,1.29,0).x-.6835)<1e-6)
+      assert.ok(stage.screen(-3.73,0,-1.65).x>.40)
+    }
+  }
 })
 
 test('reduced motion skips travel and rejects shake, including when returning to the world',()=>{

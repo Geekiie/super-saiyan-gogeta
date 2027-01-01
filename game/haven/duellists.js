@@ -325,7 +325,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const jump=far&&!reduced?1-flight*flight:0
     // Offsets include the different grips on the rasterized weapons
     // and the pitch of the camera. Keep the near foot on the ground.
-    const target=far?(knives?2.38:heavy?2.25:1.82):(knives?1.23:heavy?.91:.5)
+    const target=far?(knives?2.38:heavy?2.25:1.82)-(rest+3.53):(knives?1.23:heavy?.91:.5)
     const y=jump*(knives?1.19:heavy?1.415:1.44)
     o.z+=power*thrust*(far?1.07:-.17)
     o.move=mix(o.launch,target*power,arrive)*(1-depart)
@@ -380,8 +380,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     for (const piece of [o.sprite,o.cast,o.ghost]) piece.scale.setScalar(o.r)
     // Start the second keeper on the far edge of the watch, clear of
     // the local silhouette while the camera swings down from above.
-    const rest=remote?mix(flight?-3.27:-2,-3.53,stance):(view.peer?mix(-2,-1.79,stance):-2)
-    o.z=remote?mix(flight?-1.28:.06,-1.65,stance):(view.peer?mix(.06,.49,stance):.06)
+    const rest=remote?mix(-3.27,flight?-3.73:-3.53,stance):(view.peer?mix(-2,-1.79,stance):-2)
+    o.z=remote?mix(-1.28,-1.65,stance):(view.peer?mix(.06,.49,stance):.06)
     if(linked && finishAge<.9)return jointCut(o,dt,remote,rest)
     const e=o.elapsed
     const action=attacks[o.attack??0]

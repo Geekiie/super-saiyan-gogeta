@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createTravel} from '../game/haven/dunlinTravel.js'
 import {createRoute} from '../game/haven/wayfinding.js'
 import {createLatchTerrain} from '../game/haven/latchSurvey.js'
+import {sites} from '../game/haven/fieldCamera.js'
 
 test('Latch survey keeps wet feet on the ledge and the open arches clear of land',()=>{
   const t=createLatchTerrain()
@@ -62,14 +63,15 @@ test('The Windray can dive across a level sea watch with two keepers on deck',()
   const t=createLatchTerrain()
   const mark=t.landmarks.find(p=>p.id==='windray')
   assert.deepEqual(mark,{id:'windray',name:'The Windray',x:23,z:-16})
+  assert.deepEqual(sites.latch.origin,{x:mark.x,z:mark.z,y:t.ground(mark.x,mark.z)})
   assert.equal(t.walkable(28.48,-19.4),false)
   for(const z of [-17.65,-16,-15.94,-15.25,-14.5])for(let x=18.5;x<=27.5;x+=.125){
     assert.equal(t.ground(x,z),3.6)
     assert.ok(t.walkable(x,z),'blocked watch at '+x+','+z)
   }
   const floor=t.landmarks.find(p=>p.id==='loft')
-  for(const [x,z] of [[21,-15.94],[21,-17.65],[20.65,-14.2],[19.47,-17.65]])for(const from of [floor,t.spawn]){
-    const keeper={x,z}
+  const stops=[sites.latch.home,sites.latch.stand,{x:21,z:-17.65},{x:19.27,z:-17.65}]
+  for(const keeper of stops)for(const from of [floor,t.spawn]){
     const route=createRoute(t,from,keeper)
     const guide=createTravel(t,{spawn:from})
     for(let i=0;i<1800;i++){
@@ -79,7 +81,7 @@ test('The Windray can dive across a level sea watch with two keepers on deck',()
       if(from===floor)assert.equal(guide.player.y,3.6)
     }
     assert.ok(!route.failed)
-    assert.ok(Math.hypot(keeper.x-guide.player.x,z-guide.player.z)<.1)
+    assert.ok(Math.hypot(keeper.x-guide.player.x,keeper.z-guide.player.z)<.1)
   }
 })
 

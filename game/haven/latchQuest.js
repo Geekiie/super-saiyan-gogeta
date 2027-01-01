@@ -38,17 +38,18 @@ const boats=[
   option('wren','Wren · Three together','wren')
 ]
 function restore(saved) {
-  const s={version:1,family:false,register:false,east:false,heard:false,identified:false,pennant:0,freed:false,crossing:false}
+  const s={version:1,family:false,register:false,east:false,heard:false,identified:false,pennant:0,freed:false,crossing:false,tandem:false}
   if(saved?.version!==1)return s
-  for(const key of ['family','register','east','heard'])s[key]=saved[key]===true
+  for(const key of ['family','register','east','heard','tandem'])s[key]=saved[key]===true
   s.freed=saved.freed===true
   s.crossing=s.freed && saved.crossing===true
   s.identified=s.heard && saved.identified===true
   if(s.identified && (saved.pennant===1||saved.pennant===2))s.pennant=saved.pennant
   return s
 }
+const released=s=>s.freed||s.tandem
 function objective(s,low) {
-  if(s.pennant)return !s.freed?'Free the Windray beyond the loft, or take the skiff to Dunlin.':
+  if(s.pennant)return !released(s)?'Free the Windray beyond the loft, or take the skiff to Dunlin.':
     'The Thimble is home. Take the skiff by Finch or follow the road west to Dunlin.'
   if(s.heard)return 'Climb the eastern stairs to the signal loft. '+(s.identified?'Choose a welcome.':call)
   if(s.east)return trail
@@ -70,18 +71,19 @@ function journal(s) {
   return rows.concat(brood(s))
 }
 function brood(s){
-  if(!s.freed)return []
+  if(!released(s))return []
   return [{id:'windray',title:'Nine knots of red',complete:true,text:s.crossing?
     'I cut the last strand clean through. The sparks in her shadow opened into wings. She had a whole school of little ones under that net.':
+    !s.freed?'We pulled the last loop apart between us. The Windray rolled once in the spray and vanished over the loft.':
     'A Windray shook loose from the herring nets. Something small and bright followed her. The scarlet knot lies at my feet.'}]
 }
 function conversation(id,step,s,low) {
   const signal=signals[s.pennant]
   if(id==='windray')return page(s.crossing?
     'Tiny fins break the mist one after another. The last one misses the turn and flaps back to the others.':
-    s.freed?'She comes back with the wind. With every turn a light flickers just behind her.':
+    released(s)?'She comes back with the wind. With every turn a light flickers just behind her.':
     'The floats are up in the air. A great blue wing beats against the red cord. Each time she pulls, a hundred little sparks shiver in the mesh.',
-    option('duel',s.freed?'Follow her flight.':'Cut the cord.',null,null,'duel'),
+    option('duel',released(s)?'Follow her flight.':'Cut the cord.',null,null,'duel'),
     option('practice','Rehearse the opening.',null,null,'practice'))
   if(id==='skiff')return page('A kettle steams under the stern awning. The pilot nudges a coil of rope off the dry seat. “Dunlin? Mind the tea.”',
     option('sail','Ride to the ferry landing in Dunlin.',null,null,'skiff'))
@@ -187,13 +189,24 @@ export function createLatchQuest({saved,onSave,onAction,qualify}={}){
     return next?open(id,next):null
   }
   function encounter(result,registered=false) {
-    if(registered || !result || result.duet?.pending || result.chart?.id!=='windray')return false
+    if(!result || result.duet?.pending || result.chart?.id!=='windray')return false
     const record=qualify?.(result)
-    if(!record || (result.duet?.verified?!result.duet.victory:!record.clears))return false
-    const full=record.fullComboClear && (!result.duet?.verified || result.duet.partner?.fullCombo===true)
-    if(s.freed && (!full || s.crossing))return false
-    s.freed=true
-    s.crossing||=!!full
+    const {duet,stats}=result,team=duet?.verified===true
+    if(!record || !(stats?.hp>0) || (team?duet.victory!==true:!record.clears))return false
+    // A verified rescue can finish the local story for both keepers. The
+    // signed knot and scale come only from a confirmed personal record.
+    if(registered){
+      if(!team || released(s))return false
+      s.tandem=true
+    }else{
+      // Guests remember the school that actually appeared after a duet.
+      const full=team ? stats.fullCombo && duet.personal?.fullCombo===true && duet.partner?.fullCombo===true :
+        record.fullComboClear
+      if(s.freed && (!full || s.crossing))return false
+      s.freed=true
+      s.crossing||=!!full
+    }
+    close()
     onSave?.(snapshot(),{type:'encounter',song:'windray'})
     return true
   }

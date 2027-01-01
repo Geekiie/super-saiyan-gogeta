@@ -33,14 +33,15 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const port=mod('latchQuest')
   let knockAt=-Infinity
   const openCoast=()=>port.createLatchQuest({...chapter('latch'),
-    qualify:result=>mod('mastery').advance(null,result,mod('catalog').windray),
+    qualify:result=>mod('catalog').campaignPlan(result,mod('catalog').windray,modules) &&
+      mod('mastery').advance(null,result,mod('catalog').windray),
     onAction(action){
-    if(action==='skiff')return goto('dunlin',{x:12,z:13,yaw:Math.PI})
-    if(action!=='thimble')return onAction(action,{id:'windray'})
-    // Use the output clock for the three brass studs and the water rings.
-    knockAt=performance.now()+85
-    for(const delay of [0,220,920])bells.play('copper',{at:knockAt+delay,rate:.68,gain:.64*settings.effects})
-  }})
+      if(action==='skiff')return goto('dunlin',{x:12,z:13,yaw:Math.PI})
+      if(action!=='thimble')return onAction(action,{id:'windray'})
+      // Use the output clock for the three brass studs and the water rings.
+      knockAt=performance.now()+85
+      for(const delay of [0,220,920])bells.play('copper',{at:knockAt+delay,rate:.68,gain:.64*settings.effects})
+    }})
   let coast=openCoast()
   const current=()=>journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
   const chapters=fn=>[current(),...[town,wood,coast].filter(c=>c!==current())].flatMap(c=>c[fn]())
@@ -336,7 +337,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
       resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
     people.update(dt,t,{...cast,look:s.look,partnerLook:s.partnerLook,
-      partner:spectator||view.peer?null:partner,reduceMotion,ground:stage.ground,
+      partner:spectator||view.peer?null:camera.separateCast(site,cast.player,partner),reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && site && partner.z>=site.origin.z-.1 &&
         Math.abs(partner.x-site.origin.x)<3.85?.7:0,
       ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})

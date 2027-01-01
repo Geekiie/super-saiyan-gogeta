@@ -9,7 +9,18 @@ export const home={x:mark.x-2,z:mark.z+.06}
 export const watch={x:23,y:3.6,z:-16}
 export const sites={
   dunlin:{id:'bellhart',origin:mark,home,stand:{x:40.75,z:8.25}},
-  latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:20.65,z:-14.2}}
+  latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:19.55,z:-14.2}}
+}
+// Both peers can approach the same mark. Keep the far keeper on the
+// upstage side until the players walk apart. Never change a travel sample.
+export function separateCast(site,player,partner) {
+  if(!site || !partner || !player)return partner
+  const distance=p=>Math.hypot(p.x-site.home.x,p.z-site.home.z)
+  const gap=Math.max(distance(player),distance(partner))
+  if(gap>=1.72)return partner
+  const weight=1-ease((gap-.32)/1.4)
+  return {...partner,x:mix(partner.x,site.origin.x-3.27,weight),
+    z:mix(partner.z,site.origin.z-1.28,weight)}
 }
 export function frameCamera(view,elapsed,t,origin=mark) {
   const entering=view.phase==='intro'||view.phase==='playing'||view.phase==='results'

@@ -7,6 +7,7 @@
 import {chromium} from 'playwright'
 import {readdir,readFile,mkdir} from 'node:fs/promises'
 import {createLatchTerrain} from '../../game/haven/latchSurvey.js'
+import {sites} from '../../game/haven/fieldCamera.js'
 import assert from 'node:assert/strict'
 
 const args=process.argv.slice(2)
@@ -40,9 +41,10 @@ if(args.includes('--weather'))views.push(view('east',{id:'moon',daylight:.08}),
   view('west',{id:'sunset',daylight:.43}),view('skiff',{id:'rain',daylight:.57,rain:1,tide:1}),
   view('gantry',{id:'quiet',reduceMotion:true,reduceFlashes:true,daylight:.12,rain:.65}))
 if(watch||duel){
-  const stage=(id,elapsed,opts={})=>view('windray',{id,elapsed,x:21,z:-15.94,peer:true,...opts})
+  const stage=(id,elapsed,opts={})=>view('windray',{id,elapsed,...sites.latch.home,peer:true,...opts})
   views.push(view('east'),stage('approach',0),stage('shift',.49),stage('solo',1,{peer:false}),
     stage('duet',1),stage('moonlit',1,{daylight:.08}),stage('squall',1,{daylight:.45,rain:.86}))
+  if(duel)views.push(view('windray',{id:'spectator',...sites.latch.stand,spectating:true,phase:'watching'}))
 }
 if(!views.length)views.push(...locations)
 const dir='output/playwright/haven/latch/'+option('name','review').replace(/[^\w-]/g,'')
@@ -94,7 +96,7 @@ try {
       if(!stage.walkable(x,z))throw Error('Blocked approach to '+view.id)
       const player={x,z,y:stage.ground(x,z),yaw:meeting?Math.atan2(view.x-x,view.z-z):.1,speed:0}
       const focus=view.elapsed!==undefined
-      const partner=focus&&view.peer?{x:origin.x-3.53,z:origin.z-1.65,y:origin.y,yaw:1.57,speed:0}:null
+      const partner=focus&&view.peer?{x:origin.x-3.73,z:origin.z-1.65,y:origin.y,yaw:1.57,speed:0}:null
       if(focus)player.yaw=1.57
       quest.updateTide(view.tide)
       view={...quest.visual(),...view}
@@ -113,7 +115,8 @@ try {
         const npcs=quest.npcs(stage,i/60,player)
         people.update(1/60,i/60,{...view,ground:stage.ground,player:actors&&focus?null:player,
           partner:actors?null:partner,npcs})
-        actors?.update(1/60,i/60,{...view,origin,visible:focus,idle:!focus,look:'000000',partnerLook:'110111'})
+        actors?.update(1/60,i/60,{...view,origin,visible:focus||x>10&&z< -5,idle:!focus&&!view.spectating,
+          look:'000000',partnerLook:'110111'})
         renderer.render(stage.scene,stage.camera)
         ts.push(performance.now()-now)
       }
@@ -156,7 +159,9 @@ try {
       renderer.setRenderTarget(mask)
       const pixels=new Uint8Array(width*height*4)
       function count(p,depthTest,target=keeper) {
-        target.material.depthTest=depthTest
+        // Preserve depth writes in both passes so sky drawn last
+        // cannot replace pixels of the foreground reference.
+        target.material.depthFunc=depthTest?THREE.LessEqualDepth:THREE.AlwaysDepth
         renderer.render(scene,camera)
         const r=Math.max(8,Math.ceil((target===keeper?.101:.28)*height))
         const x=Math.floor(width*(1+p.x)/2),y=Math.floor(height*(1+p.y)/2)
@@ -225,7 +230,7 @@ try {
             visibility[name].push(Math.round(100*visible/full))
           }
           actor.material.onBeforeCompile=paint
-          actor.material.depthTest=true
+          actor.material.depthFunc=THREE.LessEqualDepth
           actor.material.needsUpdate=true
           actor.renderOrder=0
         }
