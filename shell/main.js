@@ -145,12 +145,6 @@ async function start() {
   }
   resize()
   addEventListener('resize', resize)
-  addEventListener('keydown', event => {
-    if (event.code === 'KeyU' && updater.state.pending && !event.repeat &&
-        !event.ctrlKey && !event.altKey && !event.metaKey && event.target.tagName !== 'INPUT') {
-      updater.apply()
-    }
-  })
   addEventListener('pagehide', event => { if (!event.persisted) net.leave() })
   await updater.boot()
   boot.remove()

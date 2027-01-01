@@ -103,7 +103,11 @@ section small { color: #bac9e0 }
 #update svg { color: var(--gold); height: 1.6em; width: 1.6em }
 #update small { display: block; color: #d7e9ff; margin-top: 2px }
 #update #apply { gap: .4em; border-radius: 7px; padding: .45em .7em; font-size: 1.18em }
-#update kbd { font-size: .7em; color: white }
+#update.in-game { top: var(--edge); pointer-events: none; font-size: clamp(13px,1vw,17px) }
+#pause-update, #pause-update #apply { width: 100% }
+#pause-update #apply { background: var(--gold); color: var(--ink); padding: .4em 1em; font-size: 1.25em }
+#hud:not([hidden]) ~ #toast { top: var(--edge); bottom: auto }
+@media (max-width: 740px) { #update.in-game { top: calc(var(--edge) + 75px) } }
 #equipped, .tray, #clash {
   background: linear-gradient(145deg,#1e3454f7,#0d1932fa 74%); border: 2px solid #06162e;
   border-radius: 13px; box-shadow: inset 0 2px #ffffff20,0 5px #0617376b;

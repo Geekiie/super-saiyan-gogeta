@@ -120,6 +120,7 @@ export function createUI(ctx) {
         <div class="mash"><kbd data-key="a">A</kbd> Alternate rapidly <kbd data-key="d">D</kbd></div>
       </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
+        <div id="pause-update" hidden></div>
         <div class="row" style="gap:10px;white-space:nowrap">
           <button id="invite">${icon('link')} Copy invite link</button>
           <button id="leave">Leave lobby</button>
@@ -209,10 +210,21 @@ export function createUI(ctx) {
       refresh()
     }
   }
-  $('#apply').onclick = () => {
-    if (state.resumeAfterPatch && state.inRoom && !state.picker && !state.gamepad) ctx.lock()
-    state.resumeAfterPatch = false
-    ctx.apply()
+  const apply = $('#apply')
+  apply.onclick = ctx.apply
+  function updatePrompt(inRoom, hideMenu) {
+    const notice = $('#update')
+    const slot = $('#pause-update')
+    const holder = inRoom ? slot : notice
+    if (apply.parentNode !== holder) holder.append(apply)
+    slot.hidden = !inRoom || !updates.pending
+    notice.hidden = !updates.pending || (inRoom && !hideMenu)
+    notice.classList.toggle('in-game', inRoom)
+    $('#update small').textContent = inRoom
+      ? (state.gamepad ? 'Start / Options to update' : 'Esc to update')
+      : updates.count ? `${updates.count} changed file${updates.count === 1 ? '' : 's'}` : 'New build'
+    apply.disabled = updates.applying
+    apply.textContent = updates.applying ? 'Updating…' : 'Update'
   }
   $('#check').onclick = ctx.check
   const events = new AbortController()
@@ -252,6 +264,7 @@ export function createUI(ctx) {
     const choosing = !!picker && !clash && inRoom
     const hideMenu = locked || choosing || !!clash
     $('#escape').hidden = hideMenu
+    updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
     $('footer').hidden = hideMenu
     $('.crosshair').hidden = !locked || choosing || !!clash
@@ -318,16 +331,6 @@ export function createUI(ctx) {
     $('#error').textContent = state.error
     $('#toast').hidden = !state.toast
     $('#toast').textContent = state.toast
-    if (updates.pending && !updates.applying && state.shownPatch !== updates.pending.revision &&
-        state.inRoom && !state.clash && !state.picker && document.pointerLockElement) {
-      state.shownPatch = updates.pending.revision
-      state.resumeAfterPatch = true
-      document.exitPointerLock()
-    }
-    $('#update').hidden = !updates.pending
-    $('#update small').textContent = updates.count ? `${updates.count} changed file${updates.count === 1 ? '' : 's'}` : 'New build'
-    $('#apply').disabled = updates.applying
-    $('#apply').textContent = updates.applying ? 'Updating…' : 'Update'
     if (inRoom) {
       $('#copy strong').textContent = net.code
       $('.roster b').textContent = net.other ? '2 / 2' : '1 / 2'

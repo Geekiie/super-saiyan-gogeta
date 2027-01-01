@@ -69,6 +69,8 @@ export function createControls(ctx, movement, combat, sound) {
     if (state.inRoom) { e.preventDefault(); e.returnValue = true }
   }, { signal })
   window.addEventListener('keydown', e => {
+    // Old downloadable shells have a global U shortcut. Keep installation explicit.
+    if (e.code === 'KeyU' && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation()
     if (!state.inRoom || e.target?.tagName === 'INPUT') return
     if (e.ctrlKey || e.metaKey || e.altKey || ['F5','F6','Tab','Backspace'].includes(e.code)) {
       if ((playing() || state.picker) && e.code !== 'Escape') {

@@ -28,13 +28,13 @@ Room codes are the only access check. Share yours privately. The lobby relay car
 
 ## Live updates
 
-Game changes pushed to `main` publish through GitHub Actions. When the new build is live on GitHub Pages, each player gets an **Update** prompt within the next successful check, every eight seconds. Click **Update** on both computers. Each player can update independently.
+Pushes to `main` publish the game before tests run. When the new build is live on GitHub Pages, each player gets a corner notification on the next successful check, every eight seconds. Keep playing until you want the patch. Open the pause menu with **Esc** or **Start / Options**, then select **Update**. Each player can update independently.
 
 The client compares SHA-256 hashes, downloads only changed game files, verifies their contents and prepares the new code before swapping views. The socket, room, position and camera direction stay with the same running session. Installed files persist in browser storage for that copy of the game. Keep the downloaded file in the same place and use the same browser profile. Settings includes a manual update check.
 
 ## Iterate locally
 
-Use Node.js 22.19 or newer. Run `npm ci` and `npm run dev`. Open [localhost](http://127.0.0.1:5173/) in two browser windows. Edit `game/`, save, and press **U** when prompted. The development server checks for changes every second and uses the public room service by default.
+Use Node.js 22.19 or newer. Run `npm ci` and `npm run dev`. Open [localhost](http://127.0.0.1:5173/) in two browser windows. Edit `game/`, save, and select **Update** from the pause menu. The development server checks for changes every second and uses the public room service by default.
 
 - `game/` contains the live code. Modules are self-contained ES modules. Reference siblings through `ctx.modules` and use `ctx.sources` for text assets. Keep shared state compatible across updates.
 - `shell/` contains the persistent loader, Three.js renderer, networking, and update client. Changes to these or the embedded fonts ship in the next full download or fresh web visit. They never trigger a forced restart.
