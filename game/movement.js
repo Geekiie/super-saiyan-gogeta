@@ -31,7 +31,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   const events = new AbortController()
   const { signal } = events
   const locked = () => document.pointerLockElement === canvas
-  const canControl = () => motion.active && (locked() || state.gamepad) && !state.paused &&
+  const canControl = () => motion.active && state.world!=='kart' && (locked() || state.gamepad) && !state.paused &&
     !state.frozen && !state.picker && !state.settingsOpen
 
   function clearInput() {
@@ -63,7 +63,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   }
 
   canvas.addEventListener('click', () => {
-    if (motion.active && !state.picker) lock()
+    if ((motion.active || state.world==='kart') && !state.picker) lock()
   }, { signal })
   document.addEventListener('pointerlockchange', lockChanged, { signal })
   document.addEventListener('pointerlockerror', lockChanged, { signal })
@@ -78,7 +78,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     if (canControl() && !self.flying) motion.jumpBuffer = .11
   }
   window.addEventListener('keydown', event => {
-    if (!motion.active || !locked()) return
+    if ((!motion.active && state.world!=='kart') || !locked()) return
     if (event.code === 'Escape') {
       document.exitPointerLock()
       return

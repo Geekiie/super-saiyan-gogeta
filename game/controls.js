@@ -127,6 +127,7 @@ export function createControls(ctx, movement, combat, sound) {
     }
     if (!playing() && !state.picker) return
     if (state.gamepad && locked()) gamepad(false)
+    if (state.world==='kart') return
     if (state.world==='night') {
       if (e.code==='KeyE') state.nightInput?.('use')
       if (e.code==='KeyF') state.nightInput?.('light')
@@ -142,6 +143,7 @@ export function createControls(ctx, movement, combat, sound) {
     if (e.code === 'KeyQ' && state.picker && !state.gamepad) menu(false)
   }, { signal })
   window.addEventListener('mousedown', e => {
+    if (state.world==='kart') return
     if (state.world==='night') {
       if (locked() && playing()) {
         if (state.gamepad) gamepad(false)
@@ -175,7 +177,7 @@ export function createControls(ctx, movement, combat, sound) {
   }, { signal })
   document.addEventListener('contextmenu', e => { if (playing()) e.preventDefault() }, { signal })
   document.addEventListener('wheel', e => {
-    if (!playing() || !e.deltaY) return
+    if (!playing() || !e.deltaY || state.world==='kart') return
     e.preventDefault()
     if (!e.ctrlKey) equip(moves[(moves.indexOf(state.selected)+Math.sign(e.deltaY)+moves.length)%moves.length])
   }, {passive:false,signal})

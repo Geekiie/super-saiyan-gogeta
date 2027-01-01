@@ -11,7 +11,7 @@ function stick(axes, offset, dead) {
 function buttonsFor(state) {
   if (state.picker) return [...document.querySelectorAll('#picker button[data-kind]')]
   const ids = state.settingsOpen ? ['close', 'sound', 'check', 'apply']
-    : state.inRoom ? ['resume', 'apply', 'arena-world', 'night-world', 'share', 'pause-full', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
+    : state.inRoom ? ['resume', 'apply', 'arena-world', 'night-world', 'kart-world', 'share', 'pause-full', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
     : ['create', 'join', 'connect', 'back', 'settings', 'fullscreen', 'apply']
   return ids.map(id => document.getElementById(id)).filter(el =>
     el && !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length)
@@ -70,6 +70,8 @@ export function createGamepad(state) {
   function update(dt) {
     pad.right = pad.forward = pad.up = 0
     pad.boost = false
+    pad.throttle=pad.brake=0
+    pad.drift=pad.nitro=false
     if (!navigator.getGamepads || !state.controls) return
     let pads
     try { pads = navigator.getGamepads() } catch { pads = [] }
@@ -101,7 +103,7 @@ export function createGamepad(state) {
       controls().pause()
       return
     }
-    if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && pressed(3)) {
+    if (state.inRoom && !state.paused && !state.settingsOpen && !state.frozen && state.world!=='kart' && pressed(3)) {
       release()
       if (state.world==='night') {state.nightInput?.('map'); return}
       controls().menu(!state.picker)
@@ -122,6 +124,15 @@ export function createGamepad(state) {
       return
     }
     pad.right = x
+    if (state.world==='kart') {
+      pad.throttle=device.buttons[7]?.value || Number(!!buttons[7])
+      pad.brake=device.buttons[6]?.value || Number(!!buttons[6])
+      pad.drift=!!buttons[0]
+      pad.nitro=!!buttons[2]
+      if (pressed(3)) state.kartInput?.('reset')
+      if (pressed(0)) state.kartInput?.('rematch')
+      return
+    }
     pad.forward = -y
     pad.up = Number(!!buttons[0]) - Number(!!buttons[2])
     pad.boost = !!buttons[6]

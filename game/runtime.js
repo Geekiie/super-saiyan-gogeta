@@ -3,9 +3,10 @@ export function createRuntime(ctx) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 400)
   scene.add(camera)
-  let movement, controls, sound, screens, night
+  let movement, controls, sound, screens, night, kart
   function dispose() {
     night?.dispose()
+    kart?.dispose()
     controls?.dispose()
     screens?.dispose()
     sound?.dispose()
@@ -52,6 +53,11 @@ export function createRuntime(ctx) {
       state.nightInput=state.receiveNight=state.nightBoxes=null
       state.shift=null
     }
+    function exitKart() {
+      kart?.dispose()
+      kart=null
+      state.race=state.kartInput=state.kartPacket=state.racePacket=null
+    }
     state.setWorld = destination => {
       if (destination===state.world || !state.inRoom) return
       combat.cancel()
@@ -64,6 +70,7 @@ export function createRuntime(ctx) {
       sound.update(battle)
       state.world=destination
       movement.respawn()
+      if (destination!=='kart') exitKart()
       if (destination==='night') {
         Object.assign(state.self,{x:state.self.slot?1.25:-.85,z:10.65,yaw:-.22,pitch:0})
       } else exitNight()
@@ -104,6 +111,18 @@ export function createRuntime(ctx) {
       camera.lookAt(focus)
     }
     function frame(dt, t) {
+      if (!state.inRoom && state.world==='kart') {
+        exitKart()
+        state.world='arena'
+      }
+      if (state.world==='kart') {
+        kart ??= modules['kart.js'].createRace(ctx)
+        controls.update(dt)
+        combat.update(dt)
+        share.sync(net)
+        kart.frame(dt,t)
+        return
+      }
       if (!state.inRoom && state.world==='night') {
         exitNight()
         state.world='arena'

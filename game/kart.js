@@ -1,0 +1,221 @@
+const laps=3
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x))
+const fraction=x=>x-Math.floor(x)
+function grid(slot) {
+  return {dist:0,side:slot?2:-2,speed:0,angle:0,steer:0,drift:false,boost:false,
+    slip:0,nitro:1,turbo:0,charge:0,hit:0,pad:-1,lapTime:0,best:null}
+}
+
+// Arc length keeps both the lap clock and steering independent of spline spacing.
+function circuit(curve) {
+  const length=curve.getLength()
+  const n=Math.ceil(length*2)
+  const path=Array.from({length:n},(_,i)=>{
+    const p=curve.getPointAt(i/n),d=curve.getTangentAt(i/n)
+    return {x:p.x,z:p.z,yaw:Math.atan2(-d.x,-d.z)}
+  })
+  function at(dist,side=0) {
+    const u=fraction(dist/length)*n,i=Math.floor(u),k=u-i
+    const a=path[i],b=path[(i+1)%n]
+    const yaw=a.yaw+wrap(b.yaw-a.yaw)*k
+    return {x:a.x+(b.x-a.x)*k+side*Math.cos(yaw),z:a.z+(b.z-a.z)*k-side*Math.sin(yaw),yaw}
+  }
+  return {length,at}
+}
+
+function drive(car,keys,track,pads,rival,dt,time) {
+  const {length,at}=track
+  const steps=Math.ceil(dt*120)
+  const h=dt/steps
+  for(let i=0;i<steps;i++){
+    const k=car, old=k.dist
+    const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
+    const turn=keys.steer
+    k.steer+=(turn-k.steer)*(1-Math.exp(-h*10))
+    const sliding=keys.drift && k.speed>13 && Math.abs(k.steer)>.21
+    if(sliding) k.charge=Math.min(1,k.charge+h*1.45)
+    else if(k.drift) {
+      if(k.charge>.32) k.turbo=Math.max(k.turbo,.35+k.charge*.6)
+      k.charge=0
+    }
+    k.drift=sliding
+    k.hit=Math.max(0,k.hit-h)
+    k.turbo=Math.max(0,k.turbo-h)
+    const burning=keys.nitro && k.nitro>0 && keys.throttle>0
+    k.boost=burning || k.turbo>0
+    const drafting=rival && rival.dist>old+2 && rival.dist<old+13 && Math.abs(k.side-rival.side)<2
+    k.nitro=clamp(k.nitro+h*(burning?-.34:sliding?.32:drafting?.23:keys.nitro?0:.065),0,1)
+    const top=k.boost?72:drafting?55:49
+    const motor=(k.boost?36:25-11*Math.min(1,k.speed/top))*keys.throttle
+    const accel=(k.speed>top?-24:motor)-(keys.throttle?0:8)-keys.brake*37-(sliding?2:0)
+    k.speed=clamp(k.speed+accel*h,0,Math.max(top,k.speed))
+    // Track-relative heading and rear slip. Running straight through a bend
+    // washes out toward its outside, while a drift lets the nose rotate faster.
+    const speed=k.speed
+    const steerRate=k.steer*(sliding?2.38:1.67)*Math.min(1,speed/9)
+    const yawRate=steerRate-bend*speed*.73
+    k.angle=clamp(k.angle+(yawRate-k.angle*(sliding?3.5:5.6))*h,-.78,.78)
+    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(sliding?4.5:13)))
+    k.side+=Math.sin(k.slip)*speed*h
+    if(rival && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
+      const dir=k.side<rival.side?-1:1
+      k.side+=dir*h*4.5
+      if(old<rival.dist) k.speed=Math.min(k.speed,rival.speed+1)
+    }
+    if(Math.abs(k.side)>8.05) {
+      const sign=Math.sign(k.side)
+      k.side=sign*8.03
+      if(!k.hit) {
+        k.speed*=.64
+        k.hit=.36
+        k.turbo=0
+      }
+      k.angle=k.slip=-sign*.14
+    }
+    k.dist=Math.min(length*laps,old+speed*Math.cos(k.slip)*h/clamp(1-bend*k.side,.82,1.18))
+    for(const pad of pads) {
+      const line=(Math.floor(old/length)+pad)*length
+      if(old<line && k.dist>=line) k.turbo=1.32
+    }
+    if(Math.floor(k.dist/length)>Math.floor(old/length)) {
+      const split=time-k.lapTime
+      k.best=Math.min(k.best??Infinity,split)
+      k.lapTime=time
+    }
+  }
+}
+
+export function createRace(ctx) {
+  const {THREE:T,modules,state,renderer,net}=ctx
+  const slot=state.self.slot,channel=state.channel
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(66,innerWidth/innerHeight,.1,1600)
+  const map=modules['kartTrack.js'].createKartTrack(T,scene)
+  const track=circuit(map.curve)
+  const cars=[0,1].map(i=>modules['kartModel.js'].createKart(T,scene,i))
+  const hud=modules['kartHud.js'].createKartHud(state,map.curve)
+  const audio=modules['kartAudio.js'].createKartAudio(state)
+  const r=state.race??={start:0,me:grid(slot),peer:grid(1-slot),time:0}
+  const events=new AbortController(), opts={signal:events.signal}
+  const keys=new Set()
+  const playing=()=>state.inRoom && !state.paused && !state.settingsOpen && (state.locked || state.gamepad)
+  let lastSent=-Infinity,requested=-Infinity,seen,viewYaw
+  function ready(){
+    if(performance.now()-requested<500) return
+    if(channel.send({type:'kartReady'})) requested=performance.now()
+  }
+  state.kartInput=action=>{
+    if (!playing()) return
+    audio.enable()
+    if (action==='rematch' && r.winner!=null) ready()
+    if (action==='reset' && r.start && r.winner==null && r.time>0) {
+      Object.assign(r.me,{side:0,angle:0,slip:0,speed:0,charge:0,turbo:0,boost:false,drift:false})
+      viewYaw=undefined
+    }
+  }
+  window.addEventListener('keydown',e=>{
+    if(!playing() || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+    audio.enable()
+    keys.add(e.code)
+    if(e.code==='KeyR') state.kartInput('reset')
+    if(e.code==='Enter') state.kartInput('rematch')
+    if(e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
+  },opts)
+  window.addEventListener('keyup',e=>keys.delete(e.code),opts)
+  window.addEventListener('blur',()=>keys.clear(),opts)
+  window.addEventListener('pointerdown',audio.enable,opts)
+  document.addEventListener('pointerlockchange',()=>keys.clear(),opts)
+  audio.enable()
+  const held=(...codes)=>Number(codes.some(code=>keys.has(code)))
+  function input(){
+    if(!playing()) {keys.clear();return {steer:0,throttle:0,brake:0}}
+    const pad=state.pad
+    return state.gamepad ? {steer:pad.right,throttle:pad.throttle,brake:pad.brake,drift:pad.drift,nitro:pad.nitro} :
+      {throttle:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),
+       steer:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:!!held('Space'),nitro:!!held('ShiftLeft','ShiftRight')}
+  }
+  function place(i,k,dt,t) {
+    const pos=track.at(k.dist,k.side)
+    const car=cars[i]
+    car.root.position.set(pos.x,0,pos.z)
+    car.root.rotation.y=pos.yaw-k.angle-(k.drift?k.steer*.18:0)
+    car.update(dt,t,k.speed,k.steer,k.drift,k.boost)
+    return pos
+  }
+  function frame(dt,t) {
+    const now=performance.now(), packet=state.racePacket
+    if(packet && seen!==packet) {
+      seen=packet
+      if(packet.start!==r.start || (!packet.start && r.winner!=null)) {
+        Object.assign(r,{start:packet.start,me:grid(slot),peer:grid(1-slot),time:0,
+          go:packet.received+packet.start-packet.now,finishSent:false})
+        viewYaw=undefined
+      }
+      r.ready=packet.ready[slot]
+      r.winner=packet.winner
+    }
+    const k=r.me,peer=channel.peer?r.peer:null,control=input()
+    const countdown=r.start?(r.go-now)/1000:null
+    const running=r.start && countdown<=0 && r.winner==null
+    if(!r.start && !r.ready && control.throttle>.1) ready()
+    const data=state.kartPacket
+    if(peer && data && data.start===r.start && r.start) {
+      const ahead=data.speed*clamp((now-data.received)/1000+.035,0,.15)
+      const aim=Math.min(track.length*laps,data.dist+ahead)
+      const blend=Math.abs(peer.dist-aim)>7?1:1-Math.exp(-dt*18)
+      peer.dist=Math.max(peer.dist,peer.dist+(aim-peer.dist)*blend)
+      for(const prop of ['side','angle','steer','speed'])peer[prop]+=(data[prop]-peer[prop])*blend
+      peer.drift=data.drift
+      peer.boost=data.boost
+    }
+    if(running && !r.finishSent) {
+      r.time=-countdown
+      drive(k,control,track,map.pads,peer,dt,r.time)
+      if(peer && now-lastSent>=50) {
+        const {dist,side,speed,angle,steer,drift,boost}=k
+        channel.send({type:'kart',data:{start:r.start,dist,side,speed,angle,steer,drift,boost}})
+        lastSent=now
+      }
+      if(k.dist>=track.length*laps) r.finishSent=channel.send({type:'kartFinish',start:r.start})
+    }
+    const finished=r.winner!=null
+    const pos=place(slot,k,dt,t)
+    cars[1-slot].root.visible=!!peer
+    if(peer)place(1-slot,peer,dt,t)
+    const heading=pos.yaw-k.angle*.48
+    viewYaw=viewYaw==null?heading:viewYaw+wrap(heading-viewYaw)*(1-Math.exp(-dt*13))
+    const rear=5.5+k.speed*.012
+    camera.position.set(pos.x+Math.sin(viewYaw)*rear,2.85+k.speed*.006,pos.z+Math.cos(viewYaw)*rear)
+    camera.lookAt(pos.x-Math.sin(viewYaw)*6,.94,pos.z-Math.cos(viewYaw)*6)
+    camera.aspect=innerWidth/innerHeight
+    camera.fov+=(62+.17*k.speed+(k.boost?5:0)-camera.fov)*(1-Math.exp(-dt*5))
+    camera.updateProjectionMatrix()
+    map.update(dt,t)
+    const progress=dist=>dist>=track.length*laps?1:fraction(dist/track.length)
+    hud.update({lap:Math.min(laps,Math.floor(k.dist/track.length)+1),laps,time:r.time,
+      rank:finished?(r.winner===slot?1:2):peer && peer.dist>k.dist?2:1,racers:peer?2:1,
+      speed:k.speed*3.6,boost:k.boost,drift:k.drift,nitro:k.nitro,progress:progress(k.dist),
+      peerProgress:peer?progress(peer.dist):null,countdown,finished,winner:r.winner,best:k.best,
+      waiting:!r.start,ready:!!r.ready})
+    audio.update(dt,{speed:k.speed,throttle:control.throttle,boost:k.boost,drift:k.drift,hit:k.hit>0,countdown,finished})
+    renderer.render(scene,camera)
+  }
+  function dispose(){
+    events.abort()
+    hud.dispose()
+    audio.dispose()
+    const resources=new Set()
+    scene.traverse(obj=>{
+      if(obj.isInstancedMesh)resources.add(obj)
+      if(obj.shadow)resources.add(obj.shadow)
+      if(obj.geometry)resources.add(obj.geometry)
+      for(const mat of [obj.material].flat()) if(mat){
+        resources.add(mat)
+        for(const v of Object.values(mat))if(v?.isTexture)resources.add(v)
+      }
+    })
+    for(const obj of resources)obj.dispose()
+    scene.clear()
+  }
+  return {frame,dispose}
+}

@@ -168,6 +168,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     switch (m.type) {
       case 'world': state.setWorld?.(m.world); break
       case 'night': state.receiveNight?.(m.data); break
+      case 'race': state.racePacket={...m,received:performance.now()}; break
+      case 'kart': state.kartPacket={...m.data,received:performance.now()}; break
       case 'rtc': state.share.receive(m.data); break
       case 'health': health(m.hp,m.respawn,m); break
       case 'empty':
@@ -177,7 +179,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         break
       case 'ready':
       case 'peer':
-        if (m.type==='ready' && state.world==='night' && !m.peer) send({type:'world',world:'night'})
+        if (m.type==='ready' && !m.peer && ['night','kart'].includes(state.world)) send({type:'world',world:state.world})
+        if (m.type==='peer') state.kartPacket=null
         guard(false)
         v.remoteGuard = false
         state.health.guard = [false,false]
@@ -340,7 +343,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.room=net.code
     regenerate()
     v.other=net.other && channel.peer && v.peer ? {...net.other,...v.peer} : net.other
-    if (state.world==='night') return v
+    if (state.world==='night'||state.world==='kart') return v
     if (state.health.hp[1-self.slot] === 0) v.other = null
     v.hurt+=dt
     v.landed+=dt

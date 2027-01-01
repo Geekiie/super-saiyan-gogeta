@@ -66,6 +66,28 @@ function worldMenu() {
         </svg>
         <strong>Night Shift</strong>
       </button>
+      <button type="button" id="kart-world" title="Go Karts · Sunbreak GP">
+        <svg aria-hidden="true" viewBox="0 0 200 92" preserveAspectRatio="xMidYMid slice">
+          <defs><pattern id="finish-line" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="white"/><path fill="#152039" d="M0 0h9v9H0zm9 9h9v9H9z"/></pattern></defs>
+          <circle fill="#ffed87" cx="133" cy="23" r="19"/>
+          <path fill="#fff" d="M0 25h40q6-12 16-5 10-4 17 3l17 3H0Z"/>
+          <path fill="#247e89" d="M0 40 45 27l28 12 33-4 32 4 28-14 34 3v20H0Z"/>
+          <path fill="#00cfc0" d="M0 39h200v45H0Z"/>
+          <path fill="#ffdd85" d="M0 48q63 19 200-6v50H0Z"/>
+          <path fill="#44526a" d="M0 74 200 43v49H0Z"/>
+          <g transform="translate(39 3) rotate(-10)"><path stroke="#13283a" stroke-width="4" d="M0 0v64"/><path fill="url(#finish-line)" d="M0 0q22 8 48 4v28q-21 4-48-4Z"/></g>
+          <g transform="rotate(-7 110 44)">
+            <path fill="#142039" d="M62 40h48l9-11 5 3-8 10 30 11v9H66Z"/>
+            <circle cx="91" cy="25" r="15" fill="#ff4d26"/>
+            <path fill="#162944" d="m87 21 19-2 2 8-20 3Z"/>
+            <path fill="#ff4829" d="m56 34 32 2 14 14 21-11 26 11 8 9-90 2Z"/>
+            <path fill="#ffc93e" d="m101 51 24-8 26 10-31-1-15 7Z"/>
+            <path stroke="#ff4323" stroke-width="7" d="M49 30h27"/>
+            <g fill="#bccadb" stroke="#101c39" stroke-width="9"><circle cx="76" cy="55" r="12"/><circle cx="136" cy="56" r="10"/></g>
+          </g>
+        </svg>
+        <strong>Go Karts</strong>
+      </button>
     </div>
   </div>`
 }
@@ -248,7 +270,8 @@ export function createUI(ctx) {
   }
   $('#leave').onclick = ctx.leave
   $('#share').onclick = () => state.share?.toggle()
-  for (const world of ['arena', 'night']) {
+  const worlds = ['arena', 'night', 'kart']
+  for (const world of worlds) {
     $('#' + world + '-world').onclick = () => {
       if (state.inRoom && (state.world || 'arena') !== world) state.switchWorld?.(world)
     }
@@ -326,7 +349,7 @@ export function createUI(ctx) {
         bar.classList.toggle('critical', value <= 20)
       }
     })
-    const dead = state.inRoom && state.world !== 'night' && !!state.dead
+    const dead = state.inRoom && (state.world || 'arena') === 'arena' && !!state.dead
     $('#knockout').hidden = !dead
     if (dead) {
       respawnClock()
@@ -363,7 +386,7 @@ export function createUI(ctx) {
   function chargeUI() {
     const beam = state.battle?.local
     const color = beamColors.get(beam?.kind)
-    meter.hidden = !color || beam.firing || !state.inRoom || state.world === 'night' || !(state.locked || state.gamepad) ||
+    meter.hidden = !color || beam.firing || !state.inRoom || (state.world || 'arena') !== 'arena' || !(state.locked || state.gamepad) ||
       !!(state.paused || state.picker || state.dead || state.clash || state.settingsOpen)
     if (meter.hidden) return
     meter.style.setProperty('--energy', color)
@@ -380,8 +403,9 @@ export function createUI(ctx) {
   function combatUI() {
     chargeUI()
     const { inRoom, picker, self } = state
-    const night = inRoom && state.world === 'night'
-    const clash = !night && state.clash
+    const world = state.world || 'arena'
+    const outsideArena = inRoom && world !== 'arena'
+    const clash = !outsideArena && state.clash
     const pad = !!state.gamepad
     const locked = inRoom && (state.locked || pad) && !state.paused
     if (pad !== lastPad) {
@@ -400,26 +424,25 @@ export function createUI(ctx) {
       $('.mash [data-key=a]').textContent = pad ? 'L1' : 'A'
       $('.mash [data-key=d]').textContent = pad ? 'R1' : 'D'
     }
-    const choosing = !night && !!picker && !clash && inRoom && !state.dead
+    const choosing = !outsideArena && !!picker && !clash && inRoom && !state.dead
     const hideMenu = locked || choosing
-    $('#hud').classList.toggle('night-world', night)
-    $('#arena-world').setAttribute('aria-pressed', String(!night))
-    $('#night-world').setAttribute('aria-pressed', String(night))
-    $('.vitals').hidden = night
-    $('.room').classList.toggle('share-only', night && hideMenu)
+    $('#hud').classList.toggle('outside-arena', outsideArena)
+    for (const id of worlds) $('#' + id + '-world').setAttribute('aria-pressed', String(world === id))
+    $('.vitals').hidden = outsideArena
+    $('.room').classList.toggle('share-only', outsideArena && hideMenu)
     $('#escape').hidden = hideMenu
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
-    $('.toolbar').classList.toggle('in-game', inRoom && !night)
-    $('footer').hidden = night || hideMenu
-    $('.crosshair').hidden = night || !locked || choosing || !!clash || !!state.dead
+    $('.toolbar').classList.toggle('in-game', inRoom && !outsideArena)
+    $('footer').hidden = outsideArena || hideMenu
+    $('.crosshair').hidden = outsideArena || !locked || choosing || !!clash || !!state.dead
     $('#view-key b').textContent = state.thirdPerson ? '3rd person' : '1st person'
     $('#lock-key b').textContent = state.targetLock ? 'Unlock' : 'Lock on'
     $('#lock-key').classList.toggle('active', !!state.targetLock)
     $('#knockout').classList.toggle('with-menu', !hideMenu)
     $('.vignette').hidden = inRoom && hideMenu
     $('#picker').hidden = !choosing
-    $('#equipped').hidden = night || !inRoom || !locked || !!clash || choosing || !!state.dead
+    $('#equipped').hidden = outsideArena || !inRoom || !locked || !!clash || choosing || !!state.dead
     $('#clash').hidden = !clash || !inRoom || !hideMenu
     const move = selected()
     if (move !== lastMove) {

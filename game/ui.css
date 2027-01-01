@@ -135,15 +135,15 @@ section small { color: #bac9e0 }
 @media (prefers-reduced-motion: reduce) { #lock-target svg, #lock-target circle { animation: none } }
 #escape {
   position: fixed; left: 50%; top: 54%; transform: translate(-50%,-50%);
-  width: min(26em,96vw); display: grid; gap: .65em; padding: .6em;
+  width: min(32em,96vw); display: grid; gap: .65em; padding: .6em;
   max-height: 78vh; overflow-y: auto; font-size: clamp(13px,min(1.3vw,2.25vh),21px);
   scrollbar-width: thin;
 }
 #escape button { gap: .6em; padding: .6em 1em; border-radius: 8px; font-size: .92em }
 #escape > .row { display: grid; grid-template-columns: 1fr 1fr }
 #escape > .row button { width: 100%; padding-inline: .35em }
-#hud.night-world :is(#lock-target,#knockout) { display: none }
-#hud.night-world .room { top: var(--edge) }
+#hud.outside-arena :is(#lock-target,#knockout) { display: none }
+#hud.outside-arena .room { top: var(--edge) }
 .room.share-only :is(#copy,.roster), .room.share-only:not(:has(#sharing:not([hidden]))) { display: none }
 .room.share-only #sharing { margin: 0 }
 .world-menu {
@@ -152,10 +152,11 @@ section small { color: #bac9e0 }
 }
 .world-menu h2 { font-size: 1.36em; letter-spacing: .02em }
 .world-menu small { color: #d0e3fc; font-size: .8em }
-.world-list { margin-top: .65em; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65em }
+.world-list { margin-top: .65em; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .5em }
+#escape #kart-world { background: linear-gradient(#2a9cec,#a2f4ff 45%,#00cfc0) }
 #escape .world-list button {
   position: relative; padding: 0; overflow: hidden; border: 2px solid #657999; box-shadow: none;
-  background: linear-gradient(#f38e41,#ffdc79 37%,#ff8043); aspect-ratio: 200/92;
+  background: linear-gradient(#f38e41,#ffdc79 37%,#ff8043); aspect-ratio: 1.75;
 }
 #escape #night-world { background: radial-gradient(ellipse at 42% 42%,#96fdba,#216356 50%,#092b30 80%) }
 #escape .world-list button[aria-pressed=true] { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); cursor: default }
@@ -169,11 +170,11 @@ section small { color: #bac9e0 }
 .world-list strong {
   position: absolute; inset: auto 0 0; text-align: left; padding: 1em .43em .28em;
   background: linear-gradient(transparent,#07142aef); color: white; text-shadow: 0 2px #081933;
-  font: italic 800 1.37em/1 'Barlow Condensed',sans-serif; letter-spacing: .02em; text-transform: uppercase;
+  font: italic 800 min(1.23em,3.65vw)/1 'Barlow Condensed',sans-serif; letter-spacing: .02em; text-transform: uppercase;
 }
 @media (max-width: 760px) and (min-height: 551px) {
   #escape { top: calc(var(--under-bars) + 6.5em); transform: translateX(-50%); max-height: calc(100vh - var(--under-bars) - 12em) }
-  #hud.night-world #escape { top: calc(var(--edge) + 6.5em); max-height: calc(100vh - var(--edge) - 7em) }
+  #hud.outside-arena #escape { top: calc(var(--edge) + 6.5em); max-height: calc(100vh - var(--edge) - 7em) }
 }
 @media (max-height: 550px) {
   #escape { top: 54%; max-height: 70vh; gap: .48em; font-size: 12px }
