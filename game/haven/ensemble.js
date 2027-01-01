@@ -76,6 +76,7 @@ export function createEnsemble(state, callbacks = {}) {
     a.sent = true
     const selection = a.local ? { practice: 1 } : { chart: a.chart }
     if (a.arts) selection.arts = a.arts
+    if (a.relic) selection.relic = a.relic
     if (!send({ op: 'ready', token: a.token, offer: a.offer, ...selection })) interrupted(rejected.offline)
     else if (!a.active) status('Waiting for your partner…')
   }
@@ -127,15 +128,16 @@ export function createEnsemble(state, callbacks = {}) {
     consent()
   }
 
-  function ready(chart, arts = 0) {
+  function ready(chart, arts = 0, relic = 0) {
     if (!current() || !paired() || s.attempt || !chart) return false
     const { id, version, keys, duration } = chart
     if (typeof id !== 'string' || id.length > 48 || !Number.isInteger(version) ||
         !Number.isInteger(keys) || !Number.isInteger(duration) || duration <= 0) return false
     const local = chart.local ? chart : null
     // Four technique slots, up to three first-clear points in this region.
-    // A private rehearsal carries no equipped skills or activation inputs.
+    // A private rehearsal carries no equipped skills, relics or activation inputs.
     if (!Number.isInteger(arts) || arts < 0 || arts >= 15 || (local && arts)) return false
+    if (!Number.isInteger(relic) || relic < 0 || relic > 3 || (local && relic) || chart.relic !== undefined) return false
     // Never accidentally offer a local fingerprint as a built-in ID.
     if (!local && id.startsWith('local-')) return false
     const count = local?.notes?.length
@@ -147,7 +149,7 @@ export function createEnsemble(state, callbacks = {}) {
     s.invite = null
     const { weapon, seed, algorithmVersion } = chart
     const shape = local ? { keys, duration, count } : { id, version, keys, duration, weapon, seed, algorithmVersion }
-    s.attempt = { token, offer, local, chart: shape, ...(arts && {arts}), until: now() + 8000 }
+    s.attempt = { token, offer, local, chart: shape, ...(arts && {arts}), ...(relic && {relic}), until: now() + 8000 }
     status('Synchronizing…')
     update()
     return !!s.attempt
@@ -214,7 +216,7 @@ export function createEnsemble(state, callbacks = {}) {
     // A private rehearsal has no replay upload. Existing four-key clients
     // omit the width on start. Only the seat using five keys opts in.
     const width = !a.local && a.chart.keys === 5 ? 5 : undefined
-    if (m.keys !== width || m.arts !== a.arts ||
+    if (m.keys !== width || m.arts !== a.arts || m.relic !== a.relic ||
         (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version))) {
       send({ op: 'cancel', token: a.token })
       return interrupted(rejected.encounter)
@@ -244,12 +246,14 @@ export function createEnsemble(state, callbacks = {}) {
     if (!current() || !a?.active || a.local || a.verifying || !paired() || now() >= a.until) return false
     const { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished, inputs } = record ?? {}
-    if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version || record.arts !== a.arts ||
+    if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version ||
+        record.arts !== a.arts || record.relic !== a.relic ||
         keys !== a.chart.keys || (keys !== 4 && keys !== 5) ||
         !Array.isArray(inputs) || inputs.length > 2048) return false
     const meta = { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished }
     if (a.arts) meta.arts = a.arts
+    if (a.relic) meta.relic = a.relic
     const edges = []
     for (const sample of inputs) {
       if (!Array.isArray(sample) || sample.length !== 3) return false

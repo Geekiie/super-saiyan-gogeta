@@ -8,7 +8,7 @@ const target='output/playwright/haven/arts-book'
 await mkdir(target,{recursive:true})
 const src=async name=>readFile('game/'+name,'utf8')
 const sources={}
-for(const name of ['artsBook.js','artsBook.css','arts.js','settings.js'])sources['haven/'+name]=await src('haven/'+name)
+for(const name of ['artsBook.js','relics.js','artsBook.css','arts.js','settings.js'])sources['haven/'+name]=await src('haven/'+name)
 const font=(await readFile('node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2')).toString('base64')
 const css='@font-face{font-family:Barlow;font-weight:600;src:url(data:font/woff2;base64,'+font+')}'+
   await src('ui.css')+await src('haven/haven.css')

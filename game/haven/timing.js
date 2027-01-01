@@ -120,6 +120,12 @@ export function createJudge(chart, options={}) {
   const {lanes, heads, total, strength, last, duration}=compile(chart)
   const metadata=chartInfo(chart)
   const mask=equipped(options.arts===undefined?0:options.arts)
+  // A relic changes combat work, never the authored stamina target or the
+  // timing score. The IDs are part of the replay format.
+  const {relic=0}=options
+  check(Number.isInteger(relic) && relic>=0 && relic<=3,'Invalid relic')
+  const clapper=relic===1, needle=relic===2, ratchet=relic===3
+  const guardWork=clapper ? 3 : ratchet ? 6 : 4
   const stop=mask && chart.finalImpact!=null ? us(chart.finalImpact) : last
   const schedule=[],casts=[],gains=[]
   function artsAt(ms) {
@@ -160,7 +166,8 @@ export function createJudge(chart, options={}) {
   const states = new Array(heads.length)
   const inputs=[], events=[], changes=[], checkpoints=[]
   const stats={}
-  const damage = Math.max(3, Math.min(14, Math.ceil(100/(total*.12))))
+  const baseDamage=Math.max(3, Math.min(14, Math.ceil(100/(total*.12))))
+  const damage=clapper ? Math.max(1,baseDamage-1) : ratchet ? baseDamage+1 : baseDamage
   let horizon=null, finished=false, earned, work, guarding, recovered, prior
 
   function reset() {
@@ -256,8 +263,10 @@ export function createJudge(chart, options={}) {
     const slot=art && time<art.t+span ? art.slot : -1
     const lastGain=gains.at(-1)
     const ghost=missed && slot===0 && !(lastGain?.spent>=art.t)
+    // Riposte brings a perfect guard up to a normal strike. Overclock
+    // adds its original bonus independently of the Sail Needle.
     const bonus=slot===2 && !red && time>=art.t+windup ? value*1.5 :
-      slot===3 && red && result==='perfect' ? value*6 : 0
+      slot===3 && red && result==='perfect' ? value*(10-guardWork) : 0
     if (ghost || bonus) gains.push({t:time,spent:ghost?time:lastGain?.spent,
       ghosts:(lastGain?.ghosts??0)+Number(ghost),bonus:(lastGain?.bonus??0)+bonus})
     stats.counts[result]++
@@ -284,7 +293,8 @@ export function createJudge(chart, options={}) {
       }
       // Parrying adds a smaller measure of stagger. Normalize by the
       // authored arrangement, so a defense-heavy song is still beatable.
-      work+=value*(red ? 4 : 10)+bonus
+      const strikeWork=needle ? (result==='perfect' ? 11 : 8) : 10
+      work+=value*(red ? guardWork : strikeWork)+bonus
       stats.stamina=work>=staminaTarget ? 0 : Math.max(.01,Math.round(10000*(1-work/staminaTarget))/100)
     }
     earned+=value
@@ -408,7 +418,8 @@ export function createJudge(chart, options={}) {
   function replay() {
     return {
       ...config, windows:{...config.windows}, ...metadata, time:horizon==null ? null : horizon/1000,
-      ...(mask?{arts:mask}:{}),finished, inputs:inputs.map(([t,lane,value])=>[t/1000,lane,value])
+      ...(mask?{arts:mask}:{}),...(relic?{relic}:{}),
+      finished, inputs:inputs.map(([t,lane,value])=>[t/1000,lane,value])
     }
   }
   return {
@@ -432,6 +443,7 @@ function verify(chart,record) {
   const end=record.time===null ? -Infinity : us(record.time)
   const mask=record.arts===undefined ? 0 : equipped(record.arts)
   check(record.arts!==0,'Empty arts mask in replay')
+  check(record.relic!==0,'Empty relic in replay')
   let previous=-Infinity,reservation,stop
   for (const sample of record.inputs) {
     check(Array.isArray(sample) && sample.length===3,'Invalid replay input')
@@ -459,7 +471,7 @@ function playSample(judge,[time,lane,value]) {
 // independently compare the recorded rules with the allowed competition rules.
 export function createPlayback(chart,record,options={}) {
   verify(chart,record)
-  const judge=createJudge(chart,{...rules(record),arts:record.arts,onJudge:options.onJudge})
+  const judge=createJudge(chart,{...rules(record),arts:record.arts,relic:record.relic,onJudge:options.onJudge})
   let cursor=0
   function advance(timeMs) {
     const time=us(timeMs)
@@ -479,7 +491,7 @@ export function createPlayback(chart,record,options={}) {
 
 export function replayJudge(chart,record,options={}) {
   verify(chart,record)
-  const judge=createJudge(chart,{...rules(record),arts:record.arts,onJudge:options.onJudge})
+  const judge=createJudge(chart,{...rules(record),arts:record.arts,relic:record.relic,onJudge:options.onJudge})
   for (const sample of record.inputs) playSample(judge,sample)
   if (record.time!==null) judge.advance(record.time)
   if (record.finished) judge.finish()

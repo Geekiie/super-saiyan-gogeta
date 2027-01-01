@@ -79,6 +79,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       },
       paint(pose) {
         if(this.head)pose.heads=this.head
+        pose.relic=this.relic
         return sheet.draw(artist,pose)
       }}
   }
@@ -369,6 +370,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       o.sprite.material.map=o.sprite.material.emissiveMap=o.cast.material.map=o.ghost.material.map=palette
       o.frame=-1
     }
+    const relic=remote||view.spectating?view.partnerRelic:view.relic
+    if(o.relic!==relic){o.relic=relic;o.frame=-1}
     const weapon=(remote && view.partnerWeapon)||view.weapon||'longsword'
     if(weapon!==o.weapon) {
       o.weapon=weapon

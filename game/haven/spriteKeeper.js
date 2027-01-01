@@ -54,6 +54,25 @@ function ribbons({at,line:l},x,y,t,ready,rush,together) {
   }
 }
 
+// Enamel clasps sit on the outer fold of the scarf. Draw them in whole
+// pixels in both poses, before stamping the chin and any hanging locks.
+export function clasp({at,dot:d},id,x,y){
+  at(x,y)
+  if(id===1){
+    d('ink',-1,-2,3,7);d('ink',-2,0,5,3)
+    d('gold',0,-1);d('brass',-1,0,3,3);d('sun',-1,0,2);d('fire',0,1)
+    d('crimson',-1,2,3);d('gold',0,3)
+  }else if(id===2){
+    for(let n=0;n<5;n++)d('ink',1-n,-3+n,3,3)
+    d('ink',-1,-2,4,3);d('blue',0,-1,3,2);d('glow',1,-1)
+    d('sky',2,-2);d('sky',0,0);d('shine',-1,1);d('steel',-2,2)
+  }else if(id===3){
+    d('ink',-3,-1,7,3);d('ink',-1,-3,3,7);d('ink',-2,-2,5,5)
+    d('brass',-1,-1,3,3);d('gold',-2,0,5);d('gold',0,-2,1,5)
+    d('shine',-1,-1,2);d('patina',0,0);d('ivory',1,0)
+  }
+}
+
 function collar({at,poly:p,line:l,dot:d},x,y,rush) {
   at(x,y-1,.04+rush*.12)
   p('ink',-10,-5,-4,-4,2,-3,7,-4,8,0,5,4,-4,4,-9,2,-11,-1)
@@ -430,6 +449,7 @@ export function drawKeeper(brush,pose) {
   brush.line('shade',sx,sy-2,headX,headY+5,4)
   brush.line('cheek',sx+1,sy-2,headX+1,headY+5,2)
   collar(brush,sx,sy,travel)
+  if(pose.relic)clasp(brush,pose.relic,sx+5,sy+2)
   pose.heads.draw(brush,pose.partner?'partner':'keeper',headX,headY,0,blink,nod,force>.2||brace>.3)
   const nearAngle=arm(brush,shoulderX,shoulderY,hx,hy,false)
   if(heavy && ready>=.35){

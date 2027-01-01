@@ -12,6 +12,14 @@ function room() {
   return {p,other,walk,messages,pose}
 }
 
+test('A travel clasp is strictly cosmetic and limited to the three known designs',()=>{
+  const {walk,pose,p,messages}=room()
+  for(const relic of [1,2,3,0,4,'1',{},1.2])walk({relic},100+messages.length*100)
+  assert.deepEqual(messages,[...[1,2,3].map(relic=>({...pose,relic})),...Array(5).fill(pose)])
+  assert.equal(p.relic,undefined)
+  assert.equal(p.haven,undefined)
+})
+
 test('Dunlin only forwards the cosmetic pose to another Haven traveller',()=>{
   const {walk,pose,other,p,messages}=room()
   walk({token:12,quest:'won',stats:{hp:100},audio:'private',name:'unknown'})

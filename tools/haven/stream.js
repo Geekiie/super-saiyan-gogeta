@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 
 const local='http://127.0.0.1:'+(process.env.PORT||5173)
-const bundle=pathToFileURL(resolve('dist/index.html')).href
+const bundle=pathToFileURL(resolve(process.argv.includes('--web')?'dist/Super-Saiyan-Gogeta.html':'dist/index.html')).href
 const dunlin='audio/dunlin.json',alder='audio/alder.json',hart='haven/music/bellhart.json'
 const moduleName='haven/spriteKeeper.js'
 const digest=text=>createHash('sha256').update(text).digest('hex')
@@ -105,7 +105,7 @@ async function visit(page,portable) {
   const embedded=JSON.parse(html.match(/window\.__GAME__=(.*?);<\/script>/s)[1])
   current=embedded.manifest
   assert.equal(embedded.dev,!portable)
-  for(const id of [dunlin,alder,hart,'audio/latch.json','haven/music/windray.json','haven/music/oar.json']) {
+  for(const id of [dunlin,alder,hart,'audio/dry.json','haven/music/dredger.json','audio/latch.json','haven/music/windray.json','haven/music/oar.json']) {
     assert.ok(current.files[id])
     assert.equal(Object.hasOwn(embedded.sources,id),portable,id)
     if(portable) assert.equal(digest(embedded.sources[id]),current.files[id])

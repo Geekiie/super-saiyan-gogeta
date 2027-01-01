@@ -30,25 +30,42 @@
 .ka-stamp {border:2px solid var(--gilt);outline:1px solid #a38c62;outline-offset:.22em;
   border-radius:50% 50% 0 0/69% 69% 0 0;overflow:hidden;margin:0 auto 1.1em;width:100%}
 .rh-arts canvas {image-rendering:pixelated;display:block;width:100%;height:auto}
-.ka-name {font:normal 1.5em/1.16 Georgia,serif;overflow-wrap:anywhere}
-.ka-points {font-size:1.02em;color:var(--aqua);margin:.34em 0 .6em}
+.ka-name,.ka-worn {font:normal 1.5em/1.16 Georgia,serif;overflow-wrap:anywhere}
+.ka-points,.ka-count {font-size:1.02em;color:var(--aqua);margin:.34em 0 .6em}
 .ka-rule,.ka-band {font-size:.79em;color:var(--gilt);letter-spacing:.15em;text-transform:uppercase;gap:.9em}
 .ka-rule {margin:1.3em 0 .84em}
 .ka-rule:before,.ka-rule:after {content:'';flex:1;height:1px;background:var(--fine)}
 .ka-leaf {min-width:0;display:flex;flex-direction:column;padding:1em 1.38em}
 .ka-band {padding:0 .6em .9em;justify-content:space-between;border-bottom:1px solid var(--fine)}
 .ka-arts {flex:1;display:grid;grid-template-rows:auto repeat(4,1fr)}
-.rh-arts [data-art] {display:grid;text-align:left;gap:.94em;padding:.95em .54em;
+.rh-arts :is([data-art],[data-relic]) {display:grid;text-align:left;gap:.94em;padding:.95em .54em;
   grid-template-columns:3.85em minmax(0,1fr) 1.7em}
-.rh-arts [data-art]+[data-art],.ka-row+.ka-row {border-top:1px solid var(--fine)}
+.rh-arts [data-art]+[data-art],.ka-row+.ka-row,.ka-collection [data-relic]+[data-relic] {border-top:1px solid var(--fine)}
 .ka-note {gap:.54em;justify-content:space-between;flex-wrap:wrap}
 .ka-note strong {font:normal 1.41em/1.16 Georgia,serif;color:var(--enamel)}
 .ka-effect {display:block;margin-top:.36em;color:#d1dede;font-size:.99em;line-height:1.38;text-wrap:pretty}
 .ka-chord {color:var(--gilt);font-size:.93em}
 .ka-check {display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--brass);color:var(--gilt);font-size:1.08em}
-.rh-arts [data-art][aria-pressed=true] {background:#153841}
+.rh-arts :is([data-art],[data-relic])[aria-pressed=true] {background:#153841}
 .rh-arts [aria-pressed=true] .ka-check {border-color:var(--aqua);background:#245956;color:var(--aqua)}
 .rh-arts [aria-disabled=true] .ka-check {color:#9dafa8;border-color:#6b827e}
+.ka-collection {flex:1;display:grid;grid-template-rows:auto repeat(3,1fr)}
+.ka-satchel {background:#142e3c}
+.ka-cover .ka-lore {font:italic 1em/1.42 Georgia,serif}
+.rh-arts [data-relic] {grid-template-columns:64px minmax(0,1fr) 1.7em}
+.ka-origin {font-size:.9em;letter-spacing:.045em;color:var(--gilt)}
+.ka-state {display:block;margin-top:.46em;font-size:.91em;color:var(--aqua)}
+.rh-arts [data-owned=false] .ka-note strong {color:#cbdbde}
+.rh-arts [data-owned=false] .ka-state {color:var(--gilt)}
+.rh-arts [data-owned=false] canvas {filter:saturate(.24) brightness(.79)}
+.rh-arts [data-owned=false] .ka-check {border:0;place-self:center;position:relative;width:.9em;height:.74em;
+  background:var(--brass);margin-top:.38em}
+.rh-arts [data-owned=false] .ka-check:before {content:'';position:absolute;bottom:100%;width:.45em;
+  height:.4em;border:2px solid var(--brass);border-radius:.4em .4em 0 0;border-bottom:0}
+.rh-arts [data-owned=false] .ka-check:after {content:'';height:.38em;width:.17em;background:#142836}
+@media(min-width:721px) {
+  .ka-cover .ka-lore {min-height:4.26em;align-content:center}
+}
 .ka-row {display:grid;grid-template-columns:minmax(0,1fr) 6em 6em;align-items:center;gap:.6em;padding:.64em .55em}
 .ka-row span {font:normal 1.12em/1.2 Georgia,serif}
 .ka-row b {font-size:1.02em;text-align:right;color:var(--gilt)}
@@ -61,7 +78,9 @@
 .ka-foot {gap:.8em}
 .ka-foot button {min-height:2.6em;flex:none;padding:.46em 1.15em}
 #rh-arts-save {background:#f1ce8c;box-shadow:inset 0 0 0 2px #f1ce8c,inset 0 0 0 3px #8d724c;
-  color:#152434;font-weight:700;letter-spacing:.02em}
+  color:#152434;font-weight:700;letter-spacing:.02em;transition:none}
+.ka-pad #rh-arts-save:enabled:before {content:'X';margin-right:.56em;border:1px solid;
+  border-radius:50%;width:1.2em;height:1.2em;line-height:1.2em}
 #rh-arts-save:disabled {background:#223944;color:#afc5c5;box-shadow:inset 0 0 0 1px #a9b49577}
 #rh-arts-save:focus-visible {outline-offset:2px}
 @media(max-height:630px) and (min-width:721px){
@@ -70,7 +89,7 @@
   .ka-stamp {width:72%;margin-bottom:.82em}
   .ka-rule {margin:.68em 0 .45em}
   .ka-cover p {line-height:1.3}
-  .rh-arts [data-art] {padding:.45em .5em}
+  .rh-arts :is([data-art],[data-relic]) {padding:.45em .5em}
   .ka-row {padding:.42em}
 }
 @media(max-width:720px){
@@ -83,8 +102,8 @@
   .ka-cover {display:grid;grid-template-columns:32% minmax(0,1fr);gap:.26em 1.1em;align-items:center;
     padding:1em;border:0;border-bottom:1px solid var(--brass)}
   .ka-stamp {grid-row:1/4;margin:0}
-  .ka-name {font-size:1.25em}
-  .ka-points {margin:0}
+  .ka-name,.ka-worn {font-size:1.25em}
+  .ka-points,.ka-count {margin:0}
   .ka-cover p,.ka-leaf p {font-size:.88em;line-height:1.32}
   .ka-cover .ka-rule,.ka-rule~p {grid-column:1/-1}
   .ka-cover .ka-rule {margin:.74em 0 .24em}
@@ -93,8 +112,8 @@
   .ka-band {font-size:.76em;letter-spacing:.08em}
   .ka-row {grid-template-columns:minmax(0,1fr) 5.8em 4.8em}
   .ka-row span {font-size:1em}
-  .rh-arts [data-art] {grid-template-columns:2.96em minmax(0,1fr) 1.56em;gap:.64em;padding:.72em .44em}
-  .ka-arts {grid-template-rows:auto;grid-auto-rows:auto}
+  .rh-arts :is([data-art],[data-relic]) {grid-template-columns:2.96em minmax(0,1fr) 1.56em;gap:.64em;padding:.72em .44em}
+  .ka-arts,.ka-collection {grid-template-rows:auto;grid-auto-rows:auto}
   .ka-note {gap:.16em .5em}
   .ka-note strong {font-size:1.19em}
   .ka-chord {font-size:.87em}
@@ -103,8 +122,10 @@
 }
 @media(max-width:400px){
   .ka-head h2:before {display:none}
+  .ka-head button {padding:.42em .34em}
+  .ka-head .ka-close {padding-inline:.4em .2em}
   .ka-cover {padding:.83em .76em}
   .ka-head h2 {font-size:1.15em}
   .ka-row {gap:.32em;grid-template-columns:minmax(0,1fr) 5.7em 3.9em}
-  .rh-arts [data-art] {grid-template-columns:2.48em minmax(0,1fr) 1.48em;gap:.42em}
+  .rh-arts :is([data-art],[data-relic]) {grid-template-columns:2.48em minmax(0,1fr) 1.48em;gap:.42em}
 }

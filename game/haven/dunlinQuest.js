@@ -626,7 +626,7 @@ const phraseStarts=[0,8024,12020,15959,24021,32009,35999,40003,48028,51995]
 function consequence(s,result) {
   const {chart,stats,practice,replay,duet,won}=result??{}
   if (replay||chart?.id!=='bellhart'||chart.version!==1||!(chart.keys===4||
-      (chart.keys===5&&!practice&&chart.notes?.some(n=>n?.lane===4)))||
+      (chart.keys===5&&!practice&&Array.isArray(chart.notes)&&chart.notes.some(n=>n?.lane===4)))||
       chart.local||chart.tutorial||!stats||!Number.isFinite(stats.hp)||stats.hp<0||stats.hp>100||
       !Number.isFinite(stats.accuracy)||stats.accuracy<0||stats.accuracy>1||
       !Number.isInteger(stats.total)||stats.total<=0||stats.judged!==stats.total||

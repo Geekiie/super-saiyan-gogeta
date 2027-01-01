@@ -37,8 +37,8 @@ export function discardInputs(storage, expiredAt = Infinity) {
   }
 }
 
-function matches(record, chart, arts) {
-  const expected = createJudge(chart,{arts})
+function matches(record, chart, {arts,relic}) {
+  const expected = createJudge(chart,{arts,relic})
   expected.finish()
   const { inputs, ...fields } = expected.replay()
   return record && Object.keys(record).length === Object.keys(fields).length && Object.keys(fields).every(k =>
@@ -88,7 +88,8 @@ function append(journal, msg, elapsed, song, arts) {
 function evaluate(round, journal) {
   const chart = scoreFor(round.selection)
   if (!chart) return
-  const judge = createJudge(chart,{arts:round.selection.arts})
+  const {arts,relic} = round.selection
+  const judge = createJudge(chart,{arts,relic})
   for (const edge of journal.edges) {
     const sample = decode(edge, chart.keys)
     if (!sample) return
@@ -149,9 +150,12 @@ export function submitInputs(socket, p, peer, other, msg, now, send, storage) {
   const song = scoreFor(mine.selection)
   if (!song) return fail()
   if (!storage || elapsed < song.finalImpact - 500 || mine.complete) return
+  // Only the replay header can echo the relic chosen at consent. No chunk
+  // or alternate top-level field can supply a second choice.
+  if (msg.relic !== undefined || (msg.op === 'edges' && msg.meta?.relic !== undefined)) return fail()
   let journal
   if (msg.op === 'submit') {
-    if (mine.upload || !integer(msg.total, 0, 2048) || !matches(msg.meta, song, mine.selection.arts)) {
+    if (mine.upload || !integer(msg.total, 0, 2048) || !matches(msg.meta, song, mine.selection)) {
       return fail()
     }
     journal = {

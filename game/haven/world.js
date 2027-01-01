@@ -328,7 +328,9 @@ export function createHaven(ctx) {
       return
     }
     const token=s.request={}
-    plan.arts=plan.replay?.arts??(catalog.campaignPlan(plan,catalog.encounter(plan.chart.id,plan.chart.version),modules)?claims.arts:0)
+    const eligible=catalog.campaignPlan(plan,catalog.encounter(plan.chart.id,plan.chart.version),modules)
+    plan.arts=plan.replay?.arts??(eligible?claims.arts:0)
+    plan.relic=plan.replay?.relic??(eligible?claims.relic:0)
     s.selecting=true
     s.plan=plan
     hud.status('')
@@ -346,7 +348,7 @@ export function createHaven(ctx) {
       }
       if (plan.duet && paired()) {
         phase('ready')
-        if (!ensemble.ready(plan.chart,plan.arts)) throw Error('Could not request a duet. Try again.')
+        if (!ensemble.ready(plan.chart,plan.arts,plan.relic)) throw Error('Could not request a duet. Try again.')
       } else {
         ensemble.decline()
         plan.duet=false
@@ -396,7 +398,7 @@ export function createHaven(ctx) {
     s.cursor=0
     s.frozen=false
     s.plan=plan
-    const timeline=mod('timing'), options={arts:plan.arts,onJudge:event=>s.onJudge(event)}
+    const timeline=mod('timing'), options={arts:plan.arts,relic:plan.relic,onJudge:event=>s.onJudge(event)}
     s.judge=plan.replay ? timeline.createPlayback(plan.chart,plan.replay,options) :
       timeline.createJudge(plan.chart,options)
     const from=plan.start||0
@@ -477,10 +479,16 @@ export function createHaven(ctx) {
     s.result={chart,chapterOwner:s.chapterOwner,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
       won:s.plan.trial?mod('oar').assessment(judge.stats).passed:
         judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
-      trial:s.plan.trial,rehearsal:s.plan.rehearsal,arts:arts.report(),
+      trial:s.plan.trial,rehearsal:s.plan.rehearsal,arts:arts.report(),relic:s.plan.relic,
       pans:s.plan.pans,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
-    if (!practice && !replay && !chart.local) claims.finish(s.result,judge.replay())
+    if (!practice && !replay && !chart.local) {
+      const shown=s.result
+      claims.finish(shown,judge.replay())?.then(()=>{
+        // A signed reward arrives after the score. Keep focus and the note log.
+        if(shown.loot && s.result===shown && s.phase==='results')s.displayLoot(shown)
+      })
+    }
     s.show(s.result)
   }
   function press(lane,on,stamp,source) {
@@ -645,6 +653,7 @@ export function createHaven(ctx) {
     if (m.op!=='travel') ensemble.receive(m)
   }
   s.onJudge=judgeEvent
+  s.displayLoot=results.displayLoot
   s.show=result=>{
     if(!result.trial){
       explore.encounter(result)
@@ -724,6 +733,7 @@ export function createHaven(ctx) {
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
     const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen||arts.book.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+      relic:s.plan?.relic??claims.relic,partnerRelic:s.partnerRelic,
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,

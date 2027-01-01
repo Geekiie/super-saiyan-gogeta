@@ -245,20 +245,21 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   }
   function receive(msg) {
     if(msg.online===false)s.partnerLook=undefined
+    if(msg.online===false||msg.op==='travel')s.partnerRelic=msg.online!==false&&[1,2,3].includes(msg.relic)?msg.relic:0
     if(msg.op==='travel'&&mod('appearance').validLook(msg.look))s.partnerLook=msg.look
     if (msg.op==='travel' && msg.zone===journey.zone) {
       if (travel.receive(msg)) otherWeapon=msg.weapon
       else if(journey.zone==='dry') travel.receive(null)
     } else if (msg.op==='travel'||msg.online===false) travel.receive(null)
   }
-  function send(player) {
+  function send(player,relic) {
     if (!state.channel?.online || !state.channel.peer) return
     const now=performance.now(), idle=player.speed<.01
     if (now-lastPacket<(idle&&stopped?840:75)) return
     lastPacket=now
     stopped=idle
     const {x,z,yaw,speed}=player
-    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon,look:s.look})
+    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon,look:s.look,...(relic&&{relic})})
   }
   function nearby(npcs) {
     if (journey.zone==='dunlin' && Math.hypot(travel.player.x-43,travel.player.z-6)<3.72)
@@ -394,7 +395,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     player.weapon=s.weapon
     if (partner) partner.weapon=otherWeapon
     folio?.visit(journey.zone,player.x,player.z)
-    send(player)
+    send(player,view.relic)
     const seconds=ensemble.worldTime/1000
     const sky=weather(seconds)
     const tide=journey.zone==='latch'?port.tideAt(seconds):null
@@ -441,6 +442,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
     const visitor=spectator||view.peer?null:camera.separateCast(site,cast.player??player,partner)
     people.update(dt,t,{...cast,look:s.look,partnerLook:s.partnerLook,
+      relic:view.relic,partnerRelic:view.partnerRelic,
       partner:visitor,reduceMotion,ground:stage.ground,
       visitorFade:playing && visitor && site && visitor.z>=site.origin.z-.1 &&
         Math.abs(visitor.x-site.origin.x)<3.85?.7:0,

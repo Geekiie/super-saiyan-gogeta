@@ -20,7 +20,7 @@ function stagger(id) {
 export function createPeople(ctx,scene,camera) {
   const {THREE:T,modules}=ctx
   const heads=modules['haven/headAtlas.js'].createHeads(ctx)
-  const {keeperColors,partnerColors}=modules['haven/spriteKeeper.js']
+  const {keeperColors,partnerColors,clasp}=modules['haven/spriteKeeper.js']
   const {createRaster}=modules['haven/spriteRaster.js']
   const {drawFigure}=modules['haven/citizenFigure.js']
   const {drawSpaniel}=modules['haven/citizenSpaniel.js']
@@ -91,7 +91,7 @@ export function createPeople(ctx,scene,camera) {
     foot.renderOrder=2
     group.add(sprite,foot)
     const seed=stagger(String(id))
-    const pose={role,artist,portrait,heads:style?.heads??heads,partner:id===guest,front:1,side:0,act:'idle',time:seed,phase:0,effort:0,run:0}
+    const pose={role,artist,clasp,portrait,heads:style?.heads??heads,partner:id===guest,front:1,side:0,act:'idle',time:seed,phase:0,effort:0,run:0}
     const actor={id,look,role,sprite,foot,sheet,pose,draw:role==='dog'?drawSpaniel:drawFigure,
       seed,frame:-1,cycle,ax:Infinity,az:Infinity,dir:0}
     actors.set(id,actor)
@@ -155,7 +155,9 @@ export function createPeople(ctx,scene,camera) {
     const weapon=actor.weapon||'longsword'
     if(idle&&v===0)pose.run=pose.effort=0
     const frame=idle&&reduce?-2:Math.floor((t+o.seed)*(idle?12:(reduce?16:30)))
-    if(o.frame===frame && dir===o.dir && pose.act===act && pose.weapon===weapon&&pose.reduce===reduce)return
+    const relic=id===local?view.relic:id===guest?view.partnerRelic:0
+    if(o.frame===frame&&pose.relic===relic && dir===o.dir && pose.act===act && pose.weapon===weapon&&pose.reduce===reduce)return
+    pose.relic=relic
     o.frame=frame;o.dir=dir
     const time=t+o.seed
     pose.time=reduce?o.seed:time

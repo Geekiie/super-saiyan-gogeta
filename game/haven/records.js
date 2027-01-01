@@ -55,7 +55,8 @@ function verify(timing, chart, {info, rules}, replay) {
   }
   const judge = timing.replayJudge(chart, {
     ...info, ...rules, time:replay.time, finished:true, inputs:replay.inputs,
-    ...(replay.arts!==undefined?{arts:replay.arts}:{})
+    ...(replay.arts!==undefined?{arts:replay.arts}:{}),
+    ...(replay.relic!==undefined?{relic:replay.relic}:{})
   })
   return {stats:judge.stats, replay:judge.replay()}
 }

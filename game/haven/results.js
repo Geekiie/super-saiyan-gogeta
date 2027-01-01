@@ -321,7 +321,10 @@ const template = `<article role="dialog" aria-modal="true" aria-labelledby="titl
     </section>
   </div>
   <div class="impact">${impact.map(([id,name]) => `<div><label>${name}</label><b id="${id}"></b></div>`).join('')}</div>
-  <aside id="art-report" hidden></aside>
+  <div class="haul">
+    <aside id="relic-report" role="status" hidden><canvas aria-hidden="true"></canvas><b></b></aside>
+    <aside id="art-report" hidden></aside>
+  </div>
   <aside id="trial" hidden>
     <div><label id="goal"></label><b id="vital"></b></div>
     <div><label>Hob</label><span id="coaching"></span></div>
@@ -469,7 +472,15 @@ tr[aria-hidden=true] td { border-color:transparent }
 .impact div:nth-child(2) { flex:1.43 }
 .impact label { font-size:.76em }
 .impact b { display:block; font-size:1.22em; margin-top:.12em }
+.haul { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; column-gap:1.4em }
+#relic-report:not([hidden]) { display:flex; align-items:center; gap:.55em; font-size:.96em; margin-top:.25em }
+#relic-report canvas { width:2.2em; height:2.2em; image-rendering:pixelated }
 #art-report { color:var(--aqua); text-align:center; font-size:.93em; padding:.54em 0 0 }
+@media(max-height:605px) and (min-width:641px) {
+  #relic-report:not([hidden]) { margin-top:.12em }
+  #relic-report canvas { width:1.7em; height:1.7em }
+  .haul { column-gap:.95em }
+}
 footer { display:flex; align-items:center; justify-content:flex-end; margin-top:1.3em; gap:.75em }
 button {
   font:700 1em Barlow,sans-serif; letter-spacing:.02em; color:#f8e4ba; background:#111e30;
@@ -775,7 +786,19 @@ export function createResults(ctx, parent, actions) {
     set('credit',line)
     get('credit').title = line
   }
-  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal,arts}) {
+  function displayLoot({loot,relic}){
+    const badge=get('relic-report')
+    const art=ctx.modules?.['haven/relics.js'],id=loot||relic
+    const item=art?.relics[id]
+    badge.hidden=!item
+    if(!item)return
+    art.drawRelic(badge.querySelector('canvas'),id)
+    badge.querySelector('b').textContent=(loot?'Found ':'Equipped ')+item.name
+    badge.style.color=item.hue
+    badge.title=loot?'Press K in Dunlin to equip this relic.':item.description
+  }
+  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal,arts,loot,relic}) {
+    displayLoot({loot,relic})
     eventsToInspect = events
     article.classList.remove('inspected')
     read(false)
@@ -848,5 +871,5 @@ export function createResults(ctx, parent, actions) {
     buttons().at(-1)?.focus({preventScroll:true})
   }
   function hide() { host.hidden = true; eventsToInspect = entries = null }
-  return {show, buttons, duet(result) { if (!host.hidden) duet(result) }, hide, dispose() { hide(); host.remove() }}
+  return {show, displayLoot, buttons, duet(result) { if (!host.hidden) duet(result) }, hide, dispose() { hide(); host.remove() }}
 }

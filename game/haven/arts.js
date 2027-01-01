@@ -60,9 +60,9 @@ export function createArts(ctx,root,s,claims,bell){
   const editable=()=>['dunlin','mill','tavern'].includes(s.journey?.zone)
   let owner
   const book=modules['haven/artsBook.js'].createArtsBook(ctx,root,{
-    ...controls,save:async mask=>{
+    ...controls,save:async (mask,relic)=>{
       if(owner!==s.activeKeeper?.id||!editable()||state.paused)throw Error('Return to Dunlin and reopen Arts.')
-      await claims.equip(mask)
+      await claims.equip(mask,relic)
     }
   })
   function open(){
@@ -70,7 +70,7 @@ export function createArts(ctx,root,s,claims,bell){
     const {skillPoints:points,name}=claims.progress
     owner=s.activeKeeper?.id
     width=s.phase==='ready'&&s.selected?.keys===5?5:4
-    book.open({mask:claims.arts,points,name,editable:editable(),
+    book.open({mask:claims.arts,relic:claims.relic,owned:claims.owned,points,name,editable:editable(),
       bindingsHelp:width===5?'Editing 5K shortcuts. The center bell uses its own key.':
         'Editing 4K shortcuts. Choose 5K at the Bellhart to adjust its keys separately.'})
   }

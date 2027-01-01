@@ -6,6 +6,7 @@ const messages = {
   invalid_attempt:'This duel expired or another duel started on your account.',
   invalid_chart:'The server has a different arrangement. Check for an update.',
   invalid_arts:'Your keeper’s arts changed. Check the register and try again.',
+  invalid_relic:'That relic isn’t available. Check your rescues and reopen the book.',
   rank_required:'Pass All Hands in the Knotted Oar to unlock the center bell.',
   invalid_replay:'The server could not verify this performance.',
   unavailable:'Couldn’t confirm this duel. Check your codex after reconnecting.'
@@ -91,6 +92,12 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     try{mask=Number(localStorage.getItem(key))}catch{}
     shared.arts={name,key,mask}
   }
+  if(shared.relic?.name!==name){
+    const key='haven.relic.1.'+name
+    let id=0
+    try{id=Number(localStorage.getItem(key))}catch{}
+    shared.relic={name,key,id}
+  }
   if(shared.hunter?.name!==name)shared.hunter=guestHunter(name)
   if(skills && shared.scores?.name!==name){
     const key='haven.guest.marks.1.'+name
@@ -133,6 +140,10 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const chart = official(plan)
     if (!chart) return
     if(plan.arts&&!plan.trial)chart.arts=plan.arts
+    if(plan.relic&&!plan.trial){
+      if(!owned().includes(plan.relic)||plan.relic!==relic())return report('invalid_relic')
+      chart.relic=plan.relic
+    }
     // During an update, retain the previous claim binding strictly as
     // the expected account. The Worker still checks the HttpOnly session
     // on both requests. Never downgrade this attempt to a guest clear.
@@ -141,7 +152,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
       if(chart.keys===5&&shared.hunter.entry?.rank!=='F')return report('rank_required')
-      shared.attempt = {chart:plan.chart,arts:chart.arts,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
+      shared.attempt = {chart:plan.chart,arts:chart.arts,relic:chart.relic,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
       return
     }
     if (!keeper?.id) return report('character_required')
@@ -164,7 +175,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     shared.attempt = null
     run.finishing = true
     if (run.guest) {
-      if(run.arts!==replay.arts)return
+      if(run.arts!==replay.arts||run.relic!==replay.relic)return
       const prior = run.guest.entry
       if(result.trial){
         if(!oar.assessment(result.stats).passed)return
@@ -180,7 +191,10 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       run.guest.entry = next
       try { localStorage.setItem(run.guest.key,JSON.stringify(next)) }
       catch { shared.owner?.notice?.('Guest codex updated for this visit. Device storage is unavailable.') }
-      if(!prior?.clears&&next.clears)shared.owner?.notice?.('1 skill point earned · Press K in Dunlin to equip an art')
+      if(!prior?.clears&&next.clears){
+        result.loot=enemyIds.indexOf(entry.id)
+        shared.owner?.notice?.('1 skill point earned · Press K in Dunlin to equip arts and relics')
+      }
       if(skills && run.scores){
         const mark=skills.measure(run.chart,result.stats,result.events)
         if(mark){
@@ -209,8 +223,10 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
         shared.confirmed = data.character
         shared.owner.confirmed?.(data.character)
         if (entry && !run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
-            data.character.enemies?.[entry.id]?.clears === 1)
+            data.character.enemies?.[entry.id]?.clears === 1) {
+          result.loot=enemyIds.indexOf(entry.id)
           shared.owner.notice?.(entry.name.replace(/^The /,'')+' entered in your codex · 1 skill point earned')
+        }
       }
       // Updating the optional register must not defer the next song's start.
       shared.owner?.passport?.refresh?.()
@@ -250,21 +266,37 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const mask=keeper?.arts??(privateBook()?0:shared.arts.mask)
     return validMask(mask,keeper?.skillPoints??progress().skillPoints)?mask:0
   }
-  async function equip(mask){
+  const enemyIds=[null,'bellhart','windray','dredger']
+  function owned(){
+    const enemies=progress().enemies
+    return [1,2,3].filter(i=>enemies[enemyIds[i]]?.clears>0)
+  }
+  function relic(){
+    const id=registered()?.relic??(privateBook()?0:shared.relic.id)
+    return owned().includes(id)?id:0
+  }
+  async function equip(mask,id=relic()){
     if(shared.owner!==owner||passport?.restoring)throw Error('Wait for your keeper to return.')
     if(!validMask(mask,progress().skillPoints))throw Error('Earn a point by clearing a new creature.')
+    if(id!==0&&!owned().includes(id))throw Error(messages.invalid_relic)
     if(!privateBook()){
       shared.arts.mask=mask
-      try{localStorage.setItem(shared.arts.key,String(mask))}
-      catch{notice?.('Arts equipped for this visit only. Device storage is unavailable.')}
+      shared.relic.id=id
+      try{
+        localStorage.setItem(shared.arts.key,String(mask))
+        localStorage.setItem(shared.relic.key,String(id))
+      }catch{notice?.('Equipment saved for this visit only. Device storage is unavailable.')}
       return
     }
-    const accountId=passport.account.id,id=registered()?.id
-    if(!id)throw Error('Create a keeper before assigning points.')
-    const data=await schedule(()=>submit('arts',{accountId,arts:mask}))
+    const accountId=passport.account.id,person=registered()?.id
+    if(!person)throw Error('Create a keeper before assigning points.')
+    const artChanged=arts()!==mask,relicChanged=relic()!==id
+    if(!artChanged&&!relicChanged)return
+    const body={accountId,...(artChanged&&{arts:mask}),...(relicChanged&&{relic:id})}
+    const data=await schedule(()=>submit(artChanged?'arts':'relic',body))
     const keeper=data.character
-    if(!keeper||keeper.id!==id||passport?.account?.id!==accountId||registered()?.id!==id||
-        shared.owner!==owner||keeper.revision<registered().revision||(keeper.arts??0)!==mask){
+    if(!keeper||keeper.id!==person||passport?.account?.id!==accountId||registered()?.id!==person||
+        shared.owner!==owner||keeper.revision<registered().revision||(keeper.arts??0)!==mask||(keeper.relic??0)!==id){
       passport?.refresh?.()
       throw Error(messages[data.error]??'The keeper changed. Reopen Arts and try again.')
     }
@@ -274,6 +306,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   }
   return {start,finish,remember,get progress(){return progress()},dispose,
     equip,get arts(){return arts()},
+    get relic(){return relic()},get owned(){return owned()},
     get restoring(){return !!passport?.restoring},
     get hunter(){return passport?.restoring?null:privateBook()?registered()?.hunter:shared.hunter.entry},
     get marks(){return passport?.restoring?[]:(privateBook()?registered()?.marks:shared.scores?.marks)??[]}}

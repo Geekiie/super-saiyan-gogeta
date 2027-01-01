@@ -1,5 +1,6 @@
 // npm run haven, then node tools/haven/fiveWalk.js. Only disposable local
-// guest saves are seeded. Use the running browser audio clocks and Workers.
+// guest saves are seeded. With --public <revision>, start with empty books,
+// play the opening duel and earn Hunter rank F through the tavern trial.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -7,20 +8,28 @@ import {chart} from '../../game/haven/bellhart.js'
 import {arrangeFive} from '../../game/haven/bellhartFive.js'
 import {arrange} from '../../game/haven/quantum.js'
 import {replayJudge} from '../../game/haven/timing.js'
-import {read} from './duetWalk.js'
+import {read,walk} from './duetWalk.js'
+import {goBoard,observeOar,playOar} from './oarWalk.js'
+import {chart as trial} from '../../game/haven/oar.js'
 
-assert.equal(process.argv.length,2,'This test only runs on localhost.')
-const base='http://127.0.0.1:'+Number(process.env.PORT||5173)+'/'
+const [mode,revision,...rest]=process.argv.slice(2)
+const live=mode==='--public'
+assert.ok(process.argv.length===2||live&&/^[0-9a-f]{7,40}$/.test(revision??'')&&!rest.length,
+  'Expected no arguments or --public <revision prefix>')
+const base=live?'https://geekiie.github.io/super-saiyan-gogeta/':'http://127.0.0.1:'+Number(process.env.PORT||5173)+'/'
 const response=await fetch(base+'manifest.json?'+Date.now(),{redirect:'error',signal:AbortSignal.timeout(15000)})
 assert.ok(response.ok)
 const manifest=await response.json()
-assert.ok(manifest.files['haven/bellhartFive.js'])
-const dir='output/playwright/haven/five/local'
+assert.ok(!live||manifest.revision.startsWith(revision),'Unexpected revision '+manifest.revision)
+for(const file of ['bellhartFive.js','oar.js','music/oar.json'])assert.ok(manifest.files['haven/'+file])
+const outside=live?/^(?!wss:\/\/super-saiyan-gogeta-(?:rooms|battle)\.ratom-us\.workers\.dev\/)/:
+  /^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/
+const dir='output/playwright/haven/five/'+(live?manifest.revision.slice(0,10):'local')
 await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows']})
-const report={revision:manifest.revision,fixture:'One Bellhart clear each. Only the host has rank F.',errors:[]}
+const report={revision:manifest.revision,live,fixture:live?null:'One Bellhart clear each. Only the host has rank F.',errors:[]}
 const seats=[]
 const both=fn=>Promise.all(seats.map(fn))
 const shot=({page,keys},name)=>page.screenshot({path:dir+'/'+name+'-'+keys+'.png'})
@@ -28,12 +37,15 @@ const town='.rh-town[data-zone=dunlin][data-partner=yes]'
 const book='dialog.rh-arts[open]',rack='.rh-arts-hud:not([hidden])',fifth='#rh-fifth'
 const at=(page,ms)=>page.waitForFunction(t=>window.take.elapsed()>=t,ms,{timeout:69000})
 
-function fixture({name,keys,duration}){
+function fixture({name,keys}){
   if(location.hostname!=='127.0.0.1')return
   const best={score:1000000,accuracy:1,fullCombo:true}
   localStorage.setItem('haven.guest.codex.1.'+name,JSON.stringify({seen:true,clears:1,mastery:'SS+',
     fullComboClear:true,best:{...best,weapon:'longsword'}}))
   if(keys===5)localStorage.setItem('haven.guest.hunter.1.'+name,JSON.stringify({...best,rank:'F'}))
+}
+
+function listen(duration){
   const take=window.take={count:0}
   const start=AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start=function(...args){
@@ -79,13 +91,16 @@ async function open(code){
   const seat={page,edges:[],sockets:[],received:[],longest:0,...(code?
     {name:'Piper',keys:4,weapon:'hammer',slot:3}:{name:'Wren',keys:5,weapon:'longsword',slot:0})}
   seats.push(seat)
-  page.on('pageerror',e=>report.errors.push(e.message))
+  page.on('pageerror',e=>{
+    report.errors.push(e.stack??e.message)
+    console.error('Guest',seat.keys,'runtime error',e.stack??e.message)
+  })
   page.on('console',m=>{
     if(m.type()==='error'||/could not decode|webgl.*(?:invalid|lost)|sound output unavailable/i.test(m.text()))
       report.errors.push(m.text().slice(0,300))
   })
   await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort())
-  await page.routeWebSocket(/^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/,ws=>{
+  await page.routeWebSocket(outside,ws=>{
     report.errors.push('Unexpected socket')
     ws.close()
   })
@@ -94,8 +109,10 @@ async function open(code){
     for(const [event,sent] of [['framesent',true],['framereceived',false]])
       ws.on(event,({payload})=>packet(seat,sent,payload))
   })
-  await page.addInitScript(fixture,{name:seat.name,keys:seat.keys,duration:chart.duration})
-  await page.goto(base+'?localRooms')
+  if(!live)await page.addInitScript(fixture,{name:seat.name,keys:seat.keys})
+  if(live&&!code)await observeOar(page)
+  await page.addInitScript(listen,chart.duration)
+  await page.goto(base+(live?'?proof='+manifest.revision:'?localRooms'))
   await page.fill('#nickname',seat.name)
   if(code){
     await page.click('#join')
@@ -112,7 +129,7 @@ async function open(code){
 async function configure(seat){
   const {page,slot,weapon,keys}=seat
   await page.waitForSelector(town)
-  await page.waitForFunction(()=>!document.querySelector('.rh-passport')||
+  if(!live)await page.waitForFunction(()=>!document.querySelector('.rh-passport')||
     document.querySelector('#rh-passport').textContent==='Sign in')
   await page.keyboard.press('k')
   await page.waitForSelector(book+' .ka-points[data-total="1"][data-free="1"]')
@@ -144,7 +161,7 @@ async function configure(seat){
 
 // The same physical Space key plays the melody on one client and modifies
 // a technique on the other. Browser timestamps are left untouched.
-function play({notes,keys}){
+function play({notes,keys,unarmed}){
   const events=[]
   function press(time,code,key,end=time+50,shift=false){
     events.push([time,code,key,true,shift],[end,code,key,false,shift])
@@ -153,10 +170,10 @@ function play({notes,keys}){
     const key=(keys===5?'df jk':'dfjk')[lane]
     press(time,key===' '?'Space':'Key'+key.toUpperCase(),key,end)
   }
-  if(keys===5){
+  if(!unarmed&&keys===5){
     press(920,'ShiftLeft','Shift',1240,true)
     press(1080,'KeyZ','Z',1140,true)
-  }else{
+  }else if(!unarmed){
     press(10800,'Space',' ',11100)
     press(10900,'Slash','/')
   }
@@ -175,7 +192,7 @@ function play({notes,keys}){
 
 async function perform(seat){
   const {page,keys,weapon,slot}=seat
-  await page.waitForFunction(()=>window.take.count===1,null,{timeout:60000})
+  await page.waitForFunction(n=>window.take.count===n,live?2:1,{timeout:60000})
   const shape=seat.ready.chart
   assert.equal(shape.keys,keys)
   assert.equal(shape.id,chart.id)
@@ -253,7 +270,8 @@ async function verify(seat){
         db.close()
       }
     }))
-    assert.deepEqual(saved,[replay])
+    assert.deepEqual(saved.filter(r=>r.keys===5),[replay])
+    if(live)assert.deepEqual(saved.filter(r=>r.keys===4),[seat.original])
   }
   return {keys,weapon:part.weapon,score:stats.score,misses:stats.misses,accuracy:stats.accuracy,
     counts,casts:judge.casts,packetsMaxBytes:longest,edges:edges.length,shared:verdict.synchronized}
@@ -271,12 +289,79 @@ async function back(seat,code){
   await page.keyboard.press('Escape')
 }
 
+async function earnPoints(a,b){
+  await both(async({page})=>{
+    await page.waitForSelector(town)
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>
+      /^haven\.(guest\.(codex|hunter)|arts)\./.test(k))),[])
+    await page.click('#rh-return')
+    await page.waitForSelector(fifth)
+    assert.ok(await page.isDisabled(fifth))
+    await page.click('[data-weapon=longsword]')
+  })
+  await a.page.click('#rh-start')
+  await b.page.locator('#rh-start span').filter({hasText:'Join duet'}).waitFor({timeout:60000})
+  await b.page.click('#rh-start')
+  report.opening=await both(async seat=>{
+    const {page}=seat
+    await page.waitForFunction(()=>window.take.count===1,null,{timeout:60000})
+    assert.equal(seat.ready.chart.keys,4)
+    assert.equal(seat.ready.arts,undefined)
+    await page.evaluate(play,{notes:chart.notes,keys:4,unarmed:true})
+    await page.locator('.rh-root #duet.verified').waitFor({timeout:70000})
+    await shot(seat,'first')
+    const {submit,edges,verdict}=seat
+    assert.ok(verdict.victory&&verdict.verified)
+    assert.equal(submit.total,edges.length)
+    assert.equal(submit.meta.arts,undefined)
+    const replay=seat.original={...submit.meta,inputs:edges.map(e=>decode(e,4))}
+    const {stats}=replayJudge(chart,replay)
+    assert.equal(stats.score,verdict.personal.score)
+    assert.ok(stats.accuracy>.95&&stats.hp>0&&stats.stamina===0)
+    await page.click('.rh-root #back')
+    await page.waitForSelector('#rh-best')
+    await page.click('#rh-explore')
+    await page.waitForSelector(town)
+    Object.assign(seat,{ready:null,submit:null,start:null,verdict:null,received:[],edges:[]})
+    return {score:stats.score,shared:verdict.synchronized}
+  })
+  console.log('Two fresh guests earned their first point in a four-key duet',report.opening)
+}
+
+async function earnRank(seat){
+  const {page,name}=seat
+  await walk(page,'x',-6.4)
+  await walk(page,'z',9)
+  await goBoard(page)
+  await page.click('.rh-choices [data-choice=trial]')
+  await page.waitForSelector('.rh-choices [data-choice=four]')
+  assert.equal(await page.locator('.rh-choices [data-choice=five]').count(),0)
+  await page.click('.rh-choices [data-choice=four]')
+  await playOar(page,trial)
+  await page.locator('.rh-root #retry').waitFor({timeout:59000})
+  assert.equal(await page.textContent('.rh-root #outcome'),'Rank F · Trial passed')
+  await shot(seat,'hunter')
+  report.hunter=await page.evaluate(name=>JSON.parse(localStorage.getItem('haven.guest.hunter.1.'+name)),name)
+  assert.equal(report.hunter?.rank,'F')
+  await page.click('.rh-root #back')
+  await page.waitForSelector('.rh-town[data-zone=tavern]')
+  await walk(page,'z',3.8)
+  await page.waitForSelector('.rh-town[data-near=exit]')
+  await page.keyboard.press('e')
+  await page.waitForSelector(town)
+  console.log('Host earned rank F at the Knotted Oar',report.hunter)
+}
+
 try{
   const a=await open()
   const code=await a.page.textContent('#copy strong')
-  assert.match(code,/^[A-Z0-9]{6}$/)
+  assert.match(code,/^[A-Z0-9]{6}$/i)
   const b=await open(code)
   await a.page.click('#haven-world')
+  if(live){
+    await earnPoints(a,b)
+    await earnRank(a)
+  }
   await both(configure)
   console.log('Rank gate and independent lane bindings verified')
   await a.page.click('#rh-start')
@@ -296,17 +381,21 @@ try{
   for(const seat of seats)assert.equal(seat.verdict.synchronized,shared.size)
   console.log('Independent replays, all strikes and duet verdicts verified',report.players)
   await both(seat=>back(seat,code))
-  // A 5K best should only be offered on the correct key count.
+  // The local fixture has no 4K best. The public opening earned a separate
+  // one, without a Shift modifier or a technique activation.
   const page=a.page
   await page.click('#rh-return')
   if(await page.getAttribute(fifth,'aria-pressed')!=='true')await page.click(fifth)
   await page.waitForSelector('#rh-best')
   await page.click(fifth)
-  await page.waitForTimeout(400)
-  assert.ok(await page.isHidden('#rh-best'))
+  if(live)await page.waitForSelector('#rh-best')
+  else{
+    await page.waitForTimeout(400)
+    assert.ok(await page.isHidden('#rh-best'))
+  }
   await page.click(fifth)
   await page.click('#rh-best')
-  await page.waitForFunction(()=>window.take.count===2)
+  await page.waitForFunction(n=>window.take.count===n,live?3:2)
   await at(page,2900)
   await page.waitForSelector(rack+'[data-active="0"][data-uses="1"]')
   assert.equal(await page.textContent(rack+' .ra-chords > kbd'),'L Shift')

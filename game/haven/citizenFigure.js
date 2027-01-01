@@ -465,6 +465,7 @@ export function drawFigure(brush,pose){
   if(handInFront)arm(brush,pose,1,artist)
   if(f>=-.5||keeper)arm(brush,pose,-1,artist)
   collar(brush,pose)
+  if(keeper&&pose.relic&&f>=0)pose.clasp(brush,pose.relic,sx+round(3*s)+3,sy+2)
   portrait.drawHead(brush,pose)
   if(keeper&&!kitBehind)ribbons(brush,pose)
 }

@@ -16,10 +16,10 @@ const reply = (body, status = 200) => Response.json(body, {
 const error = (code, status = 400) => reply({error:code}, status)
 const fields = {
   view:['accountId'], create:['accountId','name','look'], look:['accountId','look'],
-  arts:['accountId','arts'],
+  arts:['accountId','arts','relic'], relic:['accountId','relic'],
   start:['accountId','chart'], finish:['accountId','attempt','replay']
 }
-const descriptor = ['id','version','keys','duration','weapon','seed','algorithmVersion','arts']
+const descriptor = ['id','version','keys','duration','weapon','seed','algorithmVersion','arts','relic']
 const replayFields = [
   'version','commitMs','graceMs','chartId','chartVersion','keys','staminaRatio','chartChecksum',
   'weapon','practice','seed','generatorVersion','modifiers','finished','time'
@@ -43,10 +43,21 @@ const validLoadout = mask => mask===undefined || (mask!==0 && canEquip(mask))
 const validChartArts = chart => validLoadout(chart?.arts) &&
   (chart?.id!==trial.id || chart.arts===undefined)
 
+// The first-clear ledger grants each relic once, including prior rescues.
+// Neither a codex sighting nor a point earned elsewhere establishes ownership.
+const relicSources = [null,'bellhart','windray','dredger']
+const validRelic = relic => Number.isInteger(relic) && relic>0 && relic<relicSources.length
+const validChartRelic = chart => chart?.relic===undefined ||
+  (chart.id!==trial.id && validRelic(chart.relic))
+function ownsRelic(sql,relic) {
+  return validRelic(relic) &&
+    sql.exec('SELECT 1 FROM first_clears WHERE enemy=?',relicSources[relic]).toArray().length===1
+}
+
 // Resolve the exact edition twice. A keeper may install a different build
 // between the start and finish of a duel. Never default to the opening score.
 function resolveAttempt(chart) {
-  if (!only(chart,descriptor) || !validChartArts(chart)) return
+  if (!only(chart,descriptor) || !validChartArts(chart) || !validChartRelic(chart)) return
   if (chart.id === trial.id) {
     // Only the board's fixed four-key score can confer rank. In particular,
     // the fifth-hook exercise and seeded weapon arrangements never qualify.
@@ -58,7 +69,7 @@ function resolveAttempt(chart) {
   }
   const entry = encounter(chart.id,chart.version)
   const chosen = entry && selection(chart,entry)
-  if (chosen) return {entry,part:{id:entry.id,version:entry.version,...chosen},arts:chart.arts}
+  if (chosen) return {entry,part:{id:entry.id,version:entry.version,...chosen},arts:chart.arts,relic:chart.relic}
 }
 
 async function boundedJson(request, limit) {
@@ -101,7 +112,10 @@ export async function handleCharacter(request, env, identity) {
   if ((action === 'look' || Object.hasOwn(body,'look')) && !validLook(body.look))
     return error('invalid_look')
   if (action === 'arts' && !canEquip(body.arts)) return error('invalid_arts')
+  if ((action === 'relic' || Object.hasOwn(body,'relic')) && body.relic!==0 && !validRelic(body.relic))
+    return error('invalid_relic')
   if (action === 'start' && !validChartArts(body.chart)) return error('invalid_arts')
+  if (action === 'start' && !validChartRelic(body.chart)) return error('invalid_relic')
   if (action === 'start' && !resolveAttempt(body.chart)) return error('invalid_chart')
   if (action === 'finish') {
     if (typeof body.attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(body.attempt))
@@ -118,7 +132,8 @@ export async function handleCharacter(request, env, identity) {
 // Check before forwarding, even for retries. Avoid nonfinite values being
 // silently converted to null when crossing the Durable Object boundary.
 function validShape(record) {
-  return only(record,[...replayFields,'windows','inputs','arts']) && validLoadout(record.arts) &&
+  return only(record,[...replayFields,'windows','inputs','arts','relic']) && validLoadout(record.arts) &&
+    (record.relic===undefined || validRelic(record.relic)) &&
     replayFields.every(k => record[k] === null || Number.isFinite(record[k]) ||
       typeof record[k] === 'string' || typeof record[k] === 'boolean') &&
     only(record.windows,windowFields) && windowFields.every(k => Number.isFinite(record.windows[k])) &&
@@ -129,10 +144,11 @@ function validShape(record) {
 // Enforce the shipped rules and a physical down/up edge sequence. The
 // replay engine independently checks chart identity, input ordering and
 // lane bounds. This verifies a journal, not the identity of the performer.
-function verify(chart, replay, elapsed, arts) {
+function verify(chart, replay, elapsed, {arts,relic}) {
   const expected = {...chartInfo(chart),...defaultRules}
   const horizon = elapsed + clockAllowance
-  if (replay.arts !== arts || !windowFields.every(k => replay.windows[k] === defaultRules.windows[k]) ||
+  if (replay.arts !== arts || replay.relic !== relic ||
+      !windowFields.every(k => replay.windows[k] === defaultRules.windows[k]) ||
       !Object.keys(expected).every(k => k === 'windows' || replay[k] === expected[k]) ||
       replay.finished !== true || !Number.isFinite(replay.time) ||
       replay.time < chart.duration || replay.time > Math.max(chart.duration,horizon)) return
@@ -180,6 +196,8 @@ async function receipt(replay) {
   // part of the attempt even when the player never used it.
   const parts = [replayFields.map(k => replay[k]),windowFields.map(k => replay.windows[k]),replay.inputs]
   if (replay.arts!==undefined) parts.push(replay.arts)
+  // An arts mask and a relic ID can have the same number.
+  if (replay.relic!==undefined) parts.push(['relic',replay.relic])
   const data = JSON.stringify(parts)
   const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
@@ -192,7 +210,7 @@ export class HavenCharacter extends DurableObject {
     ctx.blockConcurrencyWhile(async () => ctx.storage.transactionSync(() => {
       this.sql.exec('CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY)')
       const {version} = this.sql.exec('SELECT COALESCE(MAX(version),0) AS version FROM schema_versions').one()
-      if (version > 6) throw Error('Unsupported keeper schema')
+      if (version > 7) throw Error('Unsupported keeper schema')
       if (!version) this.sql.exec(`
         CREATE TABLE keeper (
           slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL, name TEXT NOT NULL,
@@ -238,6 +256,10 @@ export class HavenCharacter extends DurableObject {
         ALTER TABLE keeper ADD COLUMN arts INTEGER CHECK(arts BETWEEN 1 AND 14);
         INSERT INTO schema_versions VALUES(6)
       `)
+      if (version < 7) this.sql.exec(`
+        ALTER TABLE keeper ADD COLUMN relic INTEGER CHECK(relic BETWEEN 1 AND 3);
+        INSERT INTO schema_versions VALUES(7)
+      `)
     }))
   }
 
@@ -250,7 +272,7 @@ export class HavenCharacter extends DurableObject {
     // start or finish sees either the whole previous commit or none of it.
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now()
-      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints,look,hunter,arts FROM keeper').toArray()[0]
+      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints,look,hunter,arts,relic FROM keeper').toArray()[0]
       if (action === 'create') {
         if (keeper) return error('already_created',409)
         const id = crypto.randomUUID()
@@ -262,11 +284,17 @@ export class HavenCharacter extends DurableObject {
         keeper.look = body.look
         this.sql.exec('UPDATE keeper SET revision=?, look=?',++keeper.revision,keeper.look)
       }
-      if (action === 'arts') {
-        if (!canEquip(body.arts,keeper.skillPoints)) return error('invalid_arts')
-        if ((keeper.arts??0)!==body.arts) {
-          keeper.arts = body.arts || null
-          this.sql.exec('UPDATE keeper SET revision=?, arts=?',++keeper.revision,keeper.arts)
+      if (action === 'arts' || action === 'relic') {
+        // A combined book save has one revision. Older clients changing
+        // only their arts leave the equipped relic untouched.
+        const arts = body.arts ?? keeper.arts ?? 0
+        const relic = body.relic ?? keeper.relic ?? 0
+        if (!canEquip(arts,keeper.skillPoints)) return error('invalid_arts')
+        if (relic && !ownsRelic(this.sql,relic)) return error('invalid_relic')
+        if ((keeper.arts??0)!==arts || (keeper.relic??0)!==relic) {
+          keeper.arts = arts || null
+          keeper.relic = relic || null
+          this.sql.exec('UPDATE keeper SET revision=?, arts=?, relic=?',++keeper.revision,keeper.arts,keeper.relic)
         }
       }
       if (keeper.hunter === null) delete keeper.hunter
@@ -275,11 +303,13 @@ export class HavenCharacter extends DurableObject {
         // Only the fixed tavern trial opens the fifth lane. Check our own
         // record before retiring an older, still valid four-key attempt.
         if (body.chart.keys===5 && keeper.hunter?.rank!=='F') return error('rank_required',409)
-        // Legacy clients can always play without arts. Bind any equipped
+        // Legacy clients can always play without gear. Bind any equipped
         // loadout to this attempt before another tab can respecialize.
-        const {arts}=body.chart
+        const {arts,relic}=body.chart
         if (arts!==undefined && (arts!==keeper.arts || !canEquip(arts,keeper.skillPoints)))
           return error('invalid_arts')
+        if (relic!==undefined && (relic!==keeper.relic || !ownsRelic(this.sql,relic)))
+          return error('invalid_relic')
         // Starting a new duel retires the keeper's last unfinished attempt.
         this.sql.exec('DELETE FROM attempts WHERE finished IS NULL OR finished <= ?',now - retryWindow)
         const attempt = crypto.randomUUID()
@@ -306,7 +336,7 @@ export class HavenCharacter extends DurableObject {
           const chart = entry === trial ? trial : scoreFor(part)
           if (chart?.id !== entry.id || chart.version !== entry.version || chart.keys !== requested.keys)
             return error('invalid_chart',409)
-          const performance = verify(chart,body.replay,elapsed,resolved.arts)
+          const performance = verify(chart,body.replay,elapsed,resolved)
           if (!performance) return error('invalid_replay')
           const {stats} = performance
           if (chart === trial) {
@@ -340,6 +370,7 @@ export class HavenCharacter extends DurableObject {
       if (marks.length) keeper.marks = marks
       if (keeper.look === null) delete keeper.look
       if (keeper.arts === null) delete keeper.arts
+      if (keeper.relic === null) delete keeper.relic
       return reply({character:{...keeper,version:1,enemies}})
     })
   }

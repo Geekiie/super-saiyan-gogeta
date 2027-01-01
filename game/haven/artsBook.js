@@ -163,7 +163,7 @@ export function drawArt(canvas,slot){
 }
 
 // Four art seals encircle a copper fork above the Knotted Oar.
-function night(canvas){
+function night(canvas,pendant){
   const g=canvas.getContext('2d')
   let seed=704
   const roll=n=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)%n
@@ -203,6 +203,38 @@ function night(canvas){
     rect(54+roll(10),y,roll(10)+3,1,y<73?'ffdf9f':'ecbb7b')
     rect(61+roll(12),y,roll(6)+1,1,'fff5bb')
   }
+  if(pendant){
+    // A woven ribbon and brass bezel over the river. The socket is the
+    // width of the actual relic, so its facets stay on the same grid.
+    for(const sign of [-1,1])for(let y=39;y<79;y++){
+      const x=64+sign*(4+Math.floor((y-39)*.32))
+      for(let i=-6;i<=6;i++){
+        if(y>73+Math.abs(i))continue
+        const ink=Math.abs(i)===6?'211934':Math.abs(i)===4?'d4975c':
+          y<61?'53243d':i*sign<-1?'af3847':'822b43'
+        rect(x+i,y,1,1,ink)
+      }
+    }
+    for(const [r,c] of [[27,'111b30'],[26,'865435'],[25,'ffd187'],[24,'7b4f37'],
+      [23,'372735'],[22,'112838'],[19,'3f6b65'],[18,'163c47']])disk(64,33,r,c)
+    for(let i=0;i<28;i++){
+      const a=i*Math.PI/14
+      rect(64+21*Math.sin(a),33+21*Math.cos(a),1,1,'dea966')
+    }
+    for(const [x,y] of [[64,8],[89,33],[64,58],[39,33]]){
+      disk(x,y,4,'2d1e30');disk(x,y,3,'e6a15a');disk(x,y,2,'854635')
+      disk(x,y,1,'64bbae');rect(x,y-1,1,1,'fffcdb')
+    }
+    if(pendant.id)g.drawImage(pendant.icon,48,17)
+    else for(const sign of [-1,1])for(let i=-11;i<=11;i++){
+      const y=33+sign*(11-Math.abs(i))
+      rect(64+i,y,1,1,'598c88')
+      rect(64+i,y+sign*3,1,1,'437477')
+      if(Math.abs(i)<5)rect(64+i,33,1,1,'ffd999')
+      if(Math.abs(i)<7)rect(64,33+i,1,1,'ffd999')
+    }
+    return
+  }
   // Tall brass tuning fork in a ring of four enamel notes.
   for(const [radius,tone] of [[23,'101e2b'],[22,'ecb56f'],[21,'8f5c43'],[20,'19324a'],[18,'477976'],[17,'1c4654']])
     disk(64,31,radius,tone)
@@ -235,14 +267,18 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
   book.className='rh-arts'
   book.setAttribute('aria-labelledby','ka-title')
   const bindings=['Hold key',...cuts.map(c=>c.name)]
+  const {relics=[null],drawRelic}=ctx.modules['haven/relics.js']??{}
+  const finds=relics.slice(1)
   book.innerHTML=`<div class="ka-head">
     <h2 id="ka-title">Keeper Arts</h2>
-    <button class="ka-page">Arts</button><button class="ka-keys">Keys</button>
+    <button class="ka-page" data-leaf="arts">Arts</button>
+    ${finds.length?'<button class="ka-relics" data-leaf="relics">Relics</button>':''}
+    <button class="ka-keys" data-leaf="keys">Keys</button>
     <button class="ka-close" aria-label="Close Keeper Arts" title="Close (Esc)">×</button>
   </div>
   <div class="ka-scroll">
     <div class="ka-body">
-      <div class="ka-cover">
+      <div class="ka-cover ka-intro">
         <div class="ka-stamp"><canvas width="128" height="92" aria-label="A golden tuning fork above Dunlin at dusk"></canvas></div>
         <bdi class="ka-name"></bdi>
         <div class="ka-points"></div>
@@ -251,6 +287,15 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
         <p>Start with 100 SP. Recover 2 per second. Use one art every 10 seconds for 40 SP.</p>
         <p>Use arts in fights and duets. They affect the rescue, never your score.</p>
       </div>
+      <div class="ka-cover ka-satchel" hidden>
+        <div class="ka-stamp"><canvas width="128" height="92" aria-hidden="true"></canvas></div>
+        <span class="ka-worn" aria-live="polite"></span>
+        <div class="ka-count"></div>
+        <p class="ka-lore"></p>
+        <div class="ka-rule">In combat</div>
+        <p>Relics change how you fight without changing your score.</p>
+        <p>A Perfect Riposte always deals the base damage of a Perfect strike.</p>
+      </div>
       <div class="ka-leaf">
         <div class="ka-arts">
           <div class="ka-band"><span>Choose your arts</span><span>1 point each</span></div>
@@ -258,6 +303,16 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
             <canvas aria-hidden="true"></canvas>
             <span class="ka-ink"><span class="ka-note"><strong>${name}</strong><span class="ka-chord"></span></span>
               <span class="ka-effect">${effect}</span>
+            </span><span class="ka-check" aria-hidden="true"></span></button>`).join('')}
+        </div>
+        <div class="ka-collection" hidden>
+          <div class="ka-band"><span>Rescue relics</span><span>Wear one</span></div>
+          ${finds.map(({name,hue,description,enemy},i)=>`<button data-relic="${i+1}" style="--enamel:${hue}">
+            <canvas aria-hidden="true"></canvas>
+            <span class="ka-ink"><span class="ka-note"><strong>${name}</strong>
+              <span class="ka-origin">${enemy[0].toUpperCase()+enemy.slice(1)}</span></span>
+              <span class="ka-effect">${description}</span>
+              <span class="ka-state"></span>
             </span><span class="ka-check" aria-hidden="true"></span></button>`).join('')}
         </div>
         <div class="ka-bind">
@@ -280,27 +335,56 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
   const $=s=>book.querySelector(s)
   const icons=[...book.querySelectorAll('[data-art]')]
   const bindingRows=[...book.querySelectorAll('[data-binding]')]
-  const pages=[$('.ka-page'),$('.ka-keys')]
+  const pages=[...book.querySelectorAll('[data-leaf]')]
+  const treasures=[...book.querySelectorAll('[data-relic]')]
   const stamp=$('.ka-stamp canvas'),scroll=$('.ka-scroll'),pointsLabel=$('.ka-points')
   const status=$('.ka-status'),apply=$('#rh-arts-save'),undo=$('.ka-undo'),reset=$('.ka-reset')
   const labels={ShiftLeft:'L Shift',ShiftRight:'R Shift',Period:'Period',Slash:'Slash'}
   const legend=code=>labels[code]??ctx.modules['haven/settings.js'].legend(code)
-  let points,editable,draft,original,capture=-1,controls=false,disposed=false,pending=false,padMode=false,round=0
+  let points,editable,draft,original,capture=-1,page='arts',disposed=false,pending=false,padMode=false,round=0
+  let owned,originalRelic,relic,illustrated
+  const unchanged=()=>draft===original&&relic===originalRelic
   night(stamp)
   for(const [i,button] of icons.entries()){
     drawArt(button.querySelector('canvas'),i)
     button.onclick=()=>toggle(i)
   }
+  for(const [i,button] of treasures.entries()){
+    drawRelic(button.querySelector('canvas'),i+1)
+    button.onclick=()=>wear(i+1)
+  }
   function hint(){
-    if(pending)return 'Saving your arts…'
+    if(pending)return 'Saving your choices…'
     if(capture!==-1)return 'Press a new key or Esc to cancel.'
-    if(controls)return 'Keys save immediately on this device.'
-    if(!editable)return 'Return to Dunlin to change your arts.'
-    if(!points)return 'Try the Bellhart on Reedwake Causeway to earn your first point.'
-    return padMode?'A  Select   ·   X  Save   ·   Y  Keys   ·   B  Close':'↑ ↓  Move   ·   Enter  Select   ·   S  Save   ·   Esc  Close'
+    if(page==='keys')return 'Keys save immediately on this device.'
+    if(!editable)return 'Return to Dunlin to change your arts and relics.'
+    if(page==='arts'&&!points)return 'Try the Bellhart on Reedwake Causeway to earn your first point.'
+    if(page==='relics'&&!owned.size)return 'Start with the Bellhart on Reedwake Causeway.'
+    return padMode?'LB RB  Page   ·   A  Select   ·   X  Save   ·   B  Close':
+      '← →  Page   ·   ↑ ↓  Move   ·   Enter  Select   ·   S  Save   ·   Esc  Close'
+  }
+  function illustrate(){
+    $('.ka-count').textContent=owned.size+' of '+treasures.length+' collected'
+    $('.ka-worn').textContent=relic?relics[relic].name:'Empty ribbon'
+    $('.ka-lore').textContent=relic?relics[relic].lore:
+      'Each creature leaves a gift on your first personal clear. Relics cost no skill points.'
+    if(illustrated!==relic){
+      night($('.ka-satchel canvas'),{id:relic,icon:treasures[relic-1]?.querySelector('canvas')})
+      illustrated=relic
+    }
+    for(const [i,b] of treasures.entries()){
+      const active=relic===i+1,locked=!owned.has(i+1)
+      b.dataset.owned=String(!locked)
+      b.setAttribute('aria-pressed',active)
+      b.setAttribute('aria-disabled',locked||pending||!editable)
+      const state=originalRelic===i+1?'Equipped':'Selected'
+      b.querySelector('.ka-state').textContent=locked?'First clear required':active?
+        state+(editable?(padMode?' · A to remove':' · Choose again to remove'):''):'Collected'
+      b.querySelector('.ka-check').textContent=active?'✓':locked?'':'+'
+    }
   }
   function render(message){
-    const free=points-popcount(draft),unchanged=original===draft
+    const free=points-popcount(draft),controls=page==='keys',inspecting=page==='relics'
     pointsLabel.textContent=points?free+' of '+points+(points===1?' point free':' points free'):'No skill points yet'
     pointsLabel.dataset.total=points
     pointsLabel.dataset.free=free
@@ -321,13 +405,18 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
       b.setAttribute('aria-pressed',listening)
       b.setAttribute('aria-label',bindings[i]+', '+(listening?'press a key to assign':current[i]+', change key'))
     }
-    for(const [i,b] of pages.entries())b.setAttribute('aria-pressed',!!i===controls)
-    $('.ka-arts').hidden=controls
+    for(const b of pages)b.setAttribute('aria-pressed',b.dataset.leaf===page)
+    $('.ka-intro').hidden=inspecting
+    $('.ka-satchel').hidden=!inspecting
+    $('.ka-collection').hidden=!inspecting
+    $('.ka-arts').hidden=page!=='arts'
     $('.ka-bind').hidden=!controls
-    undo.hidden=controls||unchanged
+    if(inspecting)illustrate()
+    undo.hidden=controls||unchanged()
     undo.disabled=pending
-    apply.disabled=pending||unchanged||!editable
-    apply.textContent=pending?'Saving…':'Save arts'
+    apply.disabled=pending||unchanged()||!editable
+    apply.textContent=pending?'Saving…':relic!==originalRelic&&draft!==original?'Save both':
+      relic!==originalRelic||inspecting&&unchanged()?'Save relic':'Save arts'
     apply.hidden=controls||!editable
     status.textContent=message||hint()
   }
@@ -337,15 +426,25 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     if(!(draft&(1<<i))&&popcount(draft)>=points)
       return render(points?'Remove another art to free a point.':null)
     draft^=1<<i
-    render(cuts[i].name+((draft&(1<<i))?' selected.':' removed.')+(draft===original?'':' Save to apply.'))
+    render(cuts[i].name+((draft&(1<<i))?' selected.':' removed.')+(unchanged()?'':' Save to apply.'))
+  }
+  function wear(id){
+    if(pending)return
+    if(!owned.has(id)){
+      const origin=treasures[id-1].querySelector('.ka-origin').textContent
+      return render('Earn a personal clear against the '+origin+' to collect this relic.')
+    }
+    if(!editable)return render()
+    relic=relic===id?0:id
+    render(relics[id].name+(relic?' selected.':' removed.')+(unchanged()?'':' Save to apply.'))
   }
   async function commit(){
-    if(!book.open||pending||draft===original||!editable)return
+    if(!book.open||pending||unchanged()||!editable)return
     pending=true
     const request=round
     render()
     try{
-      await save(draft)
+      await save(draft,relic)
       if(request===round)close()
     }catch(err){
       if(request!==round)return
@@ -357,12 +456,16 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     node.focus({preventScroll:true})
     node.scrollIntoView({block:'nearest'})
   }
-  function tab(other){
-    controls=other
+  function tab(leaf){
+    page=leaf
     capture=-1
     render()
     scroll.scrollTop=0
-    focus(controls?bindingRows[0]:icons[0])
+    focus(page==='keys'?bindingRows[0]:page==='relics'?treasures[relic?relic-1:0]:icons[0])
+  }
+  function flip(dir){
+    const index=pages.findIndex(b=>b.dataset.leaf===page)
+    tab(pages[(index+dir+pages.length)%pages.length].dataset.leaf)
   }
   function open(data){
     if(disposed||book.open)return
@@ -371,12 +474,14 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     editable=!!data.editable
     original=draft=(data.mask??0)&15
     if(popcount(draft)>points)original=draft=0
+    owned=new Set((data.owned??[]).filter(id=>Number.isInteger(id)&&relics[id]))
+    originalRelic=relic=owned.has(data.relic)?data.relic:0
     pending=false
     padMode=!!ctx.state?.gamepad
     $('.ka-name').textContent=data.name||'Keeper'
     $('.ka-help').textContent=data.bindingsHelp||'Hold the first key and tap an art. If Space plays a note, use Shift instead.'
     book.showModal()
-    tab(false)
+    tab('arts')
   }
   function close(){
     ++round
@@ -384,7 +489,7 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     if(book.open)book.close()
   }
   function move(delta){
-    const items=controls?[...bindingRows,reset]:icons
+    const items=page==='keys'?[...bindingRows,reset]:page==='relics'?treasures:icons
     const i=items.indexOf(document.activeElement)
     const index=i<0?(delta>0?0:items.length-1):(i+delta+items.length)%items.length
     focus(items[index])
@@ -402,10 +507,9 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     b.onblur=()=>{if(capture===i){capture=-1;render()}}
   }
   reset.onclick=()=>{capture=-1;resetKeys();render('Default keys restored.')}
-  undo.onclick=()=>{draft=original;render();focus(icons[0])}
+  undo.onclick=()=>{draft=original;relic=originalRelic;tab(page)}
   apply.onclick=commit
-  pages[0].onclick=()=>tab(false)
-  pages[1].onclick=()=>tab(true)
+  for(const b of pages)b.onclick=()=>tab(b.dataset.leaf)
   $('.ka-close').onclick=close
   book.oncancel=e=>{e.preventDefault();if(capture!==-1){capture=-1;render()}else close()}
   book.onkeydown=e=>{
@@ -418,7 +522,7 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
       else if(!e.repeat)assign(code)
     }else if(code==='Escape'||code==='KeyK'){if(!e.repeat)close()}
     else if(code==='ArrowUp'||code==='ArrowDown')move(code==='ArrowUp'?-1:1)
-    else if(code==='ArrowLeft'||code==='ArrowRight')tab(code==='ArrowRight')
+    else if(code==='ArrowLeft'||code==='ArrowRight')flip(code==='ArrowRight'?1:-1)
     else if(code==='KeyS'){if(!e.repeat)commit()}
     else if(code==='Enter'||code==='Space'){
       if(!e.repeat&&e.target.tagName==='BUTTON')e.target.click()
@@ -433,10 +537,11 @@ export function createArtsBook(ctx,root,{save,remap,resetKeys,keys,allowed}){
     if(fresh(1)){
       if(capture<0)return close()
       capture=-1;render()
-    }else if(fresh(3)||fresh(4)||fresh(5))tab(!controls)
+    }else if(fresh(3))tab(page==='keys'?'arts':'keys')
+    else if(fresh(4)||fresh(5))flip(fresh(5)?1:-1)
     else if(fresh(2))commit()
     else if(fresh(0)&&book.contains(document.activeElement))document.activeElement.click()
-    else if(fresh(14)||fresh(15))tab(fresh(15))
+    else if(fresh(14)||fresh(15))flip(fresh(15)?1:-1)
     else if(fresh(12)||fresh(13)||dir)move(fresh(12)?-1:fresh(13)?1:Math.sign(dir))
   }
   function dispose(){disposed=true;close();book.remove();style.remove()}

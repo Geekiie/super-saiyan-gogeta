@@ -26,6 +26,7 @@ function travel(socket,p,peer,msg,now,send) {
     if (!districts[zone].walkable(x,z)) return
     Object.assign(data,{x,z,yaw,speed,weapon})
     if(validLook(msg.look))data.look=msg.look
+    if(integer(msg.relic,1,3))data.relic=msg.relic
   }
   p.travelAt=Math.max(p.travelAt||0,now)+50
   socket.serializeAttachment(p)
@@ -172,6 +173,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
       send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon,
         ...(chosen?.keys === 5 && {keys:5}),
         ...(chosen?.arts && {arts:chosen.arts}),
+        ...(chosen?.relic && {relic:chosen.relic}),
         ...(!practice && { id:arrangement.id, version:arrangement.version }) })
     }
   }
@@ -179,7 +181,8 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     if (mine?.token !== token || !mine.challenge || mine.proof ||
         theirs?.challenge !== mine.challenge) return
     const shape = practiceShape(msg)
-    if (!shape || msg.arts !== undefined || typeof msg.proof !== 'string' || !/^[0-9a-f]{64}$/.test(msg.proof)) {
+    if (!shape || msg.arts !== undefined || msg.relic !== undefined || msg.chart?.relic !== undefined ||
+        typeof msg.proof !== 'string' || !/^[0-9a-f]{64}$/.test(msg.proof)) {
       return clearBoth('proof')
     }
     if (!theirs.proof) {
@@ -199,12 +202,14 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   const practice = msg.practice === 1
   // Bind each guest's own build at consent. Of four available techniques
   // at most three can be equipped. Guest unlocks confer no ranked credit.
-  const arts = msg.arts
-  if (msg.chart?.arts !== undefined || (arts !== undefined && (practice || !integer(arts,1,14))))
+  const {arts, relic} = msg
+  if (msg.chart?.arts !== undefined || msg.chart?.relic !== undefined ||
+      (arts !== undefined && (practice || !integer(arts,1,14))) ||
+      (relic !== undefined && (practice || !integer(relic,1,3))))
     return reject('chart')
   const song = !practice && encounter(msg.chart?.id, msg.chart?.version)
   const part = song && selection(msg.chart, song)
-  const chosen = part ? { id:song.id, version:song.version, ...part, ...(arts && {arts}) } : null
+  const chosen = part ? { id:song.id, version:song.version, ...part, ...(arts && {arts}), ...(relic && {relic}) } : null
   if (practice ? msg.chart !== undefined :
       msg.practice !== undefined || !chosen) return reject('chart')
   if (other?.world !== 'haven') return reject('offline')
