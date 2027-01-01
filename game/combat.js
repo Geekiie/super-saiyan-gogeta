@@ -78,6 +78,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   function empty() {
     if (!(performance.now()<v.nextWarning)) {
       toast('Low Ki · Let it recharge or switch to fists')
+      sound.play('empty')
       v.nextWarning=performance.now()+2300
     }
     v.held=false
@@ -95,12 +96,14 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     state.dead = v.dead = hp[self.slot] === 0
     state.frozen = state.dead || !!state.clash
     if (state.dead && !wasDead) {
+      sound.play('down')
       v.guard = v.wantGuard = false
       v.held = state.picker = false
       v.local = null
       v.queued = 0
       v.balls.length = 0
     } else if (wasDead && !state.dead && state.inRoom) {
+      sound.play('revive')
       movement.respawn()
       v.cooldown = .12
       v.hurt = Infinity
@@ -146,6 +149,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     const clash = state.clash
     if (!clash || (clash.next && key !== clash.next)) return
     send({type:'mash',key})
+    sound.play('mash')
     clash.next = key === 'a' ? 'd' : 'a'
     refresh()
   }
@@ -211,7 +215,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         if (!net.other || state.clash) return
         movement.shove(m.dx,m.dz,profiles[m.kind].force*(m.blocked ? .2 : 1),m.dy)
         v.hurt=0
-        sound.play('hurt')
+        sound.play(m.blocked?'blocked':'hurt',false,m.kind)
         break
       case 'clash':
         guard(false)
@@ -254,7 +258,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   }
   function impact(kind,point,remote,level=1) {
     energy.burst(point,colors[kind],kind,level)
-    sound.play(kind==='punch'?'hit':'explosion',remote,kind,level)
+    const blocked=remote?v.guard:v.remoteGuard
+    sound.play(kind==='punch'?(blocked?'blocked':'hit'):'explosion',remote,kind,level,point)
   }
   function hit(kind,p,point) {
     v.landed=0

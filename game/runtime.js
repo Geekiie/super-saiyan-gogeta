@@ -36,7 +36,7 @@ export function createRuntime(ctx) {
     const energy = modules['energy.js'].createEnergy(THREE, scene, camera, modules)
     const share = state.share ??= modules['share.js'].createShare(state, ctx.toast)
     screens = modules['hologram.js'].createHolograms(THREE, scene)
-    sound = modules['sound.js'].createSound(state)
+    sound = modules['sound.js'].createSound(state,sfx)
     const combat = modules['combat.js'].createCombat(ctx,movement,world.obstacles,energy,sound)
     controls = modules['controls.js'].createControls(ctx,movement,combat,sound)
     state.world ??= 'arena'
@@ -69,8 +69,8 @@ export function createRuntime(ctx) {
       battle.hurt=battle.landed=Infinity
       state.clash=null
       state.dead=state.targetLock=state.frozen=state.picker=battle.dead=false
-      sound.update(battle)
       state.world=destination
+      sound.update(battle)
       movement.respawn()
       if (destination!=='kart') exitKart()
       if (destination==='night') {
@@ -171,7 +171,7 @@ export function createRuntime(ctx) {
       screens.update(dt,t,share.screens)
       players.update(dt, t, state.self, view.other, !state.inRoom, view)
       energy.update(dt,t,view)
-      sound.update(view)
+      sound.update(view,dt)
       renderer.render(scene, camera)
     }
     return { frame, lock: movement.lock, dispose }
