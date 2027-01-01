@@ -3,8 +3,9 @@ export function createRuntime(ctx) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 400)
   scene.add(camera)
-  let movement, controls, sound, screens
+  let movement, controls, sound, screens, night
   function dispose() {
+    night?.dispose()
     controls?.dispose()
     screens?.dispose()
     sound?.dispose()
@@ -29,12 +30,45 @@ export function createRuntime(ctx) {
     movement = modules['movement.js'].createMovement({
       canvas, camera, obstacles: world.obstacles, self: state.self, settings: state.settings, state, onLockChange
     })
-    const energy = modules['energy.js'].createEnergy(THREE, scene, camera)
+    const energy = modules['energy.js'].createEnergy(THREE, scene, camera, modules)
     const share = state.share ??= modules['share.js'].createShare(state, ctx.toast)
     screens = modules['hologram.js'].createHolograms(THREE, scene)
     sound = modules['sound.js'].createSound(state)
     const combat = modules['combat.js'].createCombat(ctx,movement,world.obstacles,energy,sound)
     controls = modules['controls.js'].createControls(ctx,movement,combat,sound)
+    state.world ??= 'arena'
+    state.switchWorld = destination => {
+      if (!state.inRoom || destination===state.world) return
+      if (!state.channel.send({type:'world',world:destination})) {
+        ctx.toast('Connecting to the world server…')
+        return
+      }
+      state.paused=false
+      if (!state.gamepad) movement.lock()
+    }
+    function exitNight() {
+      night?.dispose()
+      night=null
+      state.nightInput=state.receiveNight=state.nightBoxes=null
+      state.shift=null
+    }
+    state.setWorld = destination => {
+      if (destination===state.world || !state.inRoom) return
+      combat.cancel()
+      const battle=state.battle
+      battle.local=battle.remote=battle.clash=battle.peer=null
+      battle.balls.length=0
+      battle.hurt=battle.landed=Infinity
+      state.clash=null
+      state.dead=state.targetLock=state.frozen=state.picker=battle.dead=false
+      sound.update(battle)
+      state.world=destination
+      movement.respawn()
+      if (destination==='night') {
+        Object.assign(state.self,{x:state.self.slot?1.25:-.85,z:10.65,yaw:-.22,pitch:0})
+      } else exitNight()
+      document.dispatchEvent(new Event('combatui'))
+    }
     // Keep legacy lobby packets within the original walking client's bounds.
     // The battle channel carries the actual altitude and flight speed.
     if (!state.walkSend) {
@@ -70,6 +104,20 @@ export function createRuntime(ctx) {
       camera.lookAt(focus)
     }
     function frame(dt, t) {
+      if (!state.inRoom && state.world==='night') {
+        exitNight()
+        state.world='arena'
+        state.frozen=false
+      }
+      if (state.world==='night') {
+        night ??= modules['night.js'].createNight(ctx,movement)
+        controls.update(dt)
+        movement.update(dt,t,true)
+        const view=combat.update(dt)
+        share.sync(net)
+        night.frame(dt,t,view.other)
+        return
+      }
       const aspect = innerWidth / innerHeight
       if (camera.aspect !== aspect) {
         camera.aspect = aspect

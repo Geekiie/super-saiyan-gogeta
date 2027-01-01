@@ -1,6 +1,5 @@
-// One dynamic batch for the ribbons, glows, arcs and hit sparks. All vertices
-// keep their depth, so e.g. the gate can hide a blast travelling behind it.
-export function createEnergy(T, scene, camera) {
+// Firing beams live in a solid world mesh. This batch handles charge and impact particles.
+export function createEnergy(T, scene, camera, modules = {}) {
   const { sin, cos, min, max, PI, hypot } = Math
   const { lerp, smoothstep } = T.MathUtils
   const white = new T.Color(0xffffff), tau = PI * 2
@@ -11,6 +10,7 @@ export function createEnergy(T, scene, camera) {
     ki: [0xff8c09, 0xffed46]
   }
   for (const key of Object.keys(palette)) palette[key] = palette[key].map(value => new T.Color(value))
+  const beams = modules['beamMesh.js']?.createBeamMesh(T,scene,camera,palette,beamRadius)
   const capacity = 65535
   const geometry = new T.BufferGeometry()
   const xyz = new T.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(T.DynamicDrawUsage)
@@ -33,15 +33,6 @@ export function createEnergy(T, scene, camera) {
     v.copy(point).applyMatrix4(camera.matrixWorldInverse)
     const depth = max(.04, -v.z)
     return { x: v.x / depth, y: v.y / depth, d: depth, depth:-v.z }
-  }
-
-  // Intersect the segment with the near plane before dividing by depth.
-  // A tip passing beside the viewer must never jump to the crosshair.
-  function clipNear(a,b) {
-    const k=(.16-a.depth)/(b.depth-a.depth)
-    a.x=lerp(a.x*a.d,b.x*b.d,k)/.16
-    a.y=lerp(a.y*a.d,b.y*b.d,k)/.16
-    a.d=.16
   }
 
   // x,y are camera coordinates divided by depth. Working in these units keeps
@@ -115,147 +106,27 @@ export function createEnergy(T, scene, camera) {
     }
   }
 
-  function stream(a,b,r,s,colors,kind) {
-    const [rim,light]=colors
-    const length=hypot(a.x-b.x,a.y-b.y)
-    if (length<.003) return
-    // The filament narrows towards the target. The outer, softer strokes
-    // sit behind the sharply inked coloured edge and the white-hot centre.
-    for (const [size,tint,opacity] of [
-      [2.3,rim,.12],[1.7,light,.24],[1.26,rim,.8],[1.1,light,1],[.74,white,1]
-    ]) {
-      line(a,b,r*size,s*size,tint,opacity)
-    }
-    const nx=(b.y-a.y)/length, ny=(a.x-b.x)/length
-    if (length<.09) return
-    const twist=kind==='galick' ? 15 : 11
-    for(let j=0;j<3;j++){
-      let prev=a
-      for(let i=0;i<=32;i++){
-        const k=i/32, size=lerp(r,s,k)
-        const phase=twist*k-time*14+tau*j/3
-        const noise=sin(i*6.87+j*9.3+Math.floor(time*21))*sin(i*11.71)
-        const offset=size*(sin(phase)*1.61+noise*(j<2?.1:.55))
-        const next={
-          x:lerp(a.x,b.x,k)+nx*offset, y:lerp(a.y,b.y,k)+ny*offset,
-          d:1/lerp(1/a.d,1/b.d,k)
-        }
-        if(i>0 && cos(phase)>-.1) {
-          const w=size*(j<2?.09:.054)
-          line(prev,next,w*2,w*1.65,rim,.81)
-          line(prev,next,w,w*.8,j<2?light:white)
-        }
-        prev=next
-      }
-    }
-    // Detached slivers race towards the target on either side of the spiral.
-    for (let j=0;j<16;j++) {
-      const k=(time*2.2+j*.383)%1
-      const offset=(j%2 ? 1 : -1)*(1.6+.65*cos(j*9.6))
-      const streak = u => ({
-        x:lerp(a.x,b.x,u)+nx*offset*lerp(r,s,u),
-        y:lerp(a.y,b.y,u)+ny*offset*lerp(r,s,u),
-        d:1/lerp(1/a.d,1/b.d,u)
-      })
-      line(streak(k),streak(max(0,k-.21)),.003*sin(k*PI),0,j%3?light:white,1,.18)
-    }
-  }
-
   function beamRadius(level) {
     return level >= 10 ? 3 : .45 + (level - 1) * 1.05 / 8
   }
 
-  // Stray current runs along both beams and forks out of the impact.
-  // Hold the small bends for a few frames while the main curve moves.
-  function lightning(a,b,r,colors,seed,pulse,branch) {
-    const dx=b.x-a.x,dy=b.y-a.y, span=hypot(dx,dy)
-    if(span<.012) return
-    const nx=-dy/span,ny=dx/span
-    const tick=Math.floor(time*19)+seed*42
-    let prev=a
-    for(let j=1;j<=12;j++) {
-      const k=j/12, arc=sin(PI*k)
-      const jitter=sin(tick*8.52+j*15.7)*cos(j*4.11+tick)
-      const bend=branch ? .29*sin(seed*4+time*8+k*6) : (seed%2?1:-1)*(1.48+.34*sin(k*11-time*19))
-      const offset=r*arc*(bend+.56*jitter)
-      const next={x:a.x+dx*k+nx*offset,y:a.y+dy*k+ny*offset,d:1/lerp(1/a.d,1/b.d,k)}
-      const w=r*(.026+.018*pulse)*(branch ? 1.12-k : .7+.3*arc)
-      line(prev,next,w*3,w*2,colors[0],.76)
-      line(prev,next,w*1.4,w,colors[1])
-      line(prev,next,w*.56,w*.4,white)
-      if(branch && j===5) {
-        const tip={x:next.x+dx*.22+nx*r*jitter,y:next.y+dy*.22+ny*r*jitter,d:next.d}
-        line(next,tip,w*1.7,0,colors[1],.95,.22)
-        line(next,tip,w*.6,0,white)
-      }
-      prev=next
-    }
-  }
-
-  function beam(user,action,local,clash) {
-    if (!user || !action || action.kind==='ki') return
-    const { kind, age, firing, end } = action
-    if (firing && action.launch) user=action.launch
+  function chargeOrb(user,action,local) {
+    if (!user || !action || action.firing || !palette[action.kind] || action.kind==='ki') return
+    const {kind,age}=action
     const colors=palette[kind]
-    if (!colors) return
     const charge=max(0,min(1,action.charge ?? 0))
     const level=max(1,min(10,action.level ?? 1))
     const full=level===10
     const power=(level-1)/9
-    const radius=beamRadius(level)
-    const push=firing ? smoothstep(action.fireAge ?? .1,0,.085) : 0
-    let a,b
-    if (local && !firing) {
-      const x=kind==='kame' ? .28 : 0
-      const y=kind==='masenko' ? .378 : -.27
-      a={x:zoom*lerp(x,0,push), y:zoom*lerp(y,-.31-.055*power,push), d:.45}
-    } else if (local) {
-      // Reconstruct the first-person hand offset in the frozen launch frame.
-      const x=zoom*(kind==='kame'?.28:0)*(1-push)*.45
-      const y=zoom*lerp(kind==='masenko'?.378:-.27,-.31-.055*power,push)*.45
-      const forward=.45*cos(user.pitch)-y*sin(user.pitch)
-      a=project({x:user.x+cos(user.yaw)*x-sin(user.yaw)*forward,
-        y:user.y+1.65+.45*sin(user.pitch)+y*cos(user.pitch),
-        z:user.z-sin(user.yaw)*x-cos(user.yaw)*forward})
-    } else {
-      const forward=(.38+push*.45)*cos(user.pitch)
-      a=project({
-        x:user.x-sin(user.yaw)*forward,
-        y:user.y+1.45+sin(user.pitch)*.65+(kind==='masenko'?.54*(1-push):0),
-        z:user.z-cos(user.yaw)*forward
-      })
-      if (!firing && a.d<=.04) return
-    }
-    if (firing && (end || clash)) {
-      b=project(clash?.point ?? end)
-      if (a.depth<.16 && b.depth<.16) return
-      if (a.depth<.16) clipNear(a,b)
-      else if (b.depth<.16) clipNear(b,a)
-    }
-    // Charge can grow continuously between power levels. Cap the on-screen
-    // radius separately from the world size to preserve the player's view.
+    const forward=.38*cos(user.pitch)
+    const a=local ? {x:kind==='kame'?.28*zoom:0, y:zoom*(kind==='masenko'?.378:-.27), d:.45}
+      : project({x:user.x-sin(user.yaw)*forward,
+        y:user.y+1.45+sin(user.pitch)*.65+(kind==='masenko'?.54:0),
+        z:user.z-cos(user.yaw)*forward})
+    if (a.d<=.04) return
     const base=local ? zoom*(.055+.055*charge+(full?.043:0))
       : min(zoom*(full?.245:.17),(.16+.55*charge+(full?.62:0))/a.d)
-    const tube=local ? zoom*(.061+.05*power+(full?.055:0))
-      : min(zoom*(full?.245:.17),radius/a.d)
-    const r=lerp(base*(.38+.62*smoothstep(age,0,.17)),tube,push)*(1+.038*sin(39*time))
-    if(b) {
-      // A travelling beam starts at the palms. Blend out of that point
-      // before drawing a full-width tip (especially close to the eyes).
-      const extend=clash ? 1 : smoothstep(hypot(end.x-user.x,end.y-user.y-1.65,end.z-user.z),.63,1.7)
-      b.x=lerp(a.x,b.x,extend)
-      b.y=lerp(a.y,b.y,extend)
-      b.d=lerp(a.d,b.d,extend)
-      const s=min(zoom*(full?.18:.095+.038*power),max(.011,radius/b.d))*extend
-      if (extend>.01) stream(a,b,tube,s,colors,kind)
-      if (clash) for(let side=0;side<2;side++)
-        lightning(a,b,max(tube,s),colors,side,clash.pulse||0,false)
-      if (!clash && b.depth>=.16) {
-        orb(b,s,colors,.88)
-        sparks(b,s,colors,null,13)
-      }
-    }
-    if (a.depth<.16) return
+    const r=base*(.38+.62*smoothstep(age,0,.17))*(1+.038*sin(39*time))
     if (level>=3) disc(a,r*(2.1+power),colors[1],.27*power,0)
     orb(a,r,colors)
     const spin=time*(5+charge*6)
@@ -267,8 +138,7 @@ export function createEnergy(T, scene, camera) {
       arc(a,1.87*r,colors[0],spin*.7+PI,3.6,.19)
       sparks(a,r,colors,null,24)
     }
-    if(firing) sparks(a,r,colors,null,12+level)
-    else {
+    {
       for(let i=0;i<16+level*3;i++){
         const k=(i*.431+age*2.3+charge*1.4)%1
         const angle=i*2.4+age*2
@@ -367,37 +237,9 @@ export function createEnergy(T, scene, camera) {
     time=t
     zoom=Math.tan(camera.fov*PI/360)/Math.tan(PI/5)
     camera.updateWorldMatrix(true,false)
-    beam(view.other,view.remote,false,view.clash)
-    // Only the first-person hands are camera-relative. In third person both
-    // casts start at the animated fighter's world-space hand position.
-    beam(view.self,view.local,!view.thirdPerson,view.clash)
-    const p=view.clash?.point && project(view.clash.point)
-    if (p && p.d>.04) {
-      const c1=palette[view.local?.kind] ?? palette.kame
-      const c2=palette[view.remote?.kind] ?? palette.galick
-      const peak=max(view.local?.level??1,view.remote?.level??1)
-      const pulse=view.clash.pulse||0
-      const base=min(zoom*(peak>=10?.19:.145),max(.052,beamRadius(peak)*1.25/p.d))
-      const r=base*(1+.08*sin(t*46)+.2*pulse)
-      for(let i=0;i<2;i++) {
-        const k=(t*1.8+i*.5)%1
-        wave(p,base*(1.12+2.25*k),i?c1[1]:c2[1],.73*(1-k),false,.45+.45*k)
-      }
-      if(pulse>.01) {
-        wave(p,base*(1.17+2.64*(1-pulse)),white,pulse*.78,true,.8)
-        disc(p,r*2.48,white,pulse*.55,0)
-      }
-      for(let i=0;i<10;i++) {
-        const angle=tau*i/10+.24*sin(t*5+i*3)+t*.83
-        const reach=base*(2.12+.72*sin(t*13+i*9)+.98*pulse)
-        lightning(radial(p,angle,.74*r),radial(p,angle,reach),base,i%2?c1:c2,i,pulse,true)
-      }
-      sparks(p,r*1.4,[c1[1],c2[1]],null,34)
-      orb(radial(p,t*6,.42*r),r*.89,c1,.86)
-      orb(radial(p,t*6+PI,.42*r),r*.89,c2,.86)
-      orb(p,r,[c1[0],c2[1]])
-      for(let i=0;i<4;i++) arc(p,r*(1.1+.16*i),i%2?c1[0]:c2[0],i*2+t*(i%2?-11:9),3.4,.18)
-    }
+    beams?.update(t,view)
+    chargeOrb(view.other,view.remote,false)
+    chargeOrb(view.self,view.local,!view.thirdPerson)
     for(const ball of view.balls ?? []) {
       const p=project(ball)
       if(p.d<.16) continue
