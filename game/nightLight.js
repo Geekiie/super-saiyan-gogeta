@@ -66,7 +66,7 @@ function lens(T,renderer) {
   const uniforms={
     image:{value:target.texture},zMap:{value:target.depthTexture},
     texel:{value:new T.Vector2()},clip:{value:new T.Vector2()},
-    pulse:{value:0},glitch:{value:0},danger:{value:0},clock:{value:0}
+    pulse:{value:0},glitch:{value:0},danger:{value:0},clock:{value:0},detail:{value:1}
   }
   const material=new T.ShaderMaterial({
     uniforms, depthTest:false, depthWrite:false,
@@ -77,7 +77,7 @@ function lens(T,renderer) {
     fragmentShader:`
       uniform sampler2D image,zMap;
       uniform vec2 texel,clip;
-      uniform float pulse,glitch,danger,clock;
+      uniform float pulse,glitch,danger,clock,detail;
       varying vec2 pos;
       float hash(vec2 p) {
         vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -104,14 +104,16 @@ function lens(T,renderer) {
         float noise=hash(gl_FragCoord.xy+fract(clock)*161.);
         vec2 uv=pos;
         vec3 c=texture2D(image,uv).rgb;
-        float d=distanceAt(uv);
-        vec2 stepUV=texel*clamp(34./d,2.,14.);
-        float ao=crease(uv,stepUV*vec2(.9,.43),d)+crease(uv,stepUV*vec2(-.43,.9),d);
-        c*=1.-.21*ao;
-        vec2 radius=texel*(4.+noise*8.);
-        vec2 a=radius*vec2(1.,.35),b=radius*vec2(-.45,.77);
-        vec3 bloom=scatter(uv+a)+scatter(uv-a)+scatter(uv+b)+scatter(uv-b);
-        c+=min(bloom*.052,vec3(.24));
+        if(detail>.5){
+          float d=distanceAt(uv);
+          vec2 stepUV=texel*clamp(34./d,2.,14.);
+          float ao=crease(uv,stepUV*vec2(.9,.43),d)+crease(uv,stepUV*vec2(-.43,.9),d);
+          c*=1.-.21*ao;
+          vec2 radius=texel*(4.+noise*8.);
+          vec2 a=radius*vec2(1.,.35),b=radius*vec2(-.45,.77);
+          vec3 bloom=scatter(uv+a)+scatter(uv-a)+scatter(uv+b)+scatter(uv-b);
+          c+=min(bloom*.052,vec3(.24));
+        }
         // Compressed highlights retain close-up detail inside the beam.
         c=max(c,vec3(0.));
         c=(1.13*c)/(1.+.85*c);
@@ -130,9 +132,24 @@ function lens(T,renderer) {
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
   quad.frustumCulled=false
   scene.add(quad)
-  function render(world,camera,t,threat,glitch) {
+  // Use a sustained frame-time window so a single slow frame or the
+  // first shader compile never causes repeated framebuffer reallocations.
+  let quality=0,frames=0,elapsed=0,fast=0
+  function render(world,camera,t,threat,glitch,dt) {
+    if (dt>0 && !document.hidden) {
+      elapsed+=dt
+      frames++
+      if (elapsed>=.75) {
+        const fps=frames/elapsed
+        fast=fps>58 ? fast+1 : 0
+        if (fps<49) quality=Math.min(3,quality+(fps<32?2:1))
+        if (fast>=10 && quality>0) { quality--; fast=0 }
+        frames=elapsed=0
+      }
+    }
     renderer.getDrawingBufferSize(size)
-    const scale=Math.min(1,Math.sqrt(1550000/Math.max(1,size.x*size.y)))
+    uniforms.detail.value=quality<2?1:0
+    const scale=Math.min(1,Math.sqrt(1550000/Math.max(1,size.x*size.y)))*[1,.85,.72,.59][quality]
     const w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale))
     if (target.width!==w || target.height!==h) target.setSize(w,h)
     uniforms.texel.value.set(1/w,1/h)
@@ -223,7 +240,7 @@ export function createNightLight(T,scene,camera,renderer) {
     u.clock.value=t
     u.lights.value=dark?.15:line
     u.lamp.value=lightOn?1:0
-    post.render(scene,camera,t,threat,flash)
+    post.render(scene,camera,t,threat,flash,dt)
   }
   function dispose() {
     scene.remove(rig)
