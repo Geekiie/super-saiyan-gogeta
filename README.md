@@ -2,7 +2,7 @@
 
 [Play in your browser](https://geekiie.github.io/super-saiyan-gogeta/) · [Download the game](https://github.com/Geekiie/super-saiyan-gogeta/releases/download/play/Super-Saiyan-Gogeta.html)
 
-A first-person sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim opposing beams at each other to start a struggle. Hits cause knockback, so you can keep sparring without respawning.
+A sparring courtyard for two friends. Fly, throw punches, fire ki blasts or aim opposing beams at each other to start a struggle. Each player starts with 100 HP. A knockout triggers a 3.5-second countdown, then a full-health respawn with a 1.5-second shield.
 
 ## Play together
 
@@ -13,6 +13,8 @@ A first-person sparring courtyard for two friends. Fly, throw punches, fire ki b
 | Action | Keyboard and mouse | Standard controller |
 | --- | --- | --- |
 | Move and aim | WASD and mouse | Left and right sticks |
+| Switch between first and third person | V | Left stick click (L3) |
+| Lock onto your opponent or release | R | Right stick click (R3) |
 | Pick a move | Hold Q and click, or 1–5 | Y / Triangle, D-pad, A / Cross |
 | Punch, shoot or sustain a beam | Left mouse button | RT / R2 |
 | Toggle flight | F | B / Circle |
@@ -24,7 +26,13 @@ A first-person sparring courtyard for two friends. Fly, throw punches, fire ki b
 
 The five moves in order are Punch, Ki Blast, Kamehameha, Galick Gun and Masenko. Hold attack to sustain a beam. In a struggle, build a 12-tap lead or lead when five seconds run out.
 
-Room codes are the only access check. Share yours privately. The lobby relay carries display names and movement. A separate battle relay handles flight, attacks and beam struggles. If a connection drops, the lobby reserves that player's slot for up to 90 seconds.
+Room codes are the only access check. Share yours privately. The lobby relay carries display names and movement. A separate battle relay handles flight, combat, health and screen sharing signals. If a connection drops, the lobby reserves that player's slot for up to 90 seconds.
+
+## Share a hologram
+
+Face an open space, press **Esc**, select **Share screen** and choose a window, tab or display in the browser picker. Both players can walk around the two-sided projection. It stays where you placed it. Select **Stop sharing** in the same menu to remove it. Each player can share independently.
+
+Sharing sends video only, directly between browsers over WebRTC. Share only with a trusted friend. Choosing a single window helps keep notifications and other apps private. Restrictive networks can prevent a direct connection.
 
 ## Live updates
 
