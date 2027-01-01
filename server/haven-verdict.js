@@ -4,9 +4,9 @@ import { chart as windray } from '../game/haven/windray.js'
 import { chart as dredger } from '../game/haven/dredger.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
+import { discardInputs, inputKey as key, saveReceipts } from './haven-reconnect.js'
 
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
-const key = slot => 'haven-inputs-' + slot
 const cache = new Map()
 const songs = [opening, windray, dredger]
 
@@ -29,13 +29,7 @@ export function scoreFor({ id, version, weapon, seed, keys = 4 }) {
 // No input history is retained after the verdict. At most two short,
 // room-local journals can exist. During hibernation the alarm erases an
 // unfinished upload, including a client that stops without disconnecting.
-export function discardInputs(storage, expiredAt = Infinity) {
-  if (!storage) return
-  for (const slot of [0, 1]) {
-    const journal = storage.kv.get(key(slot))
-    if (journal && journal.expires <= expiredAt) storage.kv.delete(key(slot))
-  }
-}
+export { discardInputs }
 
 function matches(record, chart, {arts,relic}) {
   const expected = createJudge(chart,{arts,relic})
@@ -137,14 +131,17 @@ export function submitInputs(socket, p, peer, other, msg, now, send, storage) {
   const mine = p.haven, theirs = other.haven, elapsed = now - mine.start
   function settle(result, a, b) {
     discardInputs(storage)
+    const receipts = []
     for (const [ws, player, self, partner] of [[socket, p, a, b], [peer, other, b, a]]) {
-      const { token } = player.haven
+      const { token, resumeKey } = player.haven
       delete player.haven
       ws.serializeAttachment(player)
       const data = result.verified
         ? { ...result, personal: self.personal, partner: partner.personal } : result
+      if (result.verified && resumeKey) receipts[player.slot] = { token, resumeKey, result:data }
       send(ws, { type: 'haven', op: 'verdict', token, result: data })
     }
+    if (receipts[0] && receipts[1]) saveReceipts(storage, receipts, mine.expires)
   }
   const fail = () => settle({ verified:false, reason:'Could not verify duet inputs.' })
   const song = scoreFor(mine.selection)

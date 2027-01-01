@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { profiles, kiCost, recharge } from '../game/blasts.js'
 import { handleHaven } from './haven.js'
 import { discardInputs } from './haven-verdict.js'
+import { discardRecovery, recoveryDeadline, suspendDuet } from './haven-reconnect.js'
 
 const allowed = /^(?:null|https:\/\/geekiie\.github\.io|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/
 const moves = new Set(Object.keys(profiles))
@@ -117,7 +118,9 @@ export class Battle extends DurableObject {
     const peer = this.player(1-slot)
     const other = peer?.deserializeAttachment()
     // An unset world is the original arena. Preserve its initial wire protocol.
-    const world = other?.world
+    // If both links dropped, restore the world only. Each guest still
+    // needs their private key to claim the round at this seat.
+    const world = other ? other.world : recoveryDeadline(this.ctx.storage, Date.now()) ? 'haven' : undefined
     socket.serializeAttachment({ slot, rate: 0, attackAt: 0, hitAt: 0, hp: 100, world })
     send(socket, { type: 'ready', peer: !!peer })
     send(peer, { type: 'peer', online: true })
@@ -187,6 +190,7 @@ export class Battle extends DurableObject {
   changeWorld(world) {
     // Replace both players' combat state together, retaining the room and
     // signaling rate limits. Old projectiles and alarms must not cross worlds.
+    discardRecovery(this.ctx.storage)
     let stop = false
     for (const socket of this.ctx.getWebSockets()) {
       const p = socket.deserializeAttachment()
@@ -240,12 +244,14 @@ export class Battle extends DurableObject {
 
   // Beam timers and clash scores live on the sockets so hibernation doesn't
   // reset a match. The only clock shared by the players is the room alarm.
-  schedule() {
-    let deadline = Infinity
+  schedule(deadline = Infinity) {
+    const now = Date.now()
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
       if (player?.beam?.firing) deadline = Math.min(deadline, player.beam.expires)
       if (player?.respawn) deadline = Math.min(deadline, player.respawn)
+      if ((player?.haven?.resumeKey || player?.haven?.upload) && player.haven.expires > now)
+        deadline = Math.min(deadline, player.haven.expires)
     }
     this.deadline = deadline
     if (deadline < Infinity) this.ctx.storage.setAlarm(deadline)
@@ -436,9 +442,15 @@ export class Battle extends DurableObject {
 
   alarm() {
     const now = Date.now()
+    const deadline = recoveryDeadline(this.ctx.storage, now)
     discardInputs(this.ctx.storage, now)
     for (const socket of this.ctx.getWebSockets()) {
       const p = socket.deserializeAttachment()
+      if ((p?.confirmedResume && !deadline) || (p?.haven?.resumeKey && p.haven.expires <= now)) {
+        delete p.confirmedResume
+        if (p.haven?.expires <= now) delete p.haven
+        socket.serializeAttachment(p)
+      }
       if (p?.respawn && now >= p.respawn) {
         p.hp = 100
         p.ki = 100
@@ -455,19 +467,21 @@ export class Battle extends DurableObject {
       socket.serializeAttachment(p)
       send(this.player(1-p.slot), { type: 'stop' })
     }
-    this.schedule()
+    this.schedule(deadline)
     this.checkClash(this.player(0)?.deserializeAttachment(), this.player(1)?.deserializeAttachment(), now)
   }
 
   remove(socket) {
     const p = socket.deserializeAttachment()
     if (!p) return
-    if (p.world === 'haven') discardInputs(this.ctx.storage)
     socket.serializeAttachment(null)
     const peer = this.player(1-p.slot)
+    const other = peer?.deserializeAttachment()
+    const deadline = p.world === 'haven' && suspendDuet(this.ctx.storage, p, other, Date.now())
+    if (p.world === 'haven' && !deadline) discardInputs(this.ctx.storage)
     if (peer) {
-      const other = peer.deserializeAttachment()
       delete other.haven
+      delete other.confirmedResume
       other.clash = other.beam = null
       other.hp = 100
       other.ki = 100
@@ -483,7 +497,7 @@ export class Battle extends DurableObject {
       }
       this.health()
     }
-    this.ctx.storage.deleteAlarm()
+    if (!deadline) this.ctx.storage.deleteAlarm()
   }
 
   webSocketClose(socket) { this.remove(socket); socket.close() }

@@ -45,6 +45,8 @@ export function createEnsemble(state, callbacks = {}) {
   }
 
   function withdraw(a) {
+    if (a?.resumeKey && state.channel?.online)
+      return send({ op:'cancel', token:a.token, resumeKey:a.resumeKey })
     if (!a || !paired()) return
     if (a.sent) send({ op: 'cancel', token: a.token })
     else if (a.offer) send({ op: 'decline', offer: a.offer })
@@ -77,6 +79,7 @@ export function createEnsemble(state, callbacks = {}) {
     const selection = a.local ? { practice: 1 } : { chart: a.chart }
     if (a.arts) selection.arts = a.arts
     if (a.relic) selection.relic = a.relic
+    if (!a.local && callbacks.reconnect) selection.reconnect = 1
     if (!send({ op: 'ready', token: a.token, offer: a.offer, ...selection })) interrupted(rejected.offline)
     else if (!a.active) status('Waiting for your partner…')
   }
@@ -98,16 +101,36 @@ export function createEnsemble(state, callbacks = {}) {
     send({ op: 'proof', token: a.token, keys, duration, count, proof: a.proved ? proof : null })
   }
 
+  // Keep the audio and local judge running through a brief interruption.
+  // A slot becoming occupied never restores consent. Both seats must prove
+  // possession of the original per-round key and keep the old start time.
+  function disconnected(a, t) {
+    if (!a?.resumeKey || !a.active || a.local || t < a.start) return false
+    a.rejoinBy ??= Math.min(a.until, t + 12000)
+    a.requested = false
+    return true
+  }
+
   function update() {
     if (!current()) return
+    const t = now()
+    const round = s.attempt
+    if (round?.rejoinBy && t >= round.rejoinBy) {
+      withdraw(round)
+      return interrupted('Connection lost. Your personal result is available.')
+    }
     if (!paired()) {
       s.samples.length = 0
       s.probes.clear()
       s.probeAt = 0
       clearInvite()
+      if (disconnected(round, t)) return
       return interrupted(rejected.offline)
     }
-    const t = now()
+    if (round?.rejoinBy && !round.requested) {
+      round.requested = true
+      if (!send({op:'resume', token:round.token, resumeKey:round.resumeKey})) round.requested = false
+    }
     if (s.invite && t >= s.invite.until) clearInvite()
     const a = s.attempt
     if (a && t >= a.until) {
@@ -156,8 +179,7 @@ export function createEnsemble(state, callbacks = {}) {
   }
 
   function receive(m) {
-    // The channel can lose and regain a peer between animation frames in
-    // a background tab. Never carry consent into the new connection.
+    // This may be the only offline notification in a background tab.
     if (m?.type === 'peer' && !m.online) return update()
     if (!current() || !paired() || m?.type !== 'haven') return
     const t = now()
@@ -203,7 +225,15 @@ export function createEnsemble(state, callbacks = {}) {
         s.attempt = null
         if (a.verifying) callbacks.verdict?.({ verified:false, reason:'Partner finished without a replay.' })
       }
-      if (m.op === 'strike' && t < a.until) callbacks.peerHit?.(m.event)
+      if (m.op === 'resumed' && a.rejoinBy && a.requested && t < a.rejoinBy &&
+          m.start === a.serverStart && Number.isInteger(m.offset) && m.offset >= -1 &&
+          (m.offset === -1 || (a.upload && m.offset <= a.upload.edges.length))) {
+        delete a.rejoinBy
+        delete a.requested
+        if (a.upload) flush(a, m.offset)
+        if (!a.rejoinBy) callbacks.rejoined?.()
+      }
+      if (m.op === 'strike' && !a.rejoinBy && t < a.until) callbacks.peerHit?.(m.event)
       return
     }
     if (m.op === 'challenge') return compare(a, m)
@@ -228,13 +258,17 @@ export function createEnsemble(state, callbacks = {}) {
     }
     Object.assign(a, { active: true, start, until: start + a.chart.duration, seq: 0,
       partnerWeapon: m.partnerWeapon })
+    if (callbacks.reconnect && !a.local && typeof m.resumeKey === 'string' && /^[a-f0-9]{32}$/.test(m.resumeKey)) {
+      a.serverStart = m.start
+      a.resumeKey = m.resumeKey
+    }
     status('Duet synchronized.')
     callbacks.start?.(start)
   }
 
   function strike({ index, lane, grade, defense, combo, phase }) {
     const a = s.attempt
-    if (!current() || !a?.active || !paired() || now() < a.start || now() >= a.until) return false
+    if (!current() || !a?.active || a.rejoinBy || !paired() || now() < a.start || now() >= a.until) return false
     return send({ op: 'strike', token: a.token, seq: ++a.seq,
       event: a.local ? { lane, grade, defense } : { index, lane, grade, defense, combo, phase } })
   }
@@ -243,7 +277,7 @@ export function createEnsemble(state, callbacks = {}) {
   // practice inputs. No grades, hit positions, device data or scores.
   function submit(record) {
     const a = s.attempt
-    if (!current() || !a?.active || a.local || a.verifying || !paired() || now() >= a.until) return false
+    if (!current() || !a?.active || a.local || a.verifying || (!paired() && !a.resumeKey) || now() >= a.until) return false
     const { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished, inputs } = record ?? {}
     if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version ||
@@ -280,9 +314,23 @@ export function createEnsemble(state, callbacks = {}) {
     const header = { type:'haven', op:'submit', token:a.token, meta, total:edges.length }
     if (JSON.stringify(header).length > 512) return false
     a.verifying = true
-    if (!send(header)) return false
-    for (let offset = 0; offset < edges.length; offset += 32) {
-      if (!send({ op:'edges', token:a.token, offset, edges:edges.slice(offset, offset+32) })) return false
+    a.upload = {header, edges}
+    if (a.rejoinBy) return now() < a.rejoinBy
+    return flush(a, -1)
+  }
+
+  // One bounded journal stays in memory until settlement. Resume at the
+  // server's accepted offset so even a disconnect between chunks is safe.
+  function flush(a, offset) {
+    const {header,edges} = a.upload
+    if (!paired()) return disconnected(a, now())
+    if (offset === -1) {
+      if (!send(header)) return disconnected(a, now())
+      offset = 0
+    }
+    for (; offset < edges.length; offset += 32) {
+      if (!send({ op:'edges', token:a.token, offset, edges:edges.slice(offset, offset+32) }))
+        return disconnected(a, now())
     }
     return true
   }
@@ -299,6 +347,8 @@ export function createEnsemble(state, callbacks = {}) {
     get waiting() { return !!s.attempt && !s.attempt.active },
     get active() { return !!s.attempt?.active },
     get verifying() { return !!s.attempt?.verifying },
+    get reconnecting() { return !!s.attempt?.rejoinBy },
+    get secondsLeft() { return Math.max(0, Math.ceil(((s.attempt?.rejoinBy ?? 0) - now()) / 1000)) },
     get partnerWeapon() { return s.attempt?.partnerWeapon },
     get invited() { return !!s.invite },
     get invitedId() { return identity(s.invite)?.id },

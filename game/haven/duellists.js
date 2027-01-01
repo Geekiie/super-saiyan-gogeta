@@ -394,7 +394,16 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       o.weapon=weapon
       o.frame=-1
     }
-    if(view.idle || remote&&!view.peer){
+    if(view.idle || remote&&(!view.peer || view.reconnecting)){
+      if(remote && view.reconnecting){
+        // Preserve the duet framing while the second seat reconnects.
+        // Return to guard instead of reviving an interrupted strike.
+        o.elapsed=o.vaultAge=10
+        o.hurt=o.move=0
+        o.dodge=o.miss=o.defense=false
+        o.ribbon.length=0
+        o.frame=-1
+      }
       o.sprite.visible=o.ground.visible=o.cast.visible=o.ghost.visible=false
       o.held.clear()
       return
@@ -426,8 +435,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     // before the blade completes its follow-through.
     const preStep=anticipation*(incoming?-.16:knives?1.23:.95)
     const leap=flight?(knives?1.6:heavy?1.27:1.25):(knives?1.44:1.18)
+    // With different arrangements the rear player can lunge while the
+    // lead is holding still. Keep both profiles clear at that crossing.
+    const line=remote?min(target,.56+keeper.move*.57):target
     const goal=final?leap*power*(1-ease((e-.28)/.42)):
-      mix(preStep,target,1-ease((e-.11)/.28))*power
+      mix(preStep,line,1-ease((e-.11)/.28))*power
     const old=o.move
     // Bound the root's maximum stride per second, particularly on an
     // unexpected strike. The arm and impact still answer immediately.
@@ -439,6 +451,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     o.move=final?mix(old,goal,1-exp(-dt*(e<.1?39:17))):old+min(maxStep,max(-maxStep,push))
     const move=o.move
     const travel=clamp(move/1.18)
+    if(remote&&!ending)o.z-=.69*travel
     const overhead=remote&&heavy&&!o.defense&&!o.miss
     const recoil=heavy&&e<.32?ease((e-.06)/.12)*(1-ease((e-.19)/.14)):0
     const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.88-.31*recoil:
@@ -499,7 +512,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       path.length=0
       return
     }
-    const short=o.weapon==='daggers',life=short?.094:.155
+    const short=o.weapon==='daggers',life=short?(remote?.055:.094):.155
     for(const p of path)p.age+=dt
     if(!path.length||o.frame!==path.at(-1).frame)path.push(edgePose(o,o.frame))
     while(path.length && path[0].age>life)path.shift()
@@ -730,6 +743,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       }
       let {x,y,z}=e.contact
       const {phase}=e
+      if(e.remote&&e.weapon!=='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
+        // Follow a quick step until the far hand reaches extension.
+        if(age<.09)Object.assign(e.contact,edgePose(actor,actor.frame))
+        x=e.contact.x;y=e.contact.y;z=e.contact.z
+      }
       if(e.weapon==='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
         // Weight carries the head through impact. Keep the short shock ring
         // attached until the shaft recoils, then let it expand on its own.
@@ -740,7 +758,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const fade=(1-ease(age/(e.weapon==='daggers'?.155:.23)))*(e.replaced?.15:1)
       const tint=e.ghost?aqua:e.miss?red:e.defense?gold:e.bonus?ember:e.remote?violet:
         e.weapon==='hammer'?ember:e.weapon==='daggers'?aqua:ice
-      const span=e.remote?.62:1
+      const span=e.remote?(e.weapon==='daggers'?.47:.62):1
       const r=span*(reduced?.43:1)
       if(e.ghost){
         const u=ease(age/.45)
@@ -893,7 +911,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     time=t
     nextFrame=Math.floor(t*(reduced?20:48))
     count=0
-    party=clamp(view.partyFx??1)
+    party=view.reconnecting?0:clamp(view.partyFx??1)
     personal=view.spectating?party:clamp(view.personalFx??1)
     enemy=clamp(view.enemyFx??1)
     intensity=enemy

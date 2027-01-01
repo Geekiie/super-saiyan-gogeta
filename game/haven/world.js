@@ -42,6 +42,8 @@ export function createHaven(ctx) {
   const ensemble=mod('ensemble').createEnsemble(state,{
     catalog,
     practiceProof:mod('library').practiceProof,
+    reconnect:true,
+    rejoined:()=>ctx.toast('Duet reconnected.'),
     verdict:result=>{
       if (!current() || !s.plan?.duet) return
       s.verdict=result
@@ -724,7 +726,8 @@ export function createHaven(ctx) {
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
       hud.battle({alias:s.alias,stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
         trial:s.plan.trial,rehearsal:s.plan.rehearsal,
-        hint,total,mode:replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
+        hint,total,mode:ensemble.reconnecting?'Rejoining · '+ensemble.secondsLeft+'s':
+          replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
       if (!s.frozen && pos>=s.until) {
         if (loop) launch(s.plan)
         else resolve()
@@ -736,7 +739,7 @@ export function createHaven(ctx) {
       relic:s.plan?.relic??claims.relic,partnerRelic:s.partnerRelic,
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
-      upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
+      upcoming,reconnecting:ensemble.reconnecting,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
       reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,impactStrength:shaking,shake:shaking*(settings.cameraShake??1),
       zoom:reduceMotion?0:zoom*(settings.cameraMotion??1),cameraMotion:settings.cameraMotion,
       personalFx:settings.personalFx,partyFx:settings.partyFx,enemyFx:settings.enemyFx,

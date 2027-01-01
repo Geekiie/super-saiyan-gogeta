@@ -2,6 +2,7 @@
 // Fixed-step simulation on the causeway. Paired eye rows are the same pose
 // with and without the shared FX mesh. Changes include any sparks and ribbons
 // crossing the eye window, including during blinks. Inspect the PNGs as well.
+// Partner pairs additionally hide the near keeper to catch scarf and hair occlusion.
 import {chromium} from 'playwright'
 import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -30,6 +31,14 @@ const cases={
   miss:{events:[{...guard,grade:'miss'}]},
   block:{events:[guard]},
   duet:{peer:true,events:rush},
+  swords:{peer:true,events:rush,partnerWeapon:'longsword'},
+  knives:{peer:true,events:rush,weapon:'daggers',partnerWeapon:'daggers'},
+  anvils:{peer:true,events:rush,weapon:'hammer',partnerWeapon:'hammer'},
+  flurry:{peer:true,events:rush,weapon:'hammer',partnerWeapon:'daggers'},
+  forge:{peer:true,events:rush,weapon:'daggers',partnerWeapon:'hammer'},
+  counter:{peer:true,events:rush,partnerWeapon:'daggers',soloBack:true},
+  toll:{peer:true,events:rush,partnerWeapon:'hammer',soloBack:true},
+  fence:{peer:true,events:rush,partnerWeapon:'longsword',soloBack:true},
   prelude:{events:opening}
 }
 const selected=args.filter(arg=>arg!=='--feet' && arg!==rate)
@@ -41,7 +50,7 @@ const dir='output/playwright/haven/strokes/'+tag
 await mkdir(dir,{recursive:true})
 
 function scenario(id){
-  const {events=[stroke],peer=false,weapon='longsword'}=cases[id]
+  const {events=[stroke],peer=false,weapon='longsword',partnerWeapon='hammer'}=cases[id]
   const frame=i=>Math.round(i*fps/60)
   const window=range(fps/5)
   let shots=fps===30?[-8,-4,-2,-1,0,1,2,3,4,6,8,11]:
@@ -55,7 +64,7 @@ function scenario(id){
     shots=events.flatMap(({at})=>[-3,1,5].map(i=>at+frame(i)))
     ticks=events.flatMap(({at})=>window.map(i=>at+i))
   }
-  return {events,shots,ticks,peer,weapon,fps,feet}
+  return {soloBack:cases[id].soloBack,events,shots,ticks,peer,weapon,partnerWeapon,fps,feet}
 }
 
 async function setup({names,sources,feet}){
@@ -107,11 +116,11 @@ async function setup({names,sources,feet}){
   window.rig={THREE,stage,renderer,actors,light,anchors,field:modules['haven/fieldCamera.js']}
 }
 
-function capture({events,shots,ticks,peer,weapon,fps,feet}){
+function capture({soloBack,events,shots,ticks,peer,weapon,partnerWeapon,fps,feet}){
   const {THREE,stage,renderer,actors,light,anchors,field}=window.rig
   const {scene,camera}=stage
   const view={...field.home,phase:'playing',zoom:.15,daylight:.72,peer,stance:1,origin:field.mark,
-    weapon,partnerWeapon:'hammer',reduceMotion:false,fullCombo:false,look:'000000',partnerLook:'131211'}
+    weapon,partnerWeapon,reduceMotion:false,fullCombo:false,look:'000000',partnerLook:'131211'}
   const dt=1/fps
   function context(w,h,frequent=false){
     const canvas=document.createElement('canvas')
@@ -162,11 +171,11 @@ function capture({events,shots,ticks,peer,weapon,fps,feet}){
   for(let i=-70*fps/60;i<=last;i++){
     const t=25+i*dt
     const now=events.find(e=>e.at===i),next=events.find(e=>e.at>i)
-    view.upcoming=next?{inMs:(next.at-i)*dt*1000,lane:next.lane,defense:next.defense}:null
+    view.upcoming=!soloBack&&next?{inMs:(next.at-i)*dt*1000,lane:next.lane,defense:next.defense}:null
     // Hold the decorative scene clock. The river and motes otherwise start
     // at different phases depending on the order of the selected cases.
     stage.update(0,t,{...view,...field.frameCamera(view,5,t)})
-    if(now)for(const {name} of cast)actors.strike({grade:'perfect',...now,remote:name==='Partner'})
+    if(now)for(const {name} of cast)if(!soloBack||name==='Partner')actors.strike({grade:'perfect',...now,remote:name==='Partner'})
     actors.update(dt,t,view)
     if(feet && i>=-19*fps/60)for(const {name,actor,steps} of cast){
       const [front,rear]=anchors[name].boots.map(p=>sole(actor,p))
@@ -188,7 +197,13 @@ function capture({events,shots,ticks,peer,weapon,fps,feet}){
       for(const player of cast)sampleEyes(player,i,j,true)
       light.visible=false
       renderer.render(scene,camera)
-      for(const player of cast)sampleEyes(player,i,j,false)
+      sampleEyes(cast[0],i,j,false)
+      if(peer){
+        cast[0].actor.visible=false
+        renderer.render(scene,camera)
+        sampleEyes(cast[1],i,j,false)
+        cast[0].actor.visible=true
+      }
       light.visible=true
     }
   }

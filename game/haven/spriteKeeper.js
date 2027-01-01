@@ -26,14 +26,14 @@ function ease(t){t=unit(t);return t*t*(3-2*t)}
 function ribbons({at,line:l},x,y,t,ready,rush,together) {
   at(x-5,y)
   for(let k=0;k<2;k++){
-    const size=(k?32:40)-(together?8:0)
+    const size=(k?32:40)-(together?14:0)
     const span=mix(k?12:21,size+(k?3:6)+rush*9,ready)
     const path=[]
     for(let i=0;i<=size;i++){
       const u=i/size, wave=t*4-u*5.3+k*2
       const fold=sin(wave)
       const dx=-span*u+3*sin(u*PI*2)*(1-ready)
-      const dy=u*mix(k?13:23,k?-2:15,ready)-ready*(8*sin(PI*u)+u*rush*13)+
+      const dy=u*mix(k?13:23,k?(together?8:-2):15,ready)-ready*((together?4:8)*sin(PI*u)+u*rush*13)+
         u*(fold*4+sin(wave*1.5)*2)
       path.push([dx,min(-y-5,dy),fold])
     }
@@ -448,7 +448,7 @@ export function drawKeeper(brush,pose) {
   if(heavy && ready<.35) hammer(gear,gripX,gripY,angle)
   const farAngle=arm(brush,sx+4,sy+2,fx,fy,true)
   if(!heavy||ready<.35)gauntlet(brush,fx,fy,farAngle,true)
-  ribbons(brush,sx,sy,t,uncoil,travel,pose.together)
+  ribbons(brush,sx,sy,t,uncoil,travel,pose.together&&!pose.partner)
   coat(brush,bx,by,sx,sy,uncoil,travel,spin,t)
   const headX=sx+round(1+3*push+2*fall+gather*2)
   const headY=sy-8+round(1.2*abs(tilt)+2*fall)

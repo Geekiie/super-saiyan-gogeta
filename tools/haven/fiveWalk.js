@@ -1,6 +1,7 @@
 // npm run haven, then node tools/haven/fiveWalk.js. Only disposable local
-// guest saves are seeded. With --public <revision>, start with empty books,
-// play the opening duel and earn Hunter rank F through the tavern trial.
+// guest saves are seeded. With --public <revision>, --update or --drop,
+// start with empty books, play the opening duel and earn Hunter rank F.
+// --update and --drop stay on localhost. Add --quick for local seed data.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -14,8 +15,11 @@ import {chart as trial} from '../../game/haven/oar.js'
 
 const [mode,revision,...rest]=process.argv.slice(2)
 const live=mode==='--public'
-assert.ok(process.argv.length===2||live&&/^[0-9a-f]{7,40}$/.test(revision??'')&&!rest.length,
-  'Expected no arguments or --public <revision prefix>')
+const drop=mode==='--drop'
+const probe=mode==='--update'?await import('./duetUpdate.js'):drop?await import('./dropWalk.js'):null
+const fresh=live||!!probe&&revision!=='--quick'
+assert.ok(!rest.length&&(process.argv.length===2||live&&/^[0-9a-f]{7,40}$/.test(revision??'')||
+  probe&&(!revision||revision==='--quick')),'Expected --update or --drop [--quick], --public <revision prefix> or no arguments')
 const base=live?'https://geekiie.github.io/super-saiyan-gogeta/':'http://127.0.0.1:'+Number(process.env.PORT||5173)+'/'
 const response=await fetch(base+'manifest.json?'+Date.now(),{redirect:'error',signal:AbortSignal.timeout(15000)})
 assert.ok(response.ok)
@@ -24,12 +28,12 @@ assert.ok(!live||manifest.revision.startsWith(revision),'Unexpected revision '+m
 for(const file of ['bellhartFive.js','oar.js','music/oar.json'])assert.ok(manifest.files['haven/'+file])
 const outside=live?/^(?!wss:\/\/super-saiyan-gogeta-(?:rooms|battle)\.ratom-us\.workers\.dev\/)/:
   /^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/
-const dir='output/playwright/haven/five/'+(live?manifest.revision.slice(0,10):'local')
+const dir='output/playwright/haven/five/'+(live?manifest.revision.slice(0,10):probe?mode.slice(2)+(fresh?'':'-quick'):'local')
 await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows']})
-const report={revision:manifest.revision,live,fixture:live?null:'One Bellhart clear each. Only the host has rank F.',errors:[]}
+const report={revision:manifest.revision,live,fixture:fresh?null:'One Bellhart clear each. Only the host has rank F.',errors:[]}
 const seats=[]
 const both=fn=>Promise.all(seats.map(fn))
 const shot=({page,keys},name)=>page.screenshot({path:dir+'/'+name+'-'+keys+'.png'})
@@ -70,15 +74,37 @@ function packet(seat,sent,payload){
     seat.longest=Math.max(seat.longest,Buffer.byteLength(payload))
     if(msg.op==='ready'||msg.op==='submit'){
       if(seat[msg.op])report.errors.push('Duplicate '+msg.op)
+      if(msg.op==='submit'&&seat.retryHeader){
+        if(msg.total!==seat.retryHeader.total||
+          JSON.stringify(msg.meta)!==JSON.stringify(seat.retryHeader.meta))report.errors.push('Changed retry header')
+        seat.retryHeader=null
+      }
       seat[msg.op]=msg
     }
     if(msg.op==='edges'){
       if(msg.offset!==seat.edges.length||msg.edges.length>32)report.errors.push('Invalid edge chunk')
+      if(seat.retryEdges&&msg.edges.some((edge,i)=>msg.offset+i<seat.retryEdges.length&&
+        seat.retryEdges[msg.offset+i]!==edge))report.errors.push('Changed replay input during retry')
       seat.edges.push(...msg.edges)
     }
   }else{
-    if(msg.op==='reject')report.errors.push('Worker rejected '+msg.reason)
-    if(msg.op==='start')seat.start=msg
+    if(msg.op==='reject')report.errors.push(drop?'Worker rejected request':'Worker rejected '+msg.reason)
+    if(msg.op==='start')seat.start={keys:msg.keys,arts:msg.arts}
+    // Sent chunks might not have reached the verifier. Only its own
+    // acknowledgement authorizes replaying a matching prefix or header.
+    if(drop&&msg.op==='resumed'&&seat.submit){
+      const offset=msg.offset
+      if(!Number.isInteger(offset)||offset < -1||offset>seat.edges.length){
+        report.errors.push('Invalid acknowledged offset')
+        return
+      }
+      if(!seat.retryEdges||seat.edges.length>seat.retryEdges.length)seat.retryEdges=seat.edges.slice()
+      if(offset===-1){
+        seat.retryHeader=seat.submit
+        seat.submit=null
+      }
+      seat.edges.length=Math.max(0,offset)
+    }
     if(msg.op==='verdict')seat.verdict=msg.result
     if(msg.op==='strike')seat.received.push(msg.event)
   }
@@ -92,12 +118,13 @@ async function open(code){
     {name:'Piper',keys:4,weapon:'hammer',slot:3}:{name:'Wren',keys:5,weapon:'longsword',slot:0})}
   seats.push(seat)
   page.on('pageerror',e=>{
+    if(drop)return report.errors.push('Guest '+seat.keys+' runtime error')
     report.errors.push(e.stack??e.message)
     console.error('Guest',seat.keys,'runtime error',e.stack??e.message)
   })
   page.on('console',m=>{
     if(m.type()==='error'||/could not decode|webgl.*(?:invalid|lost)|sound output unavailable/i.test(m.text()))
-      report.errors.push(m.text().slice(0,300))
+      report.errors.push(drop?'Guest '+seat.keys+' console error':m.text().slice(0,300))
   })
   await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort())
   await page.routeWebSocket(outside,ws=>{
@@ -109,8 +136,9 @@ async function open(code){
     for(const [event,sent] of [['framesent',true],['framereceived',false]])
       ws.on(event,({payload})=>packet(seat,sent,payload))
   })
-  if(!live)await page.addInitScript(fixture,{name:seat.name,keys:seat.keys})
-  if(live&&!code)await observeOar(page)
+  if(probe)seat.probe=await probe.prepare({base,manifest,seat,seats,report,at,shot})
+  if(!fresh)await page.addInitScript(fixture,{name:seat.name,keys:seat.keys})
+  if(fresh&&!code)await observeOar(page)
   await page.addInitScript(listen,chart.duration)
   await page.goto(base+(live?'?proof='+manifest.revision:'?localRooms'))
   await page.fill('#nickname',seat.name)
@@ -192,7 +220,7 @@ function play({notes,keys,unarmed}){
 
 async function perform(seat){
   const {page,keys,weapon,slot}=seat
-  await page.waitForFunction(n=>window.take.count===n,live?2:1,{timeout:60000})
+  await page.waitForFunction(n=>window.take.count===n,fresh?2:1,{timeout:60000})
   const shape=seat.ready.chart
   assert.equal(shape.keys,keys)
   assert.equal(shape.id,chart.id)
@@ -206,8 +234,7 @@ async function perform(seat){
   await page.waitForSelector(rack+'[data-active="'+slot+'"][data-uses="1"]')
   assert.equal(await page.textContent(rack+' .ra-chords > kbd'),keys===5?'L Shift':'Space')
   await shot(seat,'active')
-  await at(page,25000)
-  await shot(seat,'holds')
+  await Promise.all([seat.probe?.(),at(page,25000).then(()=>shot(seat,'holds'))])
   await page.locator('.rh-root #duet.verified').waitFor({timeout:41000})
   await page.waitForTimeout(350)
   await shot(seat,'verified')
@@ -271,7 +298,7 @@ async function verify(seat){
       }
     }))
     assert.deepEqual(saved.filter(r=>r.keys===5),[replay])
-    if(live)assert.deepEqual(saved.filter(r=>r.keys===4),[seat.original])
+    if(fresh)assert.deepEqual(saved.filter(r=>r.keys===4),[seat.original])
   }
   return {keys,weapon:part.weapon,score:stats.score,misses:stats.misses,accuracy:stats.accuracy,
     counts,casts:judge.casts,packetsMaxBytes:longest,edges:edges.length,shared:verdict.synchronized}
@@ -283,7 +310,10 @@ async function back(seat,code){
   await page.click('#rh-explore')
   await page.waitForSelector(town)
   assert.equal(await page.textContent('#copy strong'),code)
-  assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
+  if(drop){
+    const connected=sockets.filter(ws=>!ws.isClosed()).map(ws=>new URL(ws.url()).port).sort()
+    assert.deepEqual(connected,['8787','8788'])
+  }else assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
   await page.keyboard.press('k')
   await page.waitForSelector(book+' .ka-points[data-total="1"][data-free="0"]')
   await page.keyboard.press('Escape')
@@ -358,7 +388,7 @@ try{
   assert.match(code,/^[A-Z0-9]{6}$/i)
   const b=await open(code)
   await a.page.click('#haven-world')
-  if(live){
+  if(fresh){
     await earnPoints(a,b)
     await earnRank(a)
   }
@@ -372,14 +402,24 @@ try{
   assert.equal(a.start.start,b.start.start)
   for(const [here,peer] of [[a,b],[b,a]]){
     assert.deepEqual(here.verdict.personal,peer.verdict.partner)
-    assert.deepEqual(here.received.map(({index,lane,phase})=>[index,lane,phase]),
-      peer.judge.events.map(({index,lane,phase})=>[index,lane,phase]))
+    const signature=({index,lane,phase})=>[index,lane,phase].join('/')
+    const observed=here.received.map(signature),expected=peer.judge.events.map(signature)
+    if(drop){
+      let cursor=0
+      for(const event of observed){
+        const i=expected.indexOf(event,cursor)
+        assert.ok(i>=cursor,'Missing, repeated or out-of-order strike '+event)
+        cursor=i+1
+      }
+      assert.ok(observed.length>0)
+      ;(report.strikes??=[]).push({keys:here.keys,received:observed.length,expected:expected.length})
+    }else assert.deepEqual(observed,expected)
   }
   const shared=new Set(a.judge.events.filter(e=>e.grade!=='miss'&&b.judge.events.some(f=>
     f.grade!=='miss'&&e.target===f.target&&Math.abs(e.time-f.time)<=50)).map(e=>e.target))
   assert.ok(shared.size>0)
   for(const seat of seats)assert.equal(seat.verdict.synchronized,shared.size)
-  console.log('Independent replays, all strikes and duet verdicts verified',report.players)
+  console.log('Independent replays, strike order and duet verdicts verified',report.players)
   await both(seat=>back(seat,code))
   // The local fixture has no 4K best. The public opening earned a separate
   // one, without a Shift modifier or a technique activation.
@@ -388,14 +428,14 @@ try{
   if(await page.getAttribute(fifth,'aria-pressed')!=='true')await page.click(fifth)
   await page.waitForSelector('#rh-best')
   await page.click(fifth)
-  if(live)await page.waitForSelector('#rh-best')
+  if(fresh)await page.waitForSelector('#rh-best')
   else{
     await page.waitForTimeout(400)
     assert.ok(await page.isHidden('#rh-best'))
   }
   await page.click(fifth)
   await page.click('#rh-best')
-  await page.waitForFunction(n=>window.take.count===n,live?3:2)
+  await page.waitForFunction(n=>window.take.count===n,fresh?3:2)
   await at(page,2900)
   await page.waitForSelector(rack+'[data-active="0"][data-uses="1"]')
   assert.equal(await page.textContent(rack+' .ra-chords > kbd'),'L Shift')
@@ -408,7 +448,7 @@ try{
   report.passed=false
   report.failure=error.message
   await Promise.allSettled(seats.map(async seat=>{
-    console.error('Guest',seat.keys,await read(seat.page).catch(()=>null),
+    if(!drop)console.error('Guest',seat.keys,await read(seat.page).catch(()=>null),
       await seat.page.locator('.rh-status').textContent({timeout:500}).catch(()=>null))
     await shot(seat,'failure')
   }))

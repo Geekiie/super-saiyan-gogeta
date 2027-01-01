@@ -1,5 +1,6 @@
 import { encounter, opening } from '../game/haven/catalog.js'
 import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdict.js'
+import { canOffer, cancelRecovery, resumeDuet } from './haven-reconnect.js'
 import { createDunlinTerrain } from '../game/haven/dunlin.js'
 import { createInteriorTerrain } from '../game/haven/interiors.js'
 import { createAlderTerrain } from '../game/haven/alder.js'
@@ -110,6 +111,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     return send(peer, { type: 'haven', op: 'reject', token: theirs.token, reason: 'declined' })
   }
   if (!Number.isSafeInteger(token) || token < 1) return
+  if (op === 'resume') return resumeDuet(socket, p, peer, msg, now, send, storage)
   if (op === 'submit' || op === 'edges') {
     if (mine?.token !== token || !mine.start || mine.practice || !mine.selection) return
     const other = peer?.deserializeAttachment()
@@ -131,6 +133,8 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     return send(peer, { type: 'haven', op, token: theirs.token, event })
   }
   if (op === 'cancel') {
+    if (!mine) return cancelRecovery(socket, p, peer, msg, now, send, storage)
+    if (msg.resumeKey !== undefined && mine.resumeKey !== msg.resumeKey) return
     if (mine?.token !== token) return
     delete p.haven
     socket.serializeAttachment(p)
@@ -166,11 +170,16 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   function startRound(practice, arrangement) {
     const start = now + 4000
     const expires = start + (practice?.duration ?? songOf(arrangement).duration)
+    const reconnect = !practice && msg.reconnect === 1 && theirs.reconnect === 1
+    // Erase the capability even if neither player submits a journal.
+    if (reconnect) storage?.setAlarm(expires)
     const seats = [[socket, p, token, arrangement, theirs.selection], [peer, other, theirs.token, theirs.selection, arrangement]]
     for (const [ws, player, attempt, chosen, partner] of seats) {
       player.haven = { token: attempt, start, expires, seq: 0, ...(practice ? { practice } : { selection:chosen }) }
+      if (reconnect) player.haven.resumeKey = nonce()
       ws.serializeAttachment(player)
       send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon,
+        ...(reconnect && {resumeKey:player.haven.resumeKey}),
         ...(chosen?.keys === 5 && {keys:5}),
         ...(chosen?.arts && {arts:chosen.arts}),
         ...(chosen?.relic && {relic:chosen.relic}),
@@ -216,8 +225,11 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   if (theirs && !theirs.offer) return reject('busy')
   if (msg.offer !== undefined && msg.offer !== theirs?.offer) return reject('expired')
   if (!theirs) {
+    if (!canOffer(storage, now)) return reject('busy')
     const expires = now + 60000, offer = nonce()
+    delete p.confirmedResume
     p.haven = { token, expires, offer, practice, selection:chosen }
+    if (!practice && msg.reconnect === 1) p.haven.reconnect = 1
     socket.serializeAttachment(p)
     send(socket, { type: 'haven', op: 'waiting', token, expires })
     return send(peer, { type: 'haven', op: 'invite', expires, offer, practice,
