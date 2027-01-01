@@ -1,7 +1,8 @@
 // npm run haven, then node tools/haven/fiveWalk.js. Only disposable local
 // guest saves are seeded. With --public <revision>, --update or --drop,
 // start with empty books, play the opening duel and earn Hunter rank F.
-// --update and --drop stay on localhost. Add --quick for local seed data.
+// --update and --drop default to localhost. Add --quick for local seed data.
+// --public-drop <revision> only cuts the two disposable guests' own links.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright'
@@ -14,12 +15,12 @@ import {goBoard,observeOar,playOar} from './oarWalk.js'
 import {chart as trial} from '../../game/haven/oar.js'
 
 const [mode,revision,...rest]=process.argv.slice(2)
-const live=mode==='--public'
-const drop=mode==='--drop'
+const live=mode==='--public'||mode==='--public-drop'
+const drop=mode==='--drop'||mode==='--public-drop'
 const probe=mode==='--update'?await import('./duetUpdate.js'):drop?await import('./dropWalk.js'):null
 const fresh=live||!!probe&&revision!=='--quick'
 assert.ok(!rest.length&&(process.argv.length===2||live&&/^[0-9a-f]{7,40}$/.test(revision??'')||
-  probe&&(!revision||revision==='--quick')),'Expected --update or --drop [--quick], --public <revision prefix> or no arguments')
+  !live&&probe&&(!revision||revision==='--quick')),'Expected --update or --drop [--quick], --public or --public-drop <revision prefix> or no arguments')
 const base=live?'https://geekiie.github.io/super-saiyan-gogeta/':'http://127.0.0.1:'+Number(process.env.PORT||5173)+'/'
 const response=await fetch(base+'manifest.json?'+Date.now(),{redirect:'error',signal:AbortSignal.timeout(15000)})
 assert.ok(response.ok)
@@ -28,7 +29,7 @@ assert.ok(!live||manifest.revision.startsWith(revision),'Unexpected revision '+m
 for(const file of ['bellhartFive.js','oar.js','music/oar.json'])assert.ok(manifest.files['haven/'+file])
 const outside=live?/^(?!wss:\/\/super-saiyan-gogeta-(?:rooms|battle)\.ratom-us\.workers\.dev\/)/:
   /^(?!ws:\/\/127\.0\.0\.1:(?:8787|8788)\/)/
-const dir='output/playwright/haven/five/'+(live?manifest.revision.slice(0,10):probe?mode.slice(2)+(fresh?'':'-quick'):'local')
+const dir='output/playwright/haven/five/'+(live?(drop?'drop-':'')+manifest.revision.slice(0,10):probe?mode.slice(2)+(fresh?'':'-quick'):'local')
 await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
   '--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding',
@@ -89,7 +90,7 @@ function packet(seat,sent,payload){
     }
   }else{
     if(msg.op==='reject')report.errors.push(drop?'Worker rejected request':'Worker rejected '+msg.reason)
-    if(msg.op==='start')seat.start={keys:msg.keys,arts:msg.arts}
+    if(msg.op==='start')seat.start={start:msg.start,keys:msg.keys,arts:msg.arts}
     // Sent chunks might not have reached the verifier. Only its own
     // acknowledgement authorizes replaying a matching prefix or header.
     if(drop&&msg.op==='resumed'&&seat.submit){
@@ -311,8 +312,13 @@ async function back(seat,code){
   await page.waitForSelector(town)
   assert.equal(await page.textContent('#copy strong'),code)
   if(drop){
-    const connected=sockets.filter(ws=>!ws.isClosed()).map(ws=>new URL(ws.url()).port).sort()
-    assert.deepEqual(connected,['8787','8788'])
+    const connected=sockets.filter(ws=>!ws.isClosed()).map(ws=>{
+      const url=new URL(ws.url())
+      return live?url.hostname:url.port
+    }).sort()
+    assert.deepEqual(connected,live?
+      ['super-saiyan-gogeta-battle.ratom-us.workers.dev','super-saiyan-gogeta-rooms.ratom-us.workers.dev']:
+      ['8787','8788'])
   }else assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
   await page.keyboard.press('k')
   await page.waitForSelector(book+' .ka-points[data-total="1"][data-free="0"]')
@@ -399,6 +405,7 @@ try{
   await b.page.click('#rh-start')
   await both(perform)
   report.players=await both(verify)
+  assert.ok(Number.isFinite(a.start.start))
   assert.equal(a.start.start,b.start.start)
   for(const [here,peer] of [[a,b],[b,a]]){
     assert.deepEqual(here.verdict.personal,peer.verdict.partner)

@@ -1,5 +1,5 @@
 // npm run haven, then node tools/haven/fiveWalk.js --drop [--quick].
-// Use real loopback Workers. fiveWalk drives the two charts on their own
+// Use loopback Workers or --public-drop <revision> with fresh browser contexts.
 // Web Audio clocks and checks the submitted inputs and both verdicts.
 import assert from 'node:assert/strict'
 
@@ -19,7 +19,9 @@ function instrument(){
   window.WebSocket=class extends Native{
     constructor(...args){
       super(...args)
-      const port=Number(new URL(this.url).port)
+      const url=new URL(this.url)
+      const port=url.hostname==='super-saiyan-gogeta-rooms.ratom-us.workers.dev'?8787:
+        url.hostname==='super-saiyan-gogeta-battle.ratom-us.workers.dev'?8788:Number(url.port)
       sockets.set(port,this)
       this.addEventListener('open',()=>counts[port===8787?'lobby':'battle']++)
       if(port===8788)this.addEventListener('message',({data})=>{
@@ -73,7 +75,7 @@ function overlap(){
 }
 
 export async function prepare({base,seat,seats,report,at,shot}){
-  assert.equal(new URL(base).hostname,'127.0.0.1')
+  assert.ok(new URL(base).hostname==='127.0.0.1'||base==='https://geekiie.github.io/super-saiyan-gogeta/')
   await seat.page.addInitScript(instrument)
   let requests=0
   seat.page.on('websocket',ws=>ws.on('framesent',({payload})=>{

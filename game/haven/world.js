@@ -60,6 +60,12 @@ export function createHaven(ctx) {
   })
   const hud=mod('hud').createHud(ctx,root,{
     start:begin,back:leavePerformance,select,practice,import:importSongs,solo:()=>prepare({chart:s.selected}),
+    drill:practiceDrill,
+    part:weapon=>{
+      const base=entry().chart
+      if(!weapon||base.local)return withBell(base)
+      return withBell(mod('quantum').arrange(base,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]}))
+    },
     explore:()=>{ if (s.phase==='ready' && !s.selecting && !ensemble.waiting) phase('town') },
     learn:()=>{
       const chart=mod('tutor').lesson(entry().chart)
@@ -164,13 +170,15 @@ export function createHaven(ctx) {
     replay:()=>{const plan={...s.plan,duet:false,loop:false,replay:s.judge.replay()}
       back(); prepare(plan)},
     rehearse:ms=>{
-      const {chart,lesson}=s.plan
+      const {chart,lesson,source}=s.plan
       const idx=chart.phrases?.findIndex(p=>p.start===ms)??-1
       back()
       if (lesson || idx<0) return prepare({chart,lesson,practice:true})
-      practice(ms,chart.phrases[idx+1]?.start??chart.duration,false,'',chart)
+      const full=source??chart
+      practice(ms,full.phrases?.find(p=>p.start>ms)?.start??full.duration,false,'',full)
     },
-    back:leavePerformance,practice:()=>{back(); hud.rehearse()},
+    drill:(source,item)=>{back();practiceDrill(source,item,false)},
+    back:leavePerformance,practice:()=>{const original=s.plan.source??s.plan.chart;back();hud.rehearse(original)},
     teach:()=>{leavePerformance();explore.teach()}
   })
   const owner=s.owner={}
@@ -301,18 +309,26 @@ export function createHaven(ctx) {
     const chart=s.selected
     prepare({chart,practice:!!chart.local,duet:!chart.local && paired() && !ensemble.privateInvite})
   }
+  function practiceDrill(source,item,loop) {
+    const {id,name,notes,start,end,tip}=item
+    const finalImpact=notes.reduce((last,n)=>Math.max(last,n.end??n.time),0)
+    const chart={...source,practice:true,drill:id,notes,finalImpact,
+      duration:end,phrases:[{start,name,first:0,count:notes.length}]}
+    return prepare({chart,source,start,end,practice:true,loop,drill:{name,tip}})
+  }
   function practice(start,end,loop,weapon,source=entry().chart,pans=false) {
     try {
       let chart=source
       if (weapon && !chart.local) chart=mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
       if(!pans && source===entry().chart)chart=withBell(chart)
+      const full=chart
       if (start>0 || end<chart.duration) {
         const notes=chart.notes.filter(n=>n.time>=start && n.time<end)
         if (!notes.length) throw Error('This section has no notes.')
         chart={...chart,notes,phrases:chart.phrases?.filter(p=>p.start>=start && p.start<end),
           finalImpact:notes.reduce((last,n)=>Math.max(last,n.end??n.time),0)}
       }
-      prepare({chart,start,end,practice:true,loop,pans})
+      prepare({chart,start,end,practice:true,loop,pans,source:full})
     } catch(error) {hud.status(error.message)}
   }
   async function prepare(plan) {
@@ -605,10 +621,11 @@ export function createHaven(ctx) {
     if (hud.modal) {
       if (buttons[1]&&!prev[1]) root.querySelector('.rh-dialog').close()
       else if (buttons[0]&&!prev[0]) root.querySelector('#rh-rehearse').click()
+      else if (buttons[3]&&!prev[3]) root.querySelector('#rh-loop').click()
+      else if (buttons[4]&&!prev[4]) hud.changePart(-1)
+      else if (buttons[5]&&!prev[5]) hud.changePart(1)
       else if (dir) {
-        const select=root.querySelector('#rh-phrase')
-        select.selectedIndex=Math.max(0,Math.min(select.length-1,select.selectedIndex+dir))
-        select.focus()
+        hud.browse(dir)
       }
       return
     }
@@ -681,7 +698,7 @@ export function createHaven(ctx) {
       release()
       explore.release()
       previousPad=state.gamepad
-      if (s.phase==='ready') select(s.index)
+      if (s.phase==='ready')hud.select(s.tracks,s.index,settings,padKeys(s.selected.keys),s.selected)
     }
     audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
     let upcoming=null,elapsed=99
@@ -720,6 +737,7 @@ export function createHaven(ctx) {
       const total=Math.max(1,s.impact-s.lead)
       const labels=padKeys(chart.keys)??keyCodes()
       const hint=s.retake?.size?'Hold '+Array.from(s.retake,i=>labels[i].replace(/^Key/,'')).join(' + ')+' to resume':
+        s.plan.drill?s.plan.drill.tip:
         s.plan.rehearsal && pos<2450?'Ring the center bell with '+mod('settings').legend(labels[2])+'.':
         s.plan.trial && pos<1750?'Listen for four knocks. Come in with the fiddle.':
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):

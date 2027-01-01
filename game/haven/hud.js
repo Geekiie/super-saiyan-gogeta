@@ -83,15 +83,20 @@ export function createHud(ctx,parent,actions) {
   </div>
   <dialog class="rh-dialog"><form method="dialog">
     <button class="rh-x" value="cancel" aria-label="Close">×</button>
-    <div class="rh-chapter">Rehearsal</div>
+    <div class="rh-chapter">Rehearsal<i></i><b id="rh-part"></b></div>
     <h2>Practice a phrase</h2>
-    <label>Section<select id="rh-phrase"></select></label>
     <label class="rh-weapon">Arrangement<select id="rh-arrange">
       <option value="">Original · Longsword</option>
       <option value="longsword">Longsword · Variation</option>
       <option value="daggers">Daggers</option>
       <option value="hammer">Hammer</option>
     </select></label>
+    <label>Section<select id="rh-phrase" aria-describedby="rh-drill-tip"></select></label>
+    <figure class="rh-roll">
+      <figcaption><b></b><span></span></figcaption>
+      <canvas width="438" height="98" aria-label="Note positions by key, read from left to right"></canvas>
+      <p id="rh-drill-tip" aria-live="polite"></p>
+    </figure>
     <label class="rh-check"><input type="checkbox" id="rh-loop"> Repeat this section</label>
     <button type="button" class="rh-gold" id="rh-rehearse">Start practice</button>
   </form></dialog>`
@@ -148,7 +153,7 @@ export function createHud(ctx,parent,actions) {
       button.setAttribute('aria-pressed', String(chart.weapon===button.dataset.weapon))
       button.onclick=()=>actions.weapon(button.dataset.weapon)
     }
-    $('#rh-arrange').value=chart.seed==null?'':chart.weapon
+    if(!modal.open)arrange.value=chart.seed==null?'':chart.weapon
     picker.hidden = tracks.length===1
     $('.rh-song').hidden = !picker.hidden
     picker.replaceChildren(...tracks.map(({chart:c},i)=>new Option(
@@ -171,19 +176,105 @@ export function createHud(ctx,parent,actions) {
     const hints=ui.querySelectorAll('.rh-instruct span')
     hints[0].style.color=settings.colorblind?'#61dcff':settings.offenseColor
     hints[1].style.color=settings.colorblind?'#ffbf45':settings.defenseColor
-    phrases=chart.phrases ?? Array.from({length:Math.ceil(chart.duration/20000)},(_,i)=>({start:i*20000,name:'Section '+(i+1)}))
-    $('#rh-phrase').replaceChildren(new Option('Whole song','-1'),
-      ...phrases.map((p,i)=>new Option(time(Math.round(p.start/1000)*1000)+'   '+p.name,String(i))))
+    if(!modal.open)book=chart
+    labels=padKeys??settings.bindings[chart.keys].map(legend)
+    inks=settings.colorblind?['#61dcff','#ffbf45']:[settings.offenseColor,settings.defenseColor]
     $('#rh-best').hidden = true
-    $('#rh-loop').checked = false
+    if(modal.open)preview()
+    else $('#rh-loop').checked=false
     status('')
   }
   start.onclick=actions.start
-  $('#rh-practice').onclick=()=>modal.showModal()
+  // The selected weapon and its seed stay locked to the diagram until
+  // the player chooses to change parts. Draw the score in musical time.
+  let book,labels,inks,patterns=[]
+  const section=$('#rh-phrase'),arrange=$('#rh-arrange')
+  const drill=()=>patterns.find(item=>section.value==='drill:'+item.id)
+  function segment(){
+    const i=Number(section.value)
+    return drill()??{name:phrases[i]?.name??'Whole song',
+      start:phrases[i]?.start??0,end:i<0?book.duration:phrases[i+1]?.start??book.duration}
+  }
+  function preview(){
+    const pick=segment(),{start,end,name}=pick
+    const notes=pick.notes??book.notes.filter(n=>n.time>=start&&n.time<end)
+    const figure=$('.rh-roll'),paper=$('.rh-roll canvas'),g=paper.getContext('2d')
+    const step=17,left=42,w=paper.width-left-7,span=Math.max(1,end-start)
+    paper.height=step*book.keys+6
+    set($('figcaption b'),pick.tip?time(start)+'  ·  '+time(end):name)
+    set($('figcaption span'),notes.length+' notes  ·  '+duration(span))
+    set($('#rh-drill-tip'),pick.tip??(patterns.length?'For a shorter exercise, choose a pattern at the end of the section list.':
+      'Read from left to right. Long strokes end where you lift your finger.'))
+    figure.classList.toggle('rh-focus',!!pick.tip)
+    g.font='bold 13px Barlow, sans-serif'
+    g.textAlign='right'
+    for(let i=0;i<book.keys;i++){
+      const y=i*step+3
+      g.fillStyle='#d8c69f'
+      g.fillText(labels[i],left-9,y+13,32)
+      g.fillStyle=i%2?'#172639':'#112031'
+      g.fillRect(left,y,w,step-1)
+    }
+    const x=t=>left+Math.round((w-6)*(t-start)/span)
+    g.fillStyle='#435266'
+    for(let i=0;i<=8;i++)g.fillRect(left+Math.floor((w-1)*i/8),3,1,paper.height-7)
+    const size=notes.length>140?2:notes.length>60?4:6
+    for(const n of notes){
+      const a=x(n.time),b=n.end?Math.min(left+w-2,x(n.end)):a,y=11+n.lane*step
+      g.fillStyle=inks[+!!n.defense]??(n.defense?'#ff766c':'#51ceff')
+      if(n.end){
+        g.fillRect(a,y-1,Math.max(1,b-a),3)
+        g.fillRect(b,y-4,2,9)
+      }
+      g.fillRect(a,y-4,size,8)
+      if(n.defense&&size>=4)g.clearRect(a+1,y-2,size-2,4)
+      else if(size>=4){g.fillStyle='#d9faff';g.fillRect(a,y-4,size,1)}
+    }
+    $('#rh-rehearse').disabled=!notes.length
+  }
+  function parts(){
+    const old=section.value
+    phrases=book.phrases??Array.from({length:Math.ceil(book.duration/20000)},(_,i)=>({start:i*20000,name:'Section '+(i+1)}))
+    section.replaceChildren(new Option('Whole song','-1'),
+      ...phrases.map((p,i)=>new Option(time(Math.round(p.start/1000)*1000)+'   '+p.name,String(i))))
+    patterns=book.local?[]:ctx.modules['haven/drills.js']?.drills(book,ctx.modules['haven/catalog.js'])??[]
+    if(patterns.length){
+      const group=document.createElement('optgroup')
+      group.label='Pattern drills'
+      group.append(...patterns.map(p=>new Option('Practice  ·  '+p.name,'drill:'+p.id)))
+      section.append(group)
+    }
+    if([...section.options].some(o=>o.value===old))section.value=old
+    set($('#rh-part'),book.keys+' keys')
+    preview()
+  }
+  function rehearse(original){
+    book=original?.notes&&!original.drill&&!original.local&&!original.tutorial&&original.id===chart.id?original:chart
+    arrange.value=book.seed==null?'':book.weapon
+    section.value=''
+    parts()
+    modal.showModal()
+    section.focus({preventScroll:true})
+  }
+  function changePart(dir){
+    if(book.local)return
+    arrange.selectedIndex=(arrange.selectedIndex+dir+arrange.length)%arrange.length
+    arrange.onchange()
+    arrange.focus()
+  }
+  function browse(dir){
+    section.selectedIndex=Math.max(0,Math.min(section.length-1,section.selectedIndex+dir))
+    section.focus()
+    preview()
+  }
+  arrange.onchange=()=>{book=actions.part(arrange.value);parts()}
+  section.onchange=preview
+  $('#rh-practice').onclick=()=>rehearse()
   $('#rh-rehearse').onclick=()=>{
-    const index=Number($('#rh-phrase').value)
+    const {start,end}=segment(),loop=$('#rh-loop').checked,chosen=drill()
     modal.close()
-    actions.practice(phrases[index]?.start??0,index<0?chart.duration:phrases[index+1]?.start??chart.duration,$('#rh-loop').checked,$('#rh-arrange').value)
+    if(chosen)return actions.drill(book,chosen,loop)
+    actions.practice(start,end,loop,'',book)
   }
   $('#rh-settings').onclick=actions.settings
   $('#rh-learn').onclick=actions.learn
@@ -247,5 +338,5 @@ export function createHud(ctx,parent,actions) {
     set($('#rh-stop'),loop?'End loop':'Return')
   }
   return {select,phase,battle,status,readyView,travel,get modal(){return modal.open},
-    rehearse:()=>modal.showModal(),buttons:()=>buttons.filter(b=>!b.closest('[hidden]')&&!b.disabled), dispose(){ui.remove();style.remove()}}
+    rehearse,browse,changePart,buttons:()=>buttons.filter(b=>!b.closest('[hidden]')&&!b.disabled), dispose(){ui.remove();style.remove()}}
 }

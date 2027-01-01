@@ -52,7 +52,7 @@
 .rh-corner {position:absolute;right:2.5vw;bottom:3.55vh;gap:.6em;text-shadow:0 1px 4px #000}
 .rh-corner kbd{font-size:.85em;padding:0 .5em}
 .rh-stage select{width:100%;border:1px solid #b29968;color:#ffe6b9;background:var(--rh-blue);padding:.45em .5em;font:inherit}
-.rh-dialog {background:linear-gradient(135deg,#1a2c41,#101b2a);border:1px solid #d8b173;padding:2em;color:#f4e5c5;width:min(26em,88vw);box-shadow:0 1em 5em #0008}
+.rh-dialog {background:linear-gradient(135deg,#1a2c41,#101b2a);border:1px solid #d8b173;padding:1.7em 2em;color:#f4e5c5;width:min(30em,92vw);box-shadow:0 1em 5em #0008}
 .rh-dialog::backdrop{background:#040b18b8}
 .rh-dialog h2 {font-size:2em;margin:.45em 0 .75em}
 .rh-dialog label {display:block;color:#c5d2e2;margin:1em 0}
@@ -60,6 +60,24 @@
 .rh-dialog .rh-x {position:absolute;top:.3em;right:.7em;font-size:1.55em}
 .rh-dialog input {accent-color:var(--rh-gold)}
 .rh-dialog .rh-gold {width:100%;margin-top:1.6em}
+.rh-dialog {max-height:95vh;scrollbar-color:#b99558 #0e1e2b}
+.rh-dialog #rh-part{font-size:.98em;letter-spacing:.12em}
+.rh-dialog .rh-check{display:flex;align-items:center;gap:.58em}
+.rh-dialog .rh-check input{width:1.12em;height:1.12em;margin:0}
+.rh-roll{margin:.4em 0 1.15em}
+.rh-roll figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:1em}
+.rh-roll b{font:1.2em Georgia,serif;color:#ffdf9c}
+.rh-roll span{font-variant-numeric:tabular-nums;font-size:.91em;white-space:nowrap;color:#d0dfed}
+.rh-roll canvas{display:block;width:100%;margin:.55em 0;background:#0b1524;image-rendering:pixelated}
+.rh-roll p{margin:.53em 0 0;color:#c7d5e9;line-height:1.38}
+.rh-roll.rh-focus p{color:#ffe9c1}
+@media(max-height:645px){
+ .rh-dialog{font-size:13px;padding:1.15em 1.6em}
+ .rh-dialog h2{margin:.22em 0 .45em}
+ .rh-dialog label{margin:.56em 0}
+ .rh-dialog select{margin:.22em 0}
+ .rh-dialog .rh-gold{margin-top:.83em;height:2.75em}
+}
 .rh-play{background:linear-gradient(#070d19ca,#0a102237 12%,transparent 23%,transparent 81%,#070e1dc7)}
 /* Keep a pending game update out of the stamina bar, the reading lanes and
    the space where raised weapons and antlers cross on short screens. */

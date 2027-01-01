@@ -811,7 +811,8 @@ export function createResults(ctx, parent, actions) {
     const mode = replay ? 'Replay' : practice ? 'Practice' : ''
     const result = pans ? (won?'Hook earned':'Try again at 70%') : won ? 'Victory' : stats.hp<=0 ? 'Defeat' : 'Enemy escaped'
     outcome = mode ? mode+' · '+result : result
-    if(report) outcome=report.outcome
+    if(chart.drill)outcome=(replay?'Replay · ':'')+(stats.fullCombo?'Clean run':stats.accuracy>=.8?'Practice complete':'Try again')
+    else if(report) outcome=report.outcome
     else if(pans && replay) outcome='Replay · Four hooks'
     article.classList.toggle('trial',!!trial)
     article.setAttribute('aria-describedby',trial?'outcome best goal vital coaching':'outcome')
@@ -838,15 +839,17 @@ export function createResults(ctx, parent, actions) {
     set('best', trial?'Grade '+stats.grade:pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
     get('missed').disabled = stats.misses===0
     get('inspect').hidden = !events.length
-    const target = !trial && (pans ? won&&nextHook&&actions.teach&&{name:nextHook} : actions.rehearse && practiceTarget(chart,events))
+    const drill=!trial&&!pans&&!practice&&!chart.local&&actions.drill&&
+      ctx.modules?.['haven/drills.js']?.recommend(chart,events,ctx.modules['haven/catalog.js'])
+    const target = drill||(!trial&&!chart.drill && (pans ? won&&nextHook&&actions.teach&&{name:nextHook} : actions.rehearse && practiceTarget(chart,events)))
     rehearse.hidden = !target
-    rehearse.onclick = !target ? null : pans ? actions.teach : () => actions.rehearse(target.start)
+    rehearse.onclick = !target ? null : drill ? ()=>actions.drill(chart,drill) : pans ? actions.teach : () => actions.rehearse(target.start)
     if (target) {
-      rehearse.firstChild.textContent = pans?'Next hook':target.misses===1 ? '1 miss' : target.misses+' misses'
-      rehearse.title = (pans?'':'Practice ')+target.name
+      rehearse.firstChild.textContent = drill?'Suggested drill':pans?'Next hook':target.misses===1 ? '1 miss' : target.misses+' misses'
+      rehearse.title = (pans||drill?'':'Practice ')+target.name
       rehearse.lastChild.textContent = rehearse.title+' ›'
     }
-    const title=pans&&!trial?chart.phrases[0].name:chart.title
+    const title=chart.drill||pans&&!trial?chart.phrases[0].name:chart.title
     set('title', title)
     get('title').title = title
     const keys = chart.keys+'K'
