@@ -4,11 +4,15 @@
 
 An adventurer hears a familiar enemy across the marsh, follows its call and takes a friend into the fight. The friend knows the drum part. The adventurer has spent a week learning the fiddle. On the last chord they cut a chain that has been holding a ferry gate shut for nine years.
 
-A keeper can now walk the canal district, meet its residents, explore the kiln road and take up one of three weapon parts against the Bellhart. Personal mastery opens eight codex leaves. A complete first region, skill trees, joint finishing choreography and larger communities are still ahead. Use the [inventory](CONTENT_DATABASE.md) to distinguish playable steps from the longer narrative below.
+A keeper can now walk the canal district, meet its residents, explore the kiln and salt roads and take up one of three weapon parts against the Bellhart. Personal mastery opens eight codex leaves. A complete first region, skill trees and larger communities are still ahead. Use the [inventory](CONTENT_DATABASE.md) to distinguish playable steps from the longer narrative below.
+
+Open **Character** with V or LB while exploring or before a fight. Name the keeper and choose hair style, hair color, skin, eyes, coat and scarf. Turn the figure through eight angles and walk in place. Switch between the full figure and a close-up with Z or L3. Save applies the appearance in town and combat. A canceled draft stays private. The lobby nickname still identifies the guest save.
 
 Press **M** or controller **X** in town for the field atlas. Each keeper maps their own journey. Walk near a landmark to learn its name. Switch between visited districts with Left and Right or LB and RB. **L** or **Y** hides names. The journal also has an Open map button. Routes and carried objects offer clues without an objective arrow.
 
 In the Knotted Oar, ask Hob about four hooks or inspect the pans. The lesson uses the keeper’s actual bindings. A successful strike swings the matching pan. Stay upright and reach 70% accuracy in each exercise to earn a place at the Low Table. The next hook leads directly to Hob’s instructions. Replays are for review.
+
+On Latch road, taking a rubbing and walking the salt road are independent choices. The fishing village rewards looking down at the water and listening for a boat. Finch can trace the clue on the keeper’s palm at any tide. Each keeper decides how to welcome the new arrival, even if the two friends choose different pennants.
 
 ## What the player learns from a fight
 
@@ -58,7 +62,7 @@ Dessa catches a falling pan. Its red outline introduces a guard. A swinging kett
 
 ### 3 · The twenty-fourth ticket
 
-The tavern wall lists twenty-three missing people. Tavi has a ticket numbered twenty-four. The player can ask Dessa about the missing name or learn it by rubbing the brass against the old fare board in Latch. A skiff from the tavern and a trail through the kilns reach the same meeting place. A friend who takes the other path can contribute a different clue.
+The tavern wall lists twenty-three missing people. Tavi has a ticket numbered twenty-four. The player can ask Dessa about the missing name or learn it by rubbing the brass against the old fare board on Latch road. A skiff from the tavern and a trail through the kilns reach the same meeting place. A friend who takes the other path can contribute a different clue.
 
 At the causeway, the first hoof lands in time with the frame drum. Keep the preview opt-in. Offer a rehearsal before combat and a way to gather the party. Daylight, rain and the location of the sun continue through the fight. The official encounter is available around the clock. The existing Prelude is the first full performance.
 

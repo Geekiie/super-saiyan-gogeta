@@ -2,7 +2,7 @@
 
 ## Release blockers
 
-- The development world uses the local Worker snapshot. Production lacks its handlers. Avoid the existing public invite URL for these tests. Launch through [the local instructions](TECHNICAL_ARCHITECTURE.md).
+- The public [guest build](https://geekiie.github.io/super-saiyan-gogeta/) supports two-player rooms. Guest appearance, name, journal and discovery records can be lost if browser storage is cleared. A different lobby nickname opens a separate guest save. For account work use [the local launcher](TECHNICAL_ARCHITECTURE.md).
 - The current room admits two players. One can watch a public solo encounter. The passkey service runs locally and personal clears use a server replay check. There is no production shard, account recovery, spectator lobby, authoritative economy, trade, ranked queue or raid service. A valid replay cannot establish human authorship.
 - The [content inventory](CONTENT_DATABASE.md) is far below the master targets. The first encounter and first settlement must reach a strong standard before expanding production.
 - No authorized catalog of familiar osu! recordings was provided. Private files are not release assets. Source masters remain in ignored local storage.
@@ -18,4 +18,6 @@
 - A paused solo hold requires pressing the held key again to resume. A duet continues while its local menu is open. Verify physical device disconnection and operating system audio interruptions.
 - Only standard Prelude has a persistent personal best. Seeded alternatives remain unranked. The optional songbook stores private recordings in this browser. The browser can evict this data. Keep source files separately.
 - The editor works in memory. Export to retain edits. Instrument tags are annotation, with no separate audio stems.
-- The reflection atlas, distant scenery and shadows approximate a changing viewpoint. The initial page still includes all game data and music. Separate on-demand packs are needed before producing a large music catalog.
+- The local development launcher fetches recordings as needed. The portable page still includes every recording. A larger catalog needs a bounded distribution strategy.
+- Latch uses a separate reflection pass. Check first-visit loading, foreground cutaways and reflections on lower-end hardware. The seven stilt houses are exteriors. Players share the tide and can see one another while the landing decorations, pennant and keepsake follow the viewer’s own story.
+- Check the topknot turn, eye spacing and the creator’s close-up with players on their own screens. The automated pose sweep measures reach and clipping. It cannot assess whether people like the characters.

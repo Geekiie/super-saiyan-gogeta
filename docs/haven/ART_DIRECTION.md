@@ -8,7 +8,7 @@ At dusk a white hart comes down to the abandoned landing. Its antlers carry the 
 
 This is the visual premise of Reedwake. Give each region a different relationship between its landscape, its livelihood and its music. Let the player recognize the sound of a place from a single still frame.
 
-**Current scope.** The market, bridges, two building interiors, the sounding vault, western kiln road and causeway are explorable. The distant skyline beyond Vey remains scenery. Walk under different conditions including night, rain and late afternoon.
+**Current scope.** The market, bridges, two building interiors, the sounding vault, western kiln road, Latch and the causeway are explorable. The distant skyline beyond Vey remains scenery. Walk under different conditions including night, rain and late afternoon.
 
 ## Shape, color and light
 
@@ -17,7 +17,7 @@ Reedwake's three long curves are the arch, the sag in the bell rope and the gold
 | Visual role | Reference colors | Use |
 | --- | --- | --- |
 | Outlines and deep shadow | `#181229` · `#191932` · `#28162E` | Preserve a continuous silhouette in front of both bright water and dark stone. Use indigo in the shadow of white fur. |
-| Keeper and partner | `#16606C` · `#DE252A` · `#773FBB` | Lead with a red scarf and a teal coat. Give the second keeper a violet scarf, a separate depth plane and a distinct silhouette in motion. |
+| Keeper and partner | `#16606C` · `#DE252A` · `#773FBB` | Default to red and violet scarves. Players can match colors and hairstyles, so separate the keepers in depth and keep both silhouettes legible in motion. |
 | Bellhart | `#EFEEE3` · `#EC9637` · `#5EF6E4` | Give the hart the largest area of ivory in the frame. Keep the copper tines, pendant and eyes distinct in profile. |
 | Copper, stone and chalk | `#A3694D` · `#665364` · `#FFE79F` | Save narrow gold edges for sun-facing lips, rings and seams. Let submerged stone shift toward the cool color of the water. |
 | Rhythm interface | `#51CEFF` · `#FF766C` over `#131F32` | These are the default strike and guard colors. Respect custom colors and preserve the separate sword and shield cues. |
@@ -43,7 +43,9 @@ To frame another battle, block in feet, eye lines, the largest weapon arc and a 
 
 ## Authoring scale and movement
 
-Draw faces in the indexed [pixel sources](../../tools/haven/pixels/art). Each cel is 32 × 32 with eyes at row 20, a tapered jaw, pointed locks and narrow dark eyes. Give each keeper a short angular eyelid over a warm iris, using only two rows for the open eye in repose. Leave a narrow wedge of cream at the outer corner. Avoid bright highlights. Keep the jaw close to the scarf. The eye anchor sits eight pixels above the shoulder line in a neutral pose. Use `node tools/haven/poses.js` to review stride, shoulder and hand motion across all facings. Keep colors discrete and edges clean. Use [the headless editor workflow](../../tools/haven/pixels/README.md) to export, paint in an indexed PNG editor, import and verify the palette. The [runtime](../../game/haven/headAtlas.js) copies opaque runs exactly, preserving the face through walking, bracing and blinking. Check all directions at native size and 3× via `node tools/haven/dunlinViews.js --portraits`. Give the two keepers separate silhouettes, skin ramps, jewelry and hair masses. Keep all illustrations original and grid-authored.
+Draw faces in the indexed [pixel sources](../../tools/haven/pixels/art). Each cel is 32 × 32. Place the eye anchor at row 20, eight pixels above the shoulder line in a neutral pose. Keep the jaw tapered and close to the scarf. Use three rows for each open eye. A short lid sits over the darker iris and a single brighter pixel carries the chosen eye color. Keep the cream corner small. In the [topknot](../../tools/haven/pixels/art/partner.js), the iris centers are four pixels apart head-on and three at three-quarter view. Follow the ribbon around the bun through all eight directions and check the fringe over the far eye when the head turns.
+
+The [outfitter](../../game/haven/tailor.js) draws the actual keeper in the selected colors. Check the walk, blink and turn at full length, then zoom in with Z. Compare Windswept, Topknot, Gale and Briar under the same light. Use `node tools/haven/poses.js` to review stride, shoulder and hand motion across all facings. Use [the headless editor workflow](../../tools/haven/pixels/README.md) to export, paint in an indexed PNG editor, import and verify the palette. The [runtime](../../game/haven/headAtlas.js) copies opaque runs exactly. Check native size and 3× with `node tools/haven/dunlinViews.js --portraits`.
 
 - **Actors.** Work at 36 source pixels per metre in [spriteRaster](../../game/haven/spriteRaster.js). The foot pivot is the origin and drawing Y increases downward. A 1.95 m silhouette occupies roughly 70 source pixels. Leave additional transparent space for attacks, antlers, loose cloth and extreme poses. Draw the rear limbs, torso, front limbs and carried objects in their intended occlusion order. Check every joint at maximum reach.
 - **Pixels in motion.** Pose the parts and rasterize them back onto the same grid. The sRGB data texture uses nearest filtering without mipmaps. Current pose drawing targets 48 Hz, or 20 Hz in reduced motion, with an immediate redraw for a new strike. Body travel, shadows and trails can update on render frames. Note feedback must remain immediate during a chord.
@@ -58,6 +60,8 @@ The [keeper](../../game/haven/spriteKeeper.js) carries the action through the sh
 ## Rendering contract
 
 `createDunlin(ctx)` owns the town scene, camera, terrain, landmarks, sky, planting, lights, weather and [canal](../../game/haven/dunlinRiver.js). An 18-minute day and shared rain cycle modulate the sun, hemisphere, fog and water. The 1408 × 1088 town reflection atlas captures architecture. Separate shaders animate ripples and lantern light. A shared actor design carries through [interiors](../../game/haven/interiors.js) and the [Alder Run](../../game/haven/alder.js) trails. These stages allocate on first visit and release when leaving the world.
+
+In [Latch](../../game/haven/latch.js), keep the bridge inscription readable in reflection at low tide and the raised loft visible from the stairs. The paired [water](../../game/haven/latchSea.js) and [sky](../../game/haven/latchSky.js) views put the windmills above a band of sunlit foam. Let the camera rise at the lookout. Inspect the gold and crimson views of the landing, with and without rain. Test the cutaway roofs at the approach to each house.
 
 ## Earlier standalone lighting study
 

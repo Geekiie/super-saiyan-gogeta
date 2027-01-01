@@ -1,6 +1,6 @@
 # Rhythm Haven · World bible
 
-**Story spoilers.** The playable opening covers the lower town of Dunlin, the Bellhart at Reedwake Causeway and the kiln road through Alder Run. The first watch can earn a wage. The *Halfpenny* has yet to carry anyone home. The [content inventory](CONTENT_DATABASE.md) records what can be played and tested. The history of the terraces and the voyage to the top guide future production.
+**Story spoilers.** The playable opening covers the lower town of Dunlin, the Bellhart at Reedwake Causeway, the kiln road through Alder Run and the salt road to Latch. The first watch can earn a wage. The *Halfpenny* has yet to carry anyone home. The [content inventory](CONTENT_DATABASE.md) records what can be played and tested. The history of the terraces and the voyage to the top guide future production.
 
 > The ferry sank nine years ago. Every dusk, the stag still rings for one last passenger.
 
@@ -74,6 +74,14 @@ The western chalk seam holds a ferryman’s gong and a blue letter. Eda’s late
 From the brass sight at Vey lookout a small hand asks for supper, then a second tugs at a sleeve. Smoked eel stew brings out two bowls. Winter pear pie brings out two tin plates. A keeper who copied the letter before placing the order can signal for a split salt loaf and see both children. The letter can still be read later. The first order stays on the back of the clay token.
 
 Eda sends two portions. Three clean spoons come back. The third place is for the keeper.
+
+### Latch · A dry first step
+
+On the salt road the water comes up between the boards. Three strings of cork hang at the net gantry. Each boat has its own call. Read them with a thumb in the dark. The Gudgeon gives one knock then two, the Thimble gives two then one, and the Wren gives three together.
+
+At low tide the bridge writes EAST in the water. Finch, the net mender, can trace it on a palm even in a flood. Wet prints lead from the middle pier to a sounding post under the eastern stairs. Two nails jump together. After a pause a third one jumps. Up in the signal loft there’s a line for each boat.
+
+The [Thimble](../../game/haven/latchQuest.js) is bringing Finch’s new granddaughter ashore. Sivi, the baby’s aunt, has dyed six flowers into a square of cloth. Hoist gold and the whole market lays out its best sails. A little line of wet toes runs through the flowers. Hoist crimson and the nets draw shut for the family. Finch has ironed his best coat for her first step. The baby gets a button off it before anybody can stop her. Take the skiff home to Dunlin with a square of sailcloth or a button threaded in crimson.
 
 ## Floor 01 · Direction for the rest of the region
 

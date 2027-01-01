@@ -2,7 +2,7 @@
 
 [Play in your browser](https://geekiie.github.io/super-saiyan-gogeta/) · [Download the game](https://github.com/Geekiie/super-saiyan-gogeta/releases/download/play/Super-Saiyan-Gogeta.html)
 
-Two friends, one lobby and three worlds. Fight in **Gogeta**, take the late shift together at **Wren & Co.** or race go-karts at **Sunbreak GP**. Open the pause menu and pick a world to move both players together.
+Two friends, one lobby and four worlds. Fight in **Gogeta**, take the late shift together at **Wren & Co.**, race go-karts at **Sunbreak GP** or play a duet in **Rhythm Haven**. Open the pause menu and pick a world to move both players together.
 
 ## Play together
 
@@ -78,6 +78,25 @@ Drift through the banked bends to keep a tighter line at speed. The kart turns h
 
 Player item boxes give a turbo 40% of the time, a shell 35%, a shield or pulse 10% each and a mine 5%. A shell aims for the closest racer in the direction you choose. With nobody to target it keeps moving that way. A shield blocks a hit. You can jump over mines.
 
+## Rhythm Haven
+
+Select **Esc → Rhythm Haven**. You start at Dunlin market. Head east to face the Bellhart, try the copper pans in the Knotted Oar or inspect the fare board on Latch road to follow the salt road to the sea.
+
+| Action | Keyboard | Standard controller |
+| --- | --- | --- |
+| Move and run | WASD, hold Shift | Left stick, hold RB / R1 |
+| Talk or inspect | E | A / Cross |
+| Open character creator | V | LB / L1 |
+| Toggle portrait close-up in the creator | Z | Left stick click (L3) |
+| Field journal | J | Y / Triangle |
+| Map | M | X / Square |
+| Encounter menu in town | C | B / Circle |
+| Hit the four lanes from left to right | D F J K | LT LB RB RT / L2 L1 R1 R2 |
+
+Press the matching key as each note reaches the line. Blue notes strike, red notes defend. Hold longer notes through the trail and release at its tip. For a duet, both players choose a weapon and ready up. You can also **Fight solo** while your friend watches from the crossing.
+
+The public game saves guest outfits and stories in this browser under your lobby nickname. Keep the same nickname and browser profile to return. Passkey accounts are [local to the development server](docs/haven/IDENTITY.md). The [playable opening](docs/haven/CONTENT_DATABASE.md) is in development.
+
 ## Sound
 
 Use **Settings → Sound effects** to mute all worlds. In Night Shift, stereo footsteps can help you locate your partner or catch the spider moving nearby. In a race, listen for a shell approaching and the engine pitch changing through each gear.
@@ -87,6 +106,7 @@ The game includes [CC0](https://creativecommons.org/publicdomain/zero/1.0/) audi
 - **Gogeta** uses lentikula’s [Sci-Fi Weapon Shots](https://lentikula.itch.io/sci-fi-weapon-shots-sfx-freecc0) and [Basic Spell Impacts](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx) from [150 Combat Sound Effects](https://opengameart.org/content/150-combat-sound-effects), [punches](https://opengameart.org/content/37-hitspunches), [swishes](https://opengameart.org/content/swishes-sound-pack) and [ocean waves](https://opengameart.org/content/beach-ocean-waves).
 - **Night Shift** combines [carpet footsteps](https://freesound.org/people/theshuggie/sounds/371017/), [rain on a window](https://opengameart.org/content/rain-on-window-loop), [elevator doors](https://opengameart.org/content/old-elevator-door) and [creature vocals](https://opengameart.org/content/insect-or-alien-scream-short).
 - **Sunbreak GP** uses [engine](https://freesound.org/people/AlexanderChe/sounds/362941/) and [idle](https://freesound.org/people/jonatantevaniemi/sounds/772998/) recordings, [tire skids](https://bigsoundbank.com/screeching-tires-4-s2371.html) and [Kenney’s Voiceover Pack](https://kenney.nl/assets/voiceover-pack).
+- **Rhythm Haven** features [original music and effects](docs/haven/MUSIC_AND_BEATMAPPING.md), including a separate theme for each of Dunlin, Alder Run and Latch. Imported practice songs stay on your device.
 - **Menus and lobby** use [Kenney’s Interface Sounds](https://opengameart.org/content/interface-sounds).
 
 ## Connections
@@ -111,7 +131,8 @@ Use Node.js 22.19 or newer. Run `npm ci` and `npm run dev`. Open [localhost](htt
 
 - `game/` contains the live code. Modules are self-contained ES modules. Reference siblings through `ctx.modules` and use `ctx.sources` for text assets. Keep shared state compatible across updates.
 - `shell/` contains the persistent loader, Three.js renderer, networking, and update client. Changes to these or the embedded fonts ship in the next full download or fresh web visit. They never trigger a forced restart.
-- `server/` contains two Cloudflare Workers. Run `npm run rooms` and `npx wrangler dev -c wrangler.battle.jsonc --port 8788` in separate terminals and open [local rooms](http://127.0.0.1:5173/?localRooms). Server changes require separate Worker deployments.
+- `server/` contains the public lobby and battle Workers. Run `npm run rooms` and `npx wrangler dev -c wrangler.battle.jsonc --port 8788` in separate terminals and open [local rooms](http://127.0.0.1:5173/?localRooms). Server changes require separate Worker deployments.
+- Run `npm run haven` for [local Rhythm Haven development](docs/haven/TECHNICAL_ARCHITECTURE.md) with both room services and a separate keeper register.
 - `npm test` exercises the room service locally. `npm run build` produces a portable `dist/index.html` and the live file manifest.
 
 The game uses Three.js, Bangers, Barlow and Barlow Condensed. Their license notices are embedded in the portable HTML.

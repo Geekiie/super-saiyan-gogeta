@@ -2,13 +2,13 @@
 
 ## Play on this computer
 
-Run `npm run haven` from the repository root and open [Rhythm Haven on localhost](http://localhost:5173/?localRooms). Create or join a room, choose Rhythm Haven and open the account panel. Register a nickname and a passkey, then choose a keeper name. To return, choose **Sign in with a passkey**. A nickname can be shared by multiple people. Choosing the saved passkey selects the account.
+Run `npm run haven` from the repository root and open [Rhythm Haven on localhost](http://localhost:5173/?localRooms). Create or join a room, choose Rhythm Haven and open the account panel. Register a nickname and a passkey, then choose a keeper name and outfit. The portrait can be edited later through **Character**. To return, choose **Sign in with a passkey**. A nickname can be shared by multiple people. Choosing the saved passkey selects the account.
 
 The [WebAuthn relying party rules](https://www.w3.org/TR/webauthn-3/#relying-party-identifier) require a domain. Use `localhost` for passkeys. The old `127.0.0.1` address and builds opened from disk retain guest play. The browser also needs a compatible authenticator and support for the JSON credential helpers. The game never asks for a password or receives the authenticator's private key.
 
 **Keep the passkey and the development database.** Each account has one discoverable credential. Losing access to it can strand the character. There is no recovery or second-key enrollment yet. Sign-out revokes the current session. **On all devices** revokes every active session for that account. A passkey itself remains registered. The game stores no email address, contact list or payment data.
 
-This service is local. It does not add authentication to the current public deployment or allow friends on separate machines to share an identity service. The room's guest identity and each private song library remain separate.
+The [public game](https://geekiie.github.io/super-saiyan-gogeta/) accepts guests. The passkey register is local to development. A guest can choose a character name without changing the lobby nickname used to retrieve the browser save. Signing out restores that guest’s appearance. The room sends the selected six-digit look with travel updates. Account identifiers and private song libraries stay separate.
 
 ## Development boundary
 
@@ -43,11 +43,14 @@ From PowerShell in the repository root run the following.
 ```powershell
 $env:HAVEN_BROWSER_ACCOUNTS = '1'
 node --test server/haven-account.test.js
+node tools/haven/lookRegister.js
 ```
 
 [The integration test](../../server/haven-account.test.js) starts temporary local Workers and Chrome with isolated virtual authenticators. It checks origin handling, bounded input, expiry, a simultaneous verification race, equal names in independent accounts, cross-account isolation, character persistence, local Worker restarts, individual and global sign-out, and a fresh login after expiry. It advances the recorded session expiry in the disposable SQLite database to avoid waiting a week. It never reads the development database or real passkeys. The browser test also runs with `HAVEN_BROWSER_RECORDS=1`. The remaining test groups run with plain `npm test`.
 
 In the separate timed cleanup check, a registration was left unfinished for 158 seconds. Submitting the old transaction to the Worker returned HTTP 401 with `ceremony_expired`. After shutdown the test database had no pending transactions or throttle records. The combined account, character and passport suite passed 13 checks with `HAVEN_BROWSER_PASSPORT=1` and `HAVEN_BROWSER_ACCOUNTS=1`. These runs used software authenticators on loopback.
+
+The [outfitter check](../../tools/haven/lookRegister.js) uses a disposable localhost Worker and two clean Chrome profiles with a virtual passkey. The first profile created and edited a keeper, discarded an edit, and signed out to the original guest. The second profile restored the saved portrait and revision 3 without an extra write. This measures appearance persistence. Full journal synchronization remains separate.
 
 ## What the journal restores
 
