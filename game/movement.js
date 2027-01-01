@@ -49,7 +49,10 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
   async function lock() {
     if (locked() || signal.aborted) return
     try {
-      await canvas.requestPointerLock({ unadjustedMovement: true })
+      // Request pointer lock first. Fullscreen consumes the same user gesture.
+      const request = canvas.requestPointerLock({ unadjustedMovement: true })
+      movement.fullscreen?.()
+      await request
     } catch (error) {
       // Browsers without raw mouse support can still use normal pointer lock.
       if (error.name === 'NotSupportedError' && !signal.aborted && !locked()) {
@@ -237,5 +240,6 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     }
   }
 
-  return { update, lock, shove, flight, jump, respawn, dispose: () => events.abort() }
+  const movement = { update, lock, shove, flight, jump, respawn, dispose: () => events.abort() }
+  return movement
 }

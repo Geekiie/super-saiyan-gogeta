@@ -1,5 +1,5 @@
 const moves = ['punch','ki','kame','galick','masenko']
-const reserved = ['KeyW','KeyT','KeyR','KeyQ','KeyN','KeyL','KeyF','KeyS','KeyD','KeyA',
+const reserved = ['ControlLeft','ControlRight','KeyW','KeyT','KeyR','KeyQ','KeyN','KeyL','KeyF','KeyS','KeyD','KeyA',
   'KeyC','KeyP','KeyH','KeyJ','KeyU','Tab','F5','F6','F4','Backspace','ArrowLeft','ArrowRight',
   'Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0',
   'Equal','Minus','NumpadAdd','NumpadSubtract']
@@ -68,16 +68,40 @@ export function createControls(ctx, movement, combat, sound) {
     attack: pressed => combat.attack(pressed && playing()) }
   const pad = modules['gamepad.js'].createGamepad(state)
 
-  // Only claim gameplay shortcuts in an active session. Leave Esc available.
+  // Reserved browser shortcuts require both DOM fullscreen and Keyboard Lock.
+  // Never request Escape. Respect an explicit fullscreen exit for this room.
   let captured = false
+  function warn() {
+    if (signal.aborted || !state.inRoom || state.shortcutWarning) return
+    state.shortcutWarning = true
+    ctx.toast('Browser shortcuts active. Avoid Ctrl+W. Allow keyboard lock in full screen.')
+  }
+  function fullscreen() {
+    if (!state.inRoom || state.settingsOpen || state.picker || state.gamepad ||
+        document.fullscreenElement || state.fullscreenAttempted || navigator.userActivation?.isActive === false) return
+    state.fullscreenAttempted = true
+    if (!document.fullscreenEnabled || !navigator.keyboard?.lock) return warn()
+    try {
+      document.documentElement.requestFullscreen({ navigationUI:'hide' }).catch(warn)
+    } catch { warn() }
+  }
+  movement.fullscreen = fullscreen
   function protect() {
-    const need = state.inRoom && !!document.fullscreenElement && (playing() || state.picker)
+    const need = !!(document.fullscreenElement && (playing() || (state.inRoom && state.picker)))
     if (need === captured) return
     captured = need
-    if (!navigator.keyboard?.lock) return
-    if (need) navigator.keyboard.lock(reserved).catch(() => {})
-    else navigator.keyboard.unlock()
+    if (!need) return navigator.keyboard?.unlock?.()
+    if (!navigator.keyboard?.lock) return warn()
+    try {
+      navigator.keyboard.lock(reserved).catch(() => { if (captured) warn() })
+    } catch { warn() }
   }
+  document.addEventListener('fullscreenchange', () => {
+    if (state.inRoom) state.fullscreenAttempted = true
+    protect()
+  }, { signal })
+  // A live patch can arrive while the pointer is already locked.
+  canvas.addEventListener('click', () => { if (playing()) fullscreen() }, { signal })
   window.addEventListener('beforeunload', e => {
     if (state.inRoom) { e.preventDefault(); e.returnValue = true }
   }, { signal })
@@ -86,8 +110,9 @@ export function createControls(ctx, movement, combat, sound) {
     // Old downloadable shells have a global U shortcut. Keep installation explicit.
     if (e.code === 'KeyU' && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation()
     if (!state.inRoom || e.target?.tagName === 'INPUT') return
-    if (e.ctrlKey || e.metaKey || e.altKey || ['F5','F6','Tab','Backspace'].includes(e.code)) {
+    if (e.ctrlKey || e.metaKey || e.altKey || ['ControlLeft','ControlRight','F5','F6','Tab','Backspace'].includes(e.code)) {
       if ((playing() || state.picker) && e.code !== 'Escape') {
+        if (e.ctrlKey && !document.fullscreenElement) warn()
         e.preventDefault()
         e.stopImmediatePropagation()
       }
@@ -102,6 +127,12 @@ export function createControls(ctx, movement, combat, sound) {
     }
     if (!playing() && !state.picker) return
     if (state.gamepad && locked()) gamepad(false)
+    if (state.world==='night') {
+      if (e.code==='KeyE') state.nightInput?.('use')
+      if (e.code==='KeyF') state.nightInput?.('light')
+      if (e.code==='KeyM' || e.code==='KeyQ') state.nightInput?.('map')
+      return
+    }
     if (e.code === 'KeyV') view()
     if (e.code === 'KeyR') target()
     if (e.code === 'KeyQ') { e.preventDefault(); menu(true) }
@@ -111,6 +142,14 @@ export function createControls(ctx, movement, combat, sound) {
     if (e.code === 'KeyQ' && state.picker && !state.gamepad) menu(false)
   }, { signal })
   window.addEventListener('mousedown', e => {
+    if (state.world==='night') {
+      if (locked() && playing()) {
+        if (state.gamepad) gamepad(false)
+        if (e.button===0) state.nightInput?.('use')
+        if (e.button===2) state.nightInput?.('light')
+      }
+      return
+    }
     if (e.button === 2 && locked() && playing()) {
       if (state.gamepad) gamepad(false)
       combat.guard(true)
@@ -132,6 +171,7 @@ export function createControls(ctx, movement, combat, sound) {
   document.addEventListener('pointerlockchange', () => {
     if (!locked() && !state.gamepad) combat.cancel()
     else state.paused = false
+    protect()
   }, { signal })
   document.addEventListener('contextmenu', e => { if (playing()) e.preventDefault() }, { signal })
   document.addEventListener('wheel', e => {
@@ -145,7 +185,8 @@ export function createControls(ctx, movement, combat, sound) {
     update(dt) {
       if (state.inRoom !== inRoom) {
         inRoom = state.inRoom
-        if (!inRoom) state.paused = state.picker = false
+        if (!inRoom) state.paused = state.picker = state.fullscreenAttempted = false
+        else if (document.fullscreenElement) state.fullscreenAttempted = true
       }
       pad.update(dt)
       protect()
