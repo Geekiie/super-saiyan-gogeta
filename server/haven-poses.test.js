@@ -2,6 +2,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { auditPoses,checkContact } from '../tools/haven/poses.js'
 import { keeperColors,partnerColors } from '../game/haven/spriteKeeper.js'
+import { readFile } from 'node:fs/promises'
+
+test('Custom eyes and hair keep their anchors in both travelling roles across every stride',async()=>{
+  const art=JSON.parse(await readFile(new URL('../game/haven/heads.json',import.meta.url),'utf8'))
+  const roles=['keeper','partner','gale','briar']
+  const frames=['front','quarter','side','turn','back','turn','side','quarter']
+  const lids={front:'blinkFront',quarter:'blinkQuarter',side:'blinkSide'}
+  // Verify the rendered texture after the pack, scarf and weapons are layered.
+  for(let cut=0;cut<4;cut++){
+    const looks=[cut+'37711',(cut+1)%4+'36722']
+    const result=await auditPoses({looks,cycles:1,onFrame(sheet,{id,dir}) {
+      const {pose,pivotX,pivotY,width,texture}=sheet
+      const look=looks[Number(id==='@partner')]
+      const {frames:cels}=art[roles[look[0]]]
+      const name=frames[dir]
+      const rows=cels[pose.blink&&lids[name]||name]
+      const x=pivotX+pose.hx-16,y=pivotY+pose.hy+Math.round(pose.nod*4)-20
+      const pixels=texture.image.data
+      for(let row=0;row<rows.length;row++){
+        for(let col=0;col<rows[row].length;col++){
+          const key=rows[row][col]
+          if(key!=='j'&&key!=='k'&&key!=='h')continue
+          const at=4*((row+y)*width+col+x)
+          const rgb=pixels[at]*65536+pixels[at+1]*256+pixels[at+2]
+          assert.equal(rgb,key==='k'?0x2f1823:key==='j'?0x632527:0xefc7ac,look+' '+name+' '+key)
+        }
+      }
+    }})
+    assert.equal(result.frames,2*3*3*8*8)
+    assert.equal(result.largestSpeck,0)
+  }
+})
 
 test('Both travelling keepers and the working cast keep their silhouettes across eight facings',async()=>{
   const cast=new Set(),travel=new Set()

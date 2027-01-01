@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createPeople } from '../../game/haven/dunlinPeople.js'
 import * as headAtlas from '../../game/haven/headAtlas.js'
+import * as appearance from '../../game/haven/appearance.js'
 import * as spriteKeeper from '../../game/haven/spriteKeeper.js'
 import * as spriteRaster from '../../game/haven/spriteRaster.js'
 import * as citizenFigure from '../../game/haven/citizenFigure.js'
@@ -84,15 +85,17 @@ export function checkContact({texture,width,height,pivotX,pivotY,pose},label,scr
   return {margin,delta,second}
 }
 
-export async function auditPoses({atlas=new URL('../../game/haven/heads.json',import.meta.url),cycles=3,onFrame}={}) {
+export async function auditPoses({atlas=new URL('../../game/haven/heads.json',import.meta.url),cycles=3,onFrame,looks}={}) {
+  if(looks)assert.ok(looks.length===2 && looks.every(appearance.validLook),'Expected two keeper looks')
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(42,1,.1,50)
   camera.position.set(0,1,5)
   const sources={'haven/heads.json':await readFile(atlas,'utf8')}
   const available=JSON.parse(sources['haven/heads.json'])
   // Old atlases from before Latch still support comparison sheets.
-  const cast=Object.entries(tasks).filter(([id])=>!['finch','dyer'].includes(id)||available[id])
+  const cast=looks?[]:Object.entries(tasks).filter(([id])=>!['finch','dyer'].includes(id)||available[id])
   const sheets=new WeakMap(),scratch={}
   const modules={
+    'haven/appearance.js':appearance,
     'haven/headAtlas.js':headAtlas,'haven/spriteKeeper.js':spriteKeeper,
     'haven/citizenFigure.js':citizenFigure,'haven/citizenSpaniel.js':citizenSpaniel,
     'haven/citizenPortrait.js':citizenPortrait,'haven/citizenProps.js':citizenProps,
@@ -113,6 +116,7 @@ export async function auditPoses({atlas=new URL('../../game/haven/heads.json',im
     people.update(0,0,{})
     const npcs=actors.filter(a=>!a.id.startsWith('@'))
     const view={player:actors.find(a=>a.id==='@keeper'),partner:actors.find(a=>a.id==='@partner'),npcs}
+    if(looks)[view.look,view.partnerLook]=looks
     for(const actor of actors)Object.assign(actor,{x:0,z:0,speed,yaw:actor.dir*Math.PI/4})
     for(let i=0;i<8*cycles;i++){
       people.update(i===0?0:dt,1+i*dt,view)
@@ -149,6 +153,7 @@ export async function auditPoses({atlas=new URL('../../game/haven/heads.json',im
         // of the run cycle into the 1.66 m walk, making a 1.7175 m stride.
         ['idle',0,.1],['walk',3.2,1.7175/(8*3.2)],['run',5.6,2.35/(8*5.6)]
       ])batch(['@keeper','@partner'].map(id=>({id,dir,weapon,action})),speed,dt)
+      if(!cast.length)continue
       const actions=cast.map(([id,list])=>[id,[...new Set([...list,'talk','idle'])]])
       for(let j=0;j<Math.max(...actions.map(([,list])=>list.length));j++){
         batch(actions.filter(([,list])=>list[j]).map(([id,list])=>({id,dir,action:list[j]})),0,.1)
