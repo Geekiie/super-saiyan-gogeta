@@ -36,7 +36,7 @@ function drawYoung({at,poly:p,line:l,dot:d},t){
 }
 
 export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
-  poseActor,point,lozenge,gleam,sweep}) {
+  poseActor,point,solidPoint=point,lozenge,gleam,sweep}) {
   const jade=new T.Color(0x72fff0),blue=new T.Color(0x0b91cb),cream=new T.Color(0xfff6c8)
   const gold=new T.Color(0xffb837),chili=new T.Color(0xe14a35),violet=new T.Color(0xf3a5ff)
   const tar=new T.Color(0x59233d),braid=new T.Color(0xb54b2d)
@@ -44,7 +44,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
   const cut={x:.32,y:2.36,z:.77}
   const step=1/36
   const wake=[]
-  let time=0,thrust=0,hurt=0
+  let time=0,thrust=0,hurt=0,fx=1
   let lastWing=-1,lastHitAge=10,detached=false
   // Keep the mother and each of her companions on their own depth planes.
   // One atlas of authored poses is shared by the whole school.
@@ -79,7 +79,8 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     // The rear line travels higher and farther over the water.
     for(const [i,{fish,light,frames}] of shoal.entries()){
       const a=(t-.76-.083*i)/1.72
-      fish.visible=light.visible=a>0&&a<1.16
+      fish.visible=a>0&&a<1.16
+      light.visible=fish.visible&&fx>0
       if(!fish.visible)continue
       const near=i%2
       const u=reduced?.54:ease(a),alpha=ease(a/.18)*(1-ease((a-.76)/.4))
@@ -97,11 +98,11 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
       fish.position.set(x,y,z)
       fish.quaternion.copy(camera.quaternion)
       fish.scale.setScalar(size)
-      light.material.opacity=alpha*(quiet?.22:.51)
+      light.material.opacity=fx*alpha*(quiet?.22:.51)
       light.position.set(x,y,z-.04)
       light.quaternion.copy(camera.quaternion)
       light.scale.setScalar(size)
-      if(!quiet){
+      if(!quiet&&fx){
         gleam(x+.38*size,y-.02,z+.03,.085,cream,alpha)
         for(let j=0;j<6;j++)lozenge(x+(.56+.11*j)*size,y-.05-.08*j,z,
           -.54,.135-.013*j,.029,j%2?cream:jade,alpha*(1-j/6))
@@ -116,10 +117,10 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     target.y=foe.sprite.position.y+dy*cos(pitch)
     target.z=foe.z+dy*sin(pitch)+.035
   }
-  function strip(a,b,w,v,c,alpha){
+  function strip(a,b,w,v,c,alpha,emit=point){
     const angle=Math.atan2(b.y-a.y,b.x-a.x)
     const x=sin(angle),y=-cos(angle)
-    const at=(p,r,opacity)=>point(p.x+x*r,p.y+y*r,p.z,c,opacity)
+    const at=(p,r,opacity)=>emit(p.x+x*r,p.y+y*r,p.z,c,opacity)
     at(a,w,alpha);at(a,-w,alpha);at(b,v,alpha)
     at(b,v,alpha);at(a,-w,alpha);at(b,-v,alpha)
   }
@@ -135,9 +136,10 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
         x:mix(end.x,0,u)+slack+.29*bend*sin(u*9+time*3),
         y:max(.077,mix(end.y,.078,u)-slack*(1-fall)+.29*bend),
         z:mix(end.z,1.23,u)+.25*wave+.12*bend*cos(u*11+time*3)}
-      strip(p,q,.027,.027,tar,alpha)
-      strip(p,q,.014,.014,j%3===1?braid:gold,alpha)
-      if(!reduced&&j%5===1)lozenge(q.x,q.y,q.z+.01,.71,.045,.018,cream,alpha*.93)
+      // The cord is a physical part of the net. Only its glints are FX.
+      strip(p,q,.027,.027,tar,alpha,solidPoint)
+      strip(p,q,.014,.014,j%3===1?braid:gold,alpha,solidPoint)
+      if(fx&&!reduced&&j%5===1)lozenge(q.x,q.y,q.z+.01,.71,.045,.018,cream,alpha*.93)
       p=q
     }
   }
@@ -152,7 +154,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     prop.ground.scale.y=.45
     prop.ground.material.opacity=.53*clamp(1-y)
     tether({x,y,z},sin(PI*fall),1,reduced)
-    if(rest>0&&rest<.55&&!quiet){
+    if(fx&&rest>0&&rest<.55&&!quiet){
       for(let i=0;i<12;i++){
         const r=rest/.55,a=i*2.4,d=(.31+.047*i)*r
         gleam(x+cos(a)*d,.09+(.15+.22*(i%2))*sin(r*PI),z+sin(a)*d,.059,i%2?chili:jade,1-r)
@@ -191,7 +193,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     if(!quiet)gleam(x,y,z+.05,.53,gold,fade)
   }
   function trail(dt,active,quiet,reduced){
-    if(reduced){wake.length=0;return}
+    if(reduced||!fx){wake.length=0;lastWing=-1;return}
     for(const p of wake)p.age+=dt
     if(active&&lastWing!==foe.frame){
       wake.push({...tip,age:0})
@@ -228,19 +230,23 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
       const x=1.3+i*1.16+d*.85*cos(p*.56)
       const y=2.66+.36*i+d*(.58*sin(p*.83)+.10*cos(3*p))
       const z=-3.55-.63*i+d*1.15*cos(p*.83)
-      fish.visible=light.visible=true
+      fish.visible=true
+      light.visible=fx>0
       fish.material.map=frames[Math.floor((2*phase+3*i)*2.3)%frames.length]
       fish.material.opacity=1
       fish.position.set(x,y,z)
       fish.quaternion.copy(camera.quaternion)
       fish.scale.setScalar(.94)
-      light.material.opacity=quiet?.12:.26
+      light.material.opacity=fx*(quiet?.12:.26)
       light.position.set(x,y,z-.04)
       light.quaternion.copy(camera.quaternion)
       light.scale.setScalar(.84)
     }
   }
-  function update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming,liberated,brood}){
+  function update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming,liberated,brood,enemyFx}){
+    // The batch already scales emitted particles. Only mesh lights and
+    // the material hit flash need their own intensity here.
+    fx=Number.isFinite(enemyFx)?clamp(enemyFx):1
     time+=dt
     const won=ending==='rescue',retreat=ending==='retreat'
     const t=won?finishAge:0
@@ -255,7 +261,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     else hide(prop)
     if(liberated&&brood)follow(time*(reduced?.28:1.12),reduced,quiet)
     else school(t,won&&fullCombo,reduced,quiet)
-    unbraid(t,linked,reduced,quiet)
+    if(fx)unbraid(t,linked,reduced,quiet)
     if(t>3.2||retreat&&finishAge>2.45){hide(foe);return}
     const lead=!ending&&upcoming?.defense&&upcoming.inMs>=-120?1-ease(upcoming.inMs/300):0
     const press=!ending?(1-ease((dive-.08)/.32)):0
@@ -313,7 +319,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     const old=foe.x
     foe.z=depth
     const motion=(reach>.22||lift>0)&&old?max(-.14,min(.14,center-old)):0
-    poseActor(foe,center,altitude,motion,pose,quiet?0:hit*.72)
+    poseActor(foe,center,altitude,motion,pose,quiet?0:hit*.72*fx)
     const alpha=1-ease((escape-.61)/.39)
     const material=foe.sprite.material
     const fading=alpha<1
@@ -332,7 +338,7 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     anchor(tip,foe.tip?.wing??{x:0,y:-72})
     if(!cutNow)tether(knot,0,shadow,reduced)
     trail(dt,reach>.14||lift>.015||hit>.21,quiet,reduced)
-    if(reach>.14&&!quiet){
+    if(fx&&reach>.14&&!quiet){
       const fade=(1-ease((dive-.05)/.25))*reach
       for(let i=0;i<3;i++)sweep(.48,1.73,.38,-2.93+i*.32,.89,
         1.13+i*.12,.058,i===1?cream:jade,fade*.8)

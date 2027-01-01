@@ -46,8 +46,38 @@ function stage(t,opts={}){
     const q=new THREE.Vector3(.32,2.36,.77).project(camera)
     return Math.hypot((p.x-q.x)*camera.aspect,p.y-q.y)
   }
-  return {actors,step,near,far,bell,boat,tips,distance}
+  return {scene,actors,step,near,far,bell,boat,tips,distance}
 }
+
+test('Attack effect channels preserve both actors and independently scale the particle batch',t=>{
+  function draw(opts){
+    const {scene,actors,step,near,far}=stage(t,{weapon:'daggers',partnerWeapon:'hammer',...opts})
+    actors.strike({lane:0,phase:'head',grade:'perfect'})
+    actors.strike({lane:2,grade:'great',remote:true})
+    step(0)
+    step(.03,.03)
+    const field=scene.children[0].children.find(o=>o.geometry?.attributes.color?.itemSize===4)
+    const {count}=field.geometry.drawRange
+    const attr=field.geometry.attributes.color
+    assert.ok(near.visible&&far.visible)
+    const alpha=[]
+    for(let i=0;i<count;i++)alpha.push(attr.getW(i))
+    return {alpha,pose:[...near.position,...far.position]}
+  }
+  const off={personalFx:0,partyFx:0,enemyFx:0}
+  const empty=draw(off)
+  assert.equal(empty.alpha.length,0)
+  const channels=['personalFx','partyFx','enemyFx']
+  const counts=channels.map(key=>{
+    const full=draw({...off,[key]:1}),half=draw({...off,[key]:.5})
+    assert.deepEqual(full.pose,empty.pose)
+    assert.deepEqual(half.pose,empty.pose)
+    assert.ok(full.alpha.some(n=>n>0))
+    assert.deepEqual(half.alpha,full.alpha.map(n=>n*.5))
+    return full.alpha.length
+  })
+  assert.equal(draw({}).alpha.length,counts.reduce((a,b)=>a+b,0))
+})
 
 test('Both drawn weapons converge at the chain, then both keepers return to guard', t=>{
   const weapons=['longsword','daggers','hammer']

@@ -1,3 +1,32 @@
+// Independent scenery time. Fade movement over a third of a second instead of
+// multiplying the current world time, which would reverse the tide or jump
+// the boats forward on leaving combat. Integrate smoothstep over the frame so
+// the same change has the same drift at 30 and 240 Hz.
+export function createSceneryClock(){
+  const duration=.32
+  const primitive=u=>u*u*u*(1-.5*u)
+  let start=1,goal=1,phase=1
+  return {
+    activity:1,
+    step(dt,view){
+      const requested=Number.isFinite(view.backgroundFx)?Math.max(0,Math.min(1,view.backgroundFx)):1
+      const frame=Math.max(0,Math.min(.1,dt))
+      if(requested!==goal){
+        start=this.activity
+        goal=requested
+        phase=0
+      }
+      const u=phase
+      phase=Math.min(1,u+frame/duration)
+      this.activity=phase===1?goal:start+(goal-start)*phase*phase*(3-2*phase)
+      if(view.reduceMotion)return 0
+      if(u===1)return frame*goal
+      const area=phase-u-(primitive(phase)-primitive(u))
+      return Math.max(0,frame*goal+duration*(start-goal)*area)
+    }
+  }
+}
+
 // Static terrain and fittings share indexed geometry by material. Only boats
 // and moving machinery need a separate transform after the town is built.
 export function createDunlinKit(T,world,keep,uniforms) {

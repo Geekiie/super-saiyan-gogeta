@@ -138,17 +138,18 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     o.ground.scale.set(1+y*.2,1+y*.33,1)
     o.cast.position.set(x+y*.24,.004,o.z+.52*y)
     o.cast.material.opacity=.39-.14*clamp(y)
+    if(o===keeper||o===ally||o===hart)flash*=intensity
     o.sprite.material.emissive.setRGB(.78+.68*flash,.76+.47*flash,.8+.16*flash)
     if(o.frame!==nextFrame || o.elapsed===0){
       o.tip=o.paint(pose)
       o.frame=nextFrame
     }
-    const trail=!reduced && Math.abs(motion)>.03
+    const trail=intensity>0 && !reduced && Math.abs(motion)>.03
     o.ghost.visible=trail
     if(trail) {
       o.ghost.position.set(x-motion,y+.015,o.z-.08)
       o.ghost.quaternion.copy(camera.quaternion)
-      o.ghost.material.opacity=clamp(Math.abs(motion)*1.26)*.35
+      o.ghost.material.opacity=clamp(Math.abs(motion)*1.26)*.35*intensity
     }
     o.x=x
   }
@@ -164,19 +165,27 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   const color=n=>new T.Color(n)
   const aqua=color(0x6fffe4),ice=color(0x40baf9),gold=color(0xffb736),red=color(0xff5538)
   const ember=color(0xff7142),white=color(0xfff7da),violet=color(0xcbb5ff)
-  let count=0
+  // The batch is shared. Switch opacity at each owner boundary so one
+  // player's preference never alters another's simulation or input.
+  let count=0,personal=1,party=1,enemy=1,intensity=1
   function point(x,y,z,c,alpha) {
+    if(intensity)solidPoint(x,y,z,c,alpha*intensity)
+  }
+  function solidPoint(x,y,z,c,alpha) {
     if(count>=pos.count)return
     pos.setXYZ(count,x,y,z)
     tint.setXYZW(count++,c.r,c.g,c.b,clamp(alpha))
   }
   function lozenge(x,y,z,angle,len,width,c,alpha=1) {
+    if(intensity)solidLozenge(x,y,z,angle,len,width,c,alpha*intensity)
+  }
+  function solidLozenge(x,y,z,angle,len,width,c,alpha=1) {
     const dx=cos(angle),dy=sin(angle)
     const ax=x-dx*len,ay=y-dy*len,bx=x+dx*len,by=y+dy*len
     for(const sign of [-1,1]) {
-      point(ax,ay,z,c,alpha*.32)
-      point(bx,by,z,c,alpha)
-      point(x+dy*width*sign,y-dx*width*sign,z,c,alpha)
+      solidPoint(ax,ay,z,c,alpha*.32)
+      solidPoint(bx,by,z,c,alpha)
+      solidPoint(x+dy*width*sign,y-dx*width*sign,z,c,alpha)
     }
   }
   function gleam(x,y,z,s,c,alpha=1){
@@ -198,7 +207,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       point(x+bx*v,y+by*v,z,c,opacity*.07)
     }
   }
-  const rig={T,camera,foe,prop,own,mesh,halo,createRaster,poseActor,point,lozenge,gleam,sweep}
+  const rig={T,camera,foe,prop,own,mesh,halo,createRaster,poseActor,point,solidPoint,solidLozenge,lozenge,gleam,sweep}
   const flight=dredger?modules['haven/dredgerEffects.js'].createBreach(rig):
     windray?modules['haven/rayEffects.js'].createFlight(rig):null
   const lights=Array.from({length:hart?3:0},()=> {
@@ -220,7 +229,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const sprite=lights[j]
       sprite.position.set(x,y,z)
       sprite.scale.setScalar(radius*5.5)
-      sprite.material.opacity=alpha*.72
+      sprite.material.opacity=alpha*.72*enemy
+      sprite.visible=enemy>0
       gleam(x,y,z,radius,aqua,alpha)
       for(let i=1;i<6;i++)lozenge(
         hart.x+cos(a-i*.022)*(1.44+j*.13),y+.03*i+sin(i*.6+a)*.034,z,-a*.25,
@@ -633,6 +643,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const e=impacts[j],age=e.age
       e.age+=dt
       if(age>.45){impacts.splice(j,1);continue}
+      intensity=e.remote?party:personal
+      if(!intensity)continue
       const {x,y,phase}=e
       const z=e.remote?-.2:keeper.z+.24
       const fade=1-ease(age/.32)
@@ -699,6 +711,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
         lozenge(x,y,z,e.angle-.8,.76*r*flash,.04*r,white,flash)
       }
     }
+    intensity=linked?(personal+party)/2:personal
     if(!flight && ending==='rescue' && finishAge<1.87){
       const k=max(0,finishAge-.15),u=ease(k/.41),v=1-ease((k-.2)/1.35)
       const x=.32,y=2.36
@@ -714,10 +727,12 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
         const cut=1-ease((k-.09)/.32)
         const reach=r*(.21+.74*ease(k/.11))
         for(const sign of [-1,1]){
+          intensity=sign<0?party:personal
           const angle=sign*.82
           lozenge(x,y,.77,angle,reach,.088,sign<0?violet:aqua,cut)
           if(!quiet)lozenge(x,y,.78,angle,reach*.91,.026,white,cut)
         }
+        intensity=(personal+party)/2
         if(!quiet)gleam(x,y,.79,.49,gold,cut)
       }else if(k>0){
         const flare=1-ease(k/.45)
@@ -776,16 +791,25 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     time=t
     nextFrame=Math.floor(t*(reduced?20:48))
     count=0
+    party=clamp(view.partyFx??1)
+    personal=view.spectating?party:clamp(view.personalFx??1)
+    enemy=clamp(view.enemyFx??1)
+    intensity=enemy
     if(flight) {
       flight.update(dt,{ending,finishAge,fullCombo,linked,reduced,quiet,stance,lastHit,dive,upcoming:view.upcoming,
-        liberated:view.liberated,brood:view.brood,still:view.still,fury:view.fury,songMs:view.songMs})
+        enemyFx:enemy,liberated:view.liberated,brood:view.brood,still:view.still,fury:view.fury,songMs:view.songMs})
       lastHit+=dt
       dive+=dt
     }
+    intensity=personal
     animateKeeper(keeper,dt,view,false)
+    intensity=party
     animateKeeper(ally,dt,view,true)
+    intensity=enemy
     if(!flight)animateHart(dt,view.upcoming)
+    intensity=personal
     if(view.art&&!view.idle&&ending===null)seal(view.art)
+    intensity=enemy
     effects(dt)
     if(ending!==null)finishAge+=dt
   }

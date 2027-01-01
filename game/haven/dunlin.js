@@ -145,6 +145,7 @@ export function createDunlin(ctx) {
   const daylight={value:1},clock={value:0},player={value:new T.Vector3()},scale={value:1500}
   const rain={value:0},battle={value:0}
   const kit=module('Kit').createDunlinKit(T,world,keep,{daylight,clock,player,scale,rain,fight:battle})
+  const scenery=module('Kit').createSceneryClock()
   const {frame,random}=kit
   const waterY=-1.2,boats=[]
   const sun=new T.DirectionalLight('#ffdeb0',2.45)
@@ -201,7 +202,8 @@ export function createDunlin(ctx) {
     const x=view.x??spawn.x,z=view.z??spawn.z,y=ground(x,z)
     daylight.value=unit(view.daylight??.95)
     rain.value=unit(view.rain??0)
-    clock.value+=view.reduceMotion?0:min(.1,dt)
+    const drift=scenery.step(dt,view)
+    clock.value+=drift
     player.value.set(x,y,z)
     if(renderer?.getDrawingBufferSize)renderer.getDrawingBufferSize(dims)
     camera.aspect=max(1,dims.x)/max(1,dims.y)
@@ -241,12 +243,13 @@ export function createDunlin(ctx) {
       boats[i].rotation.z=.065*sin(v*2.5)
     }
     kit.update()
-    bells(dt,t,view)
-    call(dt,t,view)
-    lightVeil(dt,t,view)
-    skyUpdate(dt,t,view)
-    weather(dt,t,{...view,daylight:daylight.value})
-    river.update(dt,t,{...view,daylight:daylight.value})
+    const frame={...view,daylight:daylight.value,backgroundActivity:scenery.activity}
+    bells(dt,t,frame)
+    call(drift,t,frame)
+    lightVeil(dt,t,frame)
+    skyUpdate(dt,t,frame)
+    weather(dt,t,frame)
+    river.update(drift,t,frame)
   }
   function releaseHandles(){
     sun.shadow.dispose()

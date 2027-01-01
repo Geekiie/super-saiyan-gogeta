@@ -12,13 +12,16 @@ export function defaults() {
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
     visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58,
     colorblind:false, reduceMotion:false, reduceFlashes:false,
+    personalFx:1, partyFx:1, enemyFx:1, cameraShake:1, cameraMotion:1, backgroundFx:1,
   }
 }
+const combatFields=['personalFx','partyFx','enemyFx','cameraShake','cameraMotion','backgroundFx']
 const ranges = {
   approach:[350,3500,10], hitPosition:[.6,.9,.01], laneWidth:[.7,1.25,.01],
   noteSize:[.6,1.5,.01], highwayPosition:[0,1,.01],
   visualOffset:[-300,300,1], inputOffset:[-250,250,1], audioOffset:[-300,300,1],
   music:[0,1,.01], effects:[0,1,.01],
+  ...Object.fromEntries(combatFields.map(key=>[key,[0,1,.05]])),
 }
 const aliases = {
   ArrowLeft:'←', ArrowRight:'→', ArrowDown:'↓', ArrowUp:'↑',
@@ -61,6 +64,7 @@ export function normalizeSettings(settings) {
       settings[key] = value
     } else if (key in ranges) {
       settings[key] = Number.isFinite(saved) ? clamp(saved,...ranges[key]) : value
+      if (combatFields.includes(key)) settings[key]=Math.round(settings[key]*20)/20
     } else if (key === 'noteShape') {
       settings[key] = shapes.includes(saved) ? saved : value
     } else if (typeof value === 'boolean') {
@@ -129,12 +133,13 @@ function slider(key,label,hint='') {
 function toggle(key,label) {
   return `<label class="switch">${label}<input id="${key}" data-setting type="checkbox" role="switch"></label>`
 }
-const pageNames = ['Keys','Highway','Timing','Sound & access']
+const pageNames = ['Keys','Highway','Timing','Sound & access','Combat']
 const resetFields = [
   ['bindings'],
   ['approach','hitPosition','laneWidth','noteSize','highwayPosition','noteShape','offenseColor','defenseColor'],
   ['audioOffset','visualOffset','inputOffset'],
   ['music','effects','colorblind','reduceMotion','reduceFlashes'],
+  combatFields,
 ]
 const template = `
 <dialog aria-labelledby="haven-settings-title">
@@ -212,6 +217,36 @@ const template = `
             ${toggle('reduceFlashes','Reduce flashes')}
           </div>
         </div>
+      </section>
+      <section role="tabpanel" aria-labelledby="tab4" id="page4" hidden>
+        <div class="combat">
+          <div>
+            <h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 2l5 1 12 12-4 4L3 7ZM15 19l4-4m-6 6 8-8m-4 4 5 5M10 14l-3 3m7-7 7-8-1 5-4 5m-5 9-8-8m4 4-5 5"/>
+              </svg>
+              Attack effects
+            </h3>
+            ${slider('personalFx','Your attacks')}
+            ${slider('partyFx','Party attacks')}
+            ${slider('enemyFx','Enemy attacks')}
+            <small>Change how much of each attack you see. Note timing stays the same.</small>
+          </div>
+          <div>
+            <h3>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 9V4h5m10 0h5v5m0 6v5h-5M7 20H2v-5m2 1 6-8 4 6 2-3 4 5Z"/>
+                <circle cx="16" cy="7.5" r="1.4"/>
+              </svg>
+              Camera & scenery
+            </h3>
+            ${slider('cameraShake','Screen shake')}
+            ${slider('cameraMotion','Camera movement')}
+            ${slider('backgroundFx','Background motion')}
+            <small>Set movement to 0% for an instant cut. Lower motion to quiet the scenery.</small>
+          </div>
+        </div>
+        <small class="access-note"></small>
       </section>
       <aside>
         <div class="preview" aria-hidden="true"></div>
@@ -294,9 +329,18 @@ input[type=range]::-moz-range-thumb{height:10px;width:10px;border:2px solid var(
 input[type=color]{padding:2px;background:none;height:34px;width:36px;border:1px solid var(--line)}
 select{padding:5px}
 .color-hint{margin-top:4px}
-.timing,.access{display:grid;grid-template-columns:1fr 1fr;gap:46px}
+.timing,.access,.combat{display:grid;grid-template-columns:1fr 1fr;gap:46px}
 .timing .field,.access .field{margin-bottom:20px}
-.timing>div+div,.access>div+div{border-left:1px solid var(--line);padding-left:36px}
+.timing>div+div,.access>div+div,.combat>div+div{border-left:1px solid var(--line);padding-left:36px}
+.combat{gap:36px}
+.combat h3{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+.combat svg{width:23px;height:23px;fill:none;stroke:var(--gold);stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+.combat .field{margin-bottom:14px}
+.combat .field:focus-within{color:var(--gold)}
+.combat input[type=range]{margin-top:3px;scroll-margin-block:32px}
+.combat input:focus-visible,dialog.pad-mode .combat input:focus{outline:1px solid var(--paper);outline-offset:2px}
+.access-note{margin-top:20px;padding-top:12px;border-top:1px solid var(--line);color:var(--gold)}
+.access-note:empty{display:none}
 .access h3{margin-bottom:24px}
 .switch{justify-content:space-between;gap:1em;cursor:pointer;min-height:54px;border-bottom:1px solid #ffffff15}
 .switch input{appearance:none;width:45px;height:24px;background:#080f19;border:1px solid #526577;padding:4px 7px}
@@ -321,8 +365,11 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding:14
   .content{padding:18px;gap:18px;flex-direction:column;min-height:0}
   section{width:100%}
   aside{width:min(100%,325px);align-self:center;height:330px;min-width:0;flex-shrink:0}
-  .timing,.access{grid-template-columns:1fr;gap:6px}
-  .timing>div+div,.access>div+div{border:none;padding:6px 0}
+  .timing,.access,.combat{grid-template-columns:1fr;gap:6px}
+  .timing>div+div,.access>div+div,.combat>div+div{border:none;padding:6px 0}
+  .combat>div+div{margin-top:10px;border-top:1px solid var(--line);padding-top:16px}
+  .combat h3{font-size:20px;margin-bottom:12px}
+  .combat .field{margin-bottom:9px}
   #page0{padding:0}
   [role=tab]{font-size:12px;letter-spacing:.02em;padding:10px 2px}
   nav{padding:0 6px;gap:3px}
@@ -333,6 +380,33 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding:14
   button{padding:8px 10px}
   .keybed{gap:4px}
   .keybed button.wide{font-size:12px;flex:1.6}
+}
+@media(max-width:420px){
+  header{gap:5px;padding-inline:8px}
+  h2{font-size:20px}
+  [role=tab]{font-size:11px;letter-spacing:0;padding-inline:2px}
+  nav{gap:1px;padding:0 4px}
+  footer{padding-inline:6px}
+  .reset,.done{font-size:14px}
+  .done{min-width:78px}
+}
+@media(min-width:721px) and (max-height:605px){
+  header{padding-block:6px}
+  footer{padding-block:8px}
+  [role=tab]{padding-block:8px}
+  .content:has(#page4:not([hidden])){min-height:0;padding-block:14px}
+  .combat h3{margin-bottom:12px}
+  .combat .field{margin-bottom:9px}
+  .access-note{margin-top:10px;padding-top:8px}
+}
+@media(max-width:720px) and (max-height:750px){
+  .content:has(#page4:not([hidden])){padding:12px}
+  .combat{gap:0}
+  .combat h3{margin-bottom:6px}
+  .combat>div+div{margin-top:10px;padding-top:10px}
+  .combat .field{margin-bottom:6px;font-size:14px}
+  .combat input[type=range]{height:21px}
+  .access-note{margin-top:5px;padding-top:7px}
 }
 @media(max-height:510px){
   header{padding-block:3px}
@@ -442,6 +516,8 @@ export function createSettings(ctx,parent,settings,onClose) {
   function paletteHint() {
     $('.color-hint').textContent = settings.colorblind ? 'Colorblind mode overrides these colors.'
       : settings.offenseColor===settings.defenseColor ? 'Choose different colors to distinguish strike and guard.' : ''
+    const limits=[settings.reduceMotion&&'Reduce motion',settings.reduceFlashes&&'Reduce flashes'].filter(Boolean)
+    $('.access-note').textContent=limits.length?'Active in Sound & access · '+limits.join(' · '):''
   }
   function refreshAll() {
     for (const control of all('[data-setting]')) refresh(control)

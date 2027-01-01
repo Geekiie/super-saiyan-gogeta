@@ -438,6 +438,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
         age:(performance.now()-boarding.at)/1000}}:null
     const lesson=playing&&view.lesson
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
+      backgroundFx:playing?(settings.backgroundFx??1):1,
       resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
     const visitor=spectator||view.peer?null:camera.separateCast(site,cast.player??player,partner)

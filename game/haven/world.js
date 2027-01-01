@@ -737,7 +737,9 @@ export function createHaven(ctx) {
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
-      reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom,
+      reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking*(settings.cameraShake??1),
+      zoom:reduceMotion?0:zoom*(settings.cameraMotion??1),cameraMotion:settings.cameraMotion,
+      personalFx:settings.personalFx,partyFx:settings.partyFx,enemyFx:settings.enemyFx,
       elapsed,paused,songMs}
     shaking*=Math.exp(-dt*16)
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))

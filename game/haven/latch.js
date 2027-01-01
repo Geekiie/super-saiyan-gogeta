@@ -54,10 +54,11 @@ export function createLatch(ctx) {
   scene.background=new T.Color('#acd7cc')
   scene.fog=new T.Fog('#acd7cc',30,65)
   const resources=new Set(),keep=item=>(resources.add(item),item)
-  const uniforms={clock:{value:0},daylight:{value:1},rain:{value:0},tide:{value:0},
+  const uniforms={clock:{value:0},reflectClock:{value:0},daylight:{value:1},rain:{value:0},tide:{value:0},
     player:{value:new T.Vector3()},scale:{value:1500}}
   const {clock,daylight,rain,tide,player,scale}=uniforms
   const k=modules['haven/dunlinKit.js'].createDunlinKit(T,world,keep,{...uniforms,dynamicPitch:true})
+  const scenery=modules['haven/dunlinKit.js'].createSceneryClock()
   const pass={...ctx,world,keep,uniforms,scene,camera}
   const sun=new T.DirectionalLight('#ffdb9c',3.24)
   const fill=new T.HemisphereLight('#defff8','#bd8893',1.66)
@@ -85,7 +86,10 @@ export function createLatch(ctx) {
     daylight.value=unit(view.daylight??.95)
     rain.value=unit(view.rain??0)
     tide.value=unit(view.tide??.5)
-    if(!view.reduceMotion)clock.value+=min(.1,dt)
+    // The shared tide and the post's call keep their own clocks. Only the
+    // windmills, packet, gulls, spray and smaller swells follow this rate.
+    clock.value+=scenery.step(dt,view)
+    uniforms.reflectClock.value+=min(.1,max(0,dt))
     player.value.set(x,y,z)
     renderer?.getDrawingBufferSize?.(dims)
     camera.aspect=max(1,dims.x)/max(1,dims.y)
@@ -118,7 +122,7 @@ export function createLatch(ctx) {
     scene.fog.near=30-3*r-12*fight
     scene.fog.far=65+40*(reveal*(1-fight)+.61*fight)+19*berth-12*r
     scene.background.copy(scene.fog.color)
-    const frame={...view,x,z,daylight:d,rain:r,tide:tide.value,reveal}
+    const frame={...view,x,z,daylight:d,rain:r,tide:tide.value,reveal,backgroundActivity:scenery.activity}
     k.update()
     sky?.(clock.value,frame)
     quays?.(clock.value,frame)

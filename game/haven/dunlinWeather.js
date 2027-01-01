@@ -8,7 +8,8 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
     return seed/4294967296
   }
   const rain={value:0},shimmer={value:1}
-  const uniforms={clock,daylight,player,scale,rain,shimmer}
+  const activity={value:1}
+  const uniforms={clock,daylight,player,scale,rain,shimmer,activity}
 
   // One instanced patch per effect, including the repeated flue and leaf
   // sprites. No CPU particle sorting or buffer updates while walking.
@@ -21,7 +22,7 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
     geometry.setAttribute('anchor',new T.InstancedBufferAttribute(new Float32Array(anchors),4))
     geometry.setAttribute('salt',new T.InstancedBufferAttribute(salt,4))
     const shared=`
-      uniform float clock, daylight, rain, shimmer, scale;
+      uniform float clock, daylight, rain, shimmer, scale, activity;
       uniform vec3 player;
       varying vec2 uvv;
       varying vec4 data;
@@ -78,7 +79,7 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
     float edge=(1.-smoothstep(17.5,22.9,abs(offset.x)))*(1.-smoothstep(14.,20.,abs(offset.y)));
     float haze=smoothstep(4.,12.,-mv.z)*(1.-smoothstep(30.,43.,-mv.z));
     float density=smoothstep(0.,.12,1.12*rain-anchor.w);
-    float a=edge*haze*density*(.19+.27*salt.z)*(.54+.46*shimmer);
+    float a=edge*haze*density*(.19+.27*salt.z)*(.54+.46*shimmer)*activity;
     float trail=(.098+.14*salt.y)*(.8+.38*rain);
     mv.xy+=vec2(-drift,1.)*uvv.y*trail;
     mv.x+=uvv.x*max(.012,-mv.z*1.62/max(1.,scale));
@@ -176,7 +177,7 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
     p.y+=daylight*.42*sin(u*.78);
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float pulse=.58+.36*shimmer*sin(u*1.28+salt.w*19.);
-    float strength=(1.-smoothstep(29.,42.,-mv.z))*pulse*(1.-rain);
+    float strength=(1.-smoothstep(29.,42.,-mv.z))*pulse*(1.-rain)*activity;
     float radius=mix(.084,.21,night)*(.67+.5*salt.x);
     mv.xy+=uvv*max(radius,-mv.z*4./max(1.,scale));
     hue=vec4(mix(vec3(1.,.64,.23),vec3(.87,1.,.25),night),strength);
@@ -199,7 +200,7 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
     mv.xy+=turn*vec2(uvv.x,uvv.y*(.15+.49*abs(cos(spin*.9))))*(.061+.028*salt.y);
     float alpha=smoothstep(.06,.24,v)*(1.-smoothstep(.78,.96,v));
     vec3 color=mix(vec3(.57,.87,.15),vec3(.99,.25,.033),step(0.,anchor.w));
-    hue=vec4(color*(.25+.7*daylight),alpha*(.6+.4*shimmer));
+    hue=vec4(color*(.25+.7*daylight),alpha*(.6+.4*shimmer)*activity);
   `,`
     vec2 p=floor(uvv*4.+.5)*.25;
     if(abs(p.y)+.87*abs(p.x)>.96)discard;
@@ -239,11 +240,12 @@ export function createDunlinWeather(ctx,world,keep,{clock,daylight,player,scale,
 
   return function update(dt,t,view={}) {
     rain.value=Math.max(0,Math.min(1,view.rain??0))
-    shimmer.value=(view.reduceFlashes||view.reduceMotion) ? .17 : 1
-    streaks.visible=rain.value>.004&&!view.reduceMotion
+    const moving=(activity.value=view.backgroundActivity??1)>0
+    shimmer.value=((view.reduceFlashes||view.reduceMotion) ? .17 : 1)*activity.value
+    streaks.visible=moving&&rain.value>.004&&!view.reduceMotion
     puddles.visible=rain.value>.004
-    pollen.visible=rain.value<.99
-    litter.visible=!view.reduceMotion&&leaves.length>0
+    pollen.visible=moving&&rain.value<.99
+    litter.visible=moving&&!view.reduceMotion&&leaves.length>0
     smoke.visible=curls.length>0
   }
 }

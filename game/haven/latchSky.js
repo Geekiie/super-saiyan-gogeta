@@ -633,9 +633,10 @@ export function buildSky(k,terrain,pass) {
   atmosphere(stacks,pass)
   const wing=gulls(pass),ship=packet(k,pass)
   return (clock,view)=>{
-    const time=view.reduceMotion?0:clock
-    mills(time)
-    wing(time)
-    ship(time,view)
+    // The scenery clock stops in place. Resetting the clock to zero here
+    // would send the packet back to its first berth as motion is reduced.
+    mills(clock)
+    wing(clock)
+    ship(clock,view)
   }
 }

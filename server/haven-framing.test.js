@@ -27,6 +27,23 @@ function pose(aspect,view,elapsed=3,t=0,origin=mark) {
   return {...frame,camera,screen}
 }
 
+test('A shorter slide preserves final framing and the time both fighters reach guard',()=>{
+  for(const origin of Object.values(sites).map(site=>site.origin)){
+    const slide=(cameraMotion,elapsed,phase='intro')=>pose(1.6,{phase,cameraMotion},elapsed,0,origin)
+    const end=slide(1,.98)
+    for(const t of [0,.2,.63,.83,.98]){
+      const {fight,stance}=slide(1,t)
+      for(const factor of [0,.1,.5,.75,1]){
+        const sample=slide(factor,t)
+        assert.equal(sample.stance,stance)
+        assert.ok(Math.abs(1-sample.fight-factor*(1-fight))<1e-8)
+        if(!factor||t===.98)assert.deepEqual(sample.camera.matrixWorld.elements,end.camera.matrixWorld.elements)
+        assert.equal(slide(factor,.8,'ready').fight,0)
+      }
+    }
+  }
+})
+
 test('opening up the field preserves the aim point on the right and keeps both players clear of the lanes',()=>{
   for (const aspect of [16/10,1366/768,16/9,9/16,2560/1080,4/3]) {
     for (const peer of [false,true]) for (const zoom of [0,.15,.67]) {

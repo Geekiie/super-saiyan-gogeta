@@ -335,7 +335,9 @@ export function buildCrossing(kit,{plant}) {
   return function update(dt,t,view) {
     const reduce=view.reduceMotion
     const p=reduce?0:max(0,min(1,view.shake||0))
-    const impulse=max(0,p-last)
+    // Let an existing swing settle. Never store up strikes while still.
+    const activity=view.backgroundActivity??1
+    const impulse=activity>0?max(0,p-last):0
     last=p
     for(const b of swings){
       if(reduce){b.velocity=b.theta=0}
@@ -343,7 +345,7 @@ export function buildCrossing(kit,{plant}) {
       const step=min(.04,dt)
       b.velocity=(b.velocity-step*b.theta*(b.side>0?41:52))*exp(-step*2.83)
       b.theta=max(-.42,min(.42,b.theta+step*b.velocity))
-      b.hinge.rotation.z=b.theta
+      b.hinge.rotation.z=b.theta*activity
     }
   }
 }

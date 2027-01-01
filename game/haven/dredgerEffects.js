@@ -27,12 +27,13 @@ function fade(o,alpha){
   if(!alpha)hide(o)
 }
 
-export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozenge,gleam,sweep}){
+export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,solidPoint=point,
+  lozenge,solidLozenge=lozenge,gleam,sweep}){
   const [ink,deep,teal,jade,ice,cream,bronze,gold,honey,red,violet]=palette.map(v=>new T.Color(v))
   const knot={x:.91,y:1.34,z:.1},wave={},eye={},hub={},nose={},tail={}
   const cut={x:.32,y:2.36,z:.77}
   let clock=0,thrust=0,hurt=0,previous=10,loose=false
-  let reduced=false,quiet=false
+  let reduced=false,quiet=false,fx=1
   function bloom(name,color){
     const lamp=mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
       map:halo,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}))
@@ -46,12 +47,12 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
   const key=bloom('Dredger · answering spark',honey)
   const foam=bloom('Dredger · wake',teal)
   function glow(lamp,p,width,alpha){
-    lamp.visible=alpha>.001
+    lamp.visible=fx*alpha>.001
     if(!lamp.visible)return
     lamp.position.copy(p)
     lamp.quaternion.copy(camera.quaternion)
     lamp.scale.setScalar(width)
-    lamp.material.opacity=clamp(alpha)*(quiet?.34:1)
+    lamp.material.opacity=fx*clamp(alpha)*(quiet?.34:1)
   }
   // Recompute from the *drawn* frame. The animation samples integral cells
   // at 48 Hz, and the camera and the water move on every rendered frame.
@@ -61,15 +62,15 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     dst.y=foe.sprite.position.y+dy*cos(pitch)
     dst.z=foe.z+dy*sin(pitch)+.048
   }
-  function band(x,y,z,X,Y,Z,w,h,col,alpha){
+  function band(x,y,z,X,Y,Z,w,h,col,alpha,emit=point){
     const inv=1/(hypot(Y-y,X-x)||1)
     const dx=(Y-y)*inv,dy=(x-X)*inv
-    point(x+w*dx,y+w*dy,z,col,alpha)
-    point(x-w*dx,y-w*dy,z,col,alpha)
-    point(X+h*dx,Y+h*dy,Z,col,alpha)
-    point(X+h*dx,Y+h*dy,Z,col,alpha)
-    point(x-w*dx,y-w*dy,z,col,alpha)
-    point(X-h*dx,Y-h*dy,Z,col,alpha)
+    emit(x+w*dx,y+w*dy,z,col,alpha)
+    emit(x-w*dx,y-w*dy,z,col,alpha)
+    emit(X+h*dx,Y+h*dy,Z,col,alpha)
+    emit(X+h*dx,Y+h*dy,Z,col,alpha)
+    emit(x-w*dx,y-w*dy,z,col,alpha)
+    emit(X-h*dx,Y-h*dy,Z,col,alpha)
   }
   // Join the enameled shackle to the submerged drum. Foreshorten every
   // other link. The highlights stay on the left edge as the chain twists.
@@ -86,12 +87,14 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       const across=i%2===0,metal=heat>.5?bronze:deep
       const dx=(u-a)*.13,dy=(v-b)*.13
       const r=across?.084:.057
-      band(a-dx,b-dy,c,u+dx,v+dy,w,r,r,ink,alpha)
-      band(a,b,c+.005,u,v,w+.005,r-.023,r-.023,metal,alpha)
-      band(a-.026,b,c+.01,u-.026,v,w+.01,.014,.014,across?honey:ice,alpha)
+      // The chain itself connects the visible shackle and wheel even
+      // when the player has disabled spray, halos and metallic glints.
+      band(a-dx,b-dy,c,u+dx,v+dy,w,r,r,ink,alpha,solidPoint)
+      band(a,b,c+.005,u,v,w+.005,r-.023,r-.023,metal,alpha,solidPoint)
+      band(a-.026,b,c+.01,u-.026,v,w+.01,.014,.014,across?honey:ice,alpha,solidPoint)
       if(across){
-        band(a+dx,b+dy,c+.015,u-dx,v-dy,w+.015,.022,.022,ink,alpha)
-        lozenge(a,b,c+.018,.1,.055,.021,gold,alpha)
+        band(a+dx,b+dy,c+.015,u-dx,v-dy,w+.015,.022,.022,ink,alpha,solidPoint)
+        if(fx)lozenge(a,b,c+.018,.1,.055,.021,gold,alpha)
       }
       a=u;b=v;c=w
     }
@@ -119,7 +122,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
   // A crest breaks into a fan of curled points, then into falling droplets.
   // Each one takes a ballistic arc from the water back to the same height.
   function spray(x,z,t,size,hot=false){
-    if(reduced||t<=0||t>1.3)return
+    if(!fx||reduced||t<=0||t>1.3)return
     const life=t/(.59+.31*size)
     const count=15+Math.round(23*size)
     for(let i=0;i<count;i++){
@@ -145,7 +148,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
   // during the solo reed. The five low drum calls progressively relight it.
   function dial(still,fury,beat,roll){
     const power=max(still,fury*.7,roll)
-    if(power<.02)return
+    if(!fx||power<.02)return
     const z=hub.z-.88
     const r=1.94+.16*still+(reduced?0:.08*beat)
     const alpha=(quiet?.29:.72)*power
@@ -163,7 +166,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     }
   }
   function breath(still,ms,beat){
-    if(still<.01||reduced)return
+    if(!fx||still<.01||reduced)return
     const hush=ease((ms-59750)/770)
     const stirring=ease((ms-63500)/2770)
     for(let i=0;i<34;i++){
@@ -194,7 +197,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
   }
   function breakTooth(t,linked){
     const k=t-strike
-    if(k<0||k>.88)return
+    if(!fx||k<0||k>.88)return
     const alpha=1-ease((k-.13)/.52),burst=ease(k/.26)
     const width=(reduced?.28:1)*(.45+.97*burst)
     for(const sign of [-1,1]){
@@ -229,6 +232,15 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
   }
   // A single drop of sunlight caught in the enamel falls into the wheel's
   // reflection, then climbs the wrong way toward the sun in the lock.
+  // When players turn the light down, show the return as one tiny bead.
+  function bead(p,alpha){
+    if(fx>=1||alpha<=0)return
+    const opacity=alpha*(1-fx)
+    // A dark facet lets the bead cross the sunlit spokes of the wheel.
+    solidLozenge(p.x,p.y,p.z,1.57,.18,.137,ink,opacity)
+    solidLozenge(p.x,p.y,p.z+.005,1.57,.139,.096,gold,opacity)
+    solidLozenge(p.x-.017,p.y+.028,p.z+.01,1.57,.079,.051,cream,opacity*(quiet?.55:1))
+  }
   function returnLight(t,full){
     const u=clamp((t-landing)/(answer-landing))
     const a=clamp((t-strike)/(landing-strike))
@@ -249,8 +261,9 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     spray(1.73,1.04,t-landing,1.08,true)
     const alpha=1-ease(end/.84)
     if(reduced){
+      bead(seal,alpha*ease(u))
       glow(key,seal,2.6,.72*ease(u)*alpha)
-      gleam(seal.x,seal.y,seal.z,.49,honey,alpha*ease(u))
+      if(fx)gleam(seal.x,seal.y,seal.z,.49,honey,alpha*ease(u))
       return
     }
     function path(u,side){
@@ -265,10 +278,11 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     // Each stroke leaves its own filament in a joint performance. The
     // two ends converge exactly at the bronze seal.
     const tip=path(u,0)
+    bead(tip,alpha)
     key.material.color.copy(honey)
     glow(key,tip,1.23+.74*ease(u),.89*alpha)
     const wake=1-ease(end/.54)
-    if(wake>0){
+    if(fx&&wake>0){
       for(const side of [-1,1]){
         const ink=side<0?jade:gold
         let p=path(u,side)
@@ -284,7 +298,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       }
       gleam(tip.x,tip.y,tip.z,.32,cream,wake)
     }
-    if(end<0)return
+    if(!fx||end<0)return
     // At the answer keep the light local to the wheel's brass teeth.
     const beat=ease(end/.87)
     for(let j=0;j<8;j++){
@@ -299,6 +313,11 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     if(!full&&!brood||!brood&&t<2.68)return
     const count=brood||reduced?12:53
     for(let i=0;i<count;i++){
+      // Keep a handful of physical grains. They distinguish a full
+      // rescue on the deck and still mark the passage on a return visit.
+      const keep=i%(count===12?3:6)===0
+      if(!fx&&!keep)continue
+      const grain=keep?solidLozenge:lozenge
       const j=i*2.39996,s=sin(j*.4),a=cos(j)
       const u=brood?(reduced?.52:(clock*.18+i*.618)%1):(t-2.68-i*.019)/(2.5+.44*cos(j))
       if(u<0||u>1)continue
@@ -311,10 +330,10 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       const angle=1.56+.72*a+.52*sin(r*5+j)
       const h=.093+.031*s
       const alpha=fade*(quiet?.49:.93)
-      lozenge(x,y,z,angle,h,.043,gold,alpha)
-      lozenge(x-.008,y+.017,z+.008,angle,h*.86,.021,cream,alpha)
+      grain(x,y,z,angle,h,.043,gold,alpha)
+      grain(x-.008,y+.017,z+.008,angle,h*.86,.021,cream,alpha)
       const dx=cos(angle)*h*1.8,dy=sin(angle)*h*1.8
-      lozenge(x+dx,y+dy,z,angle,h*.91,.008,honey,alpha)
+      grain(x+dx,y+dy,z,angle,h*.91,.008,honey,alpha)
     }
   }
 
@@ -329,6 +348,9 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
     const {ending,finishAge:age,fullCombo,linked,stance,lastHit,dive,upcoming,liberated,brood}=view
     reduced=!!view.reduced
     quiet=!!view.quiet
+    // Shared particles are scaled once by the duellists' batch. Mesh
+    // lights and the sprite flash are independent of the pose clock.
+    fx=Number.isFinite(view.enemyFx)?clamp(view.enemyFx):1
     const won=ending==='rescue',lost=ending==='defeat',retreat=ending==='retreat'
     const t=won?age:0
     const ms=Number.isFinite(view.songMs)?view.songMs:0
@@ -391,7 +413,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       const delta=hand+back-foe.x
       const motion=!reduced&&!quiet&&Math.abs(delta)<.14&&(attack>.23||jump>.1)?delta:0
       foe.z=depth
-      poseActor(foe,hand+back,height,motion,pose,quiet?0:.49*hit)
+      poseActor(foe,hand+back,height,motion,pose,quiet?0:.49*hit*fx)
       foe.cast.visible=false
       foe.ground.position.y=water+.014
       foe.ground.material.opacity=alpha*.47*clamp(1-height)
@@ -406,13 +428,13 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       if(!freed)chain(knot.x,knot.y,knot.z,fury,0,alpha)
       dial(still,fury,beat,roll)
       breath(still,ms,beat)
-      if(!quiet&&attack>.1){
+      if(fx&&!quiet&&attack>.1){
         const a=attack*(1-ease(dive/.35))
         const tone=fury>.5?red:jade
         for(let i=0;i<3;i++)sweep(nose.x+.56,nose.y+.27,nose.z+.12,2.62+.045*i,1.22,
           .53+.13*i,.069,i===1?cream:tone,.84*a)
       }
-      if(!quiet&&jump>.05)gleam(tail.x,tail.y,tail.z,.27,honey,jump)
+      if(fx&&!quiet&&jump>.05)gleam(tail.x,tail.y,tail.z,.27,honey,jump)
       if(!reduced){
         wave.x=foe.x;wave.y=.04;wave.z=depth
         glow(foam,wave,1.71,.21*alpha*(1-still))
@@ -421,7 +443,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,lozeng
       }
     }else hide(foe)
     const intensity=(1-still)*alpha
-    if(!reduced&&intensity>.01){
+    if(fx&&!reduced&&intensity>.01){
       for(let i=0;i<3;i++){
         const u=(clock*.48+.3333*i)%1
         ripple(foe.x,depth,.36+u*1.48,.085+attack*.05,clock+i*3,

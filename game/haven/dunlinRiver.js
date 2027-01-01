@@ -609,9 +609,10 @@ export function createRiver(ctx,scene,camera,{waterY=-1.2,boats=[]}={}) {
     const still=view.reduceMotion||view.reducedMotion
     const safe=view.reduceFlashes||view.flashes===false
     const battle=uniforms.fight.value=clamp(view.fight??0)
-    const activity=1-battle*(1-clamp(view.backgroundActivity??1))
+    const activity=clamp(view.backgroundActivity??1)
     uniforms.glint.value=(1-rain*.87)*(safe ? .12 : 1)*activity
-    const tick=still ? 0 : Math.min(.1,Math.max(0,dt))*activity
+    // dt already follows the same current as the three paper boats.
+    const tick=still ? 0 : Math.min(.1,Math.max(0,dt))
     const hit=still||safe ? 0 : battle*clamp(view.shake??0)*activity
     if (hit>previousHit+.024&&(hit>.56||uniforms.wakeAge.value>.32)) {
       uniforms.wakeAge.value=0
@@ -619,7 +620,7 @@ export function createRiver(ctx,scene,camera,{waterY=-1.2,boats=[]}={}) {
     }
     previousHit=hit
     uniforms.wakeAge.value+=tick
-    uniforms.wakeStrength.value*=still||safe ? 0 : Math.exp(-2.22*tick)
+    uniforms.wakeStrength.value*=still||safe||activity===0 ? 0 : Math.exp(-2.22*tick)
     uniforms.clock.value+=tick
     swimSchool(tick,view)
     const time=uniforms.clock.value

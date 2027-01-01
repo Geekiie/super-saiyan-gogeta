@@ -427,14 +427,14 @@ export function drawShafts(k,T,world,u,keep){
   const snow=grid(motes)
   snow.setAttribute('heat',new T.Float32BufferAttribute(heat,1))
   const powder=keep(new T.ShaderMaterial({uniforms:u,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-    vertexShader:`attribute float heat;uniform float scale,clock,answer,fight;varying vec4 c;
+    vertexShader:`attribute float heat;uniform float scale,clock,answer,fight,activity;varying vec4 c;
       void main(){
         vec3 p=position;
         float phase=clock*.92+78.*position.x;
         p.y+=sin(phase)*.28;p.x+=cos(phase*.64)*.35;
         vec4 v=modelViewMatrix*vec4(p,1.);
         c=vec4(mix(vec3(.67,.89,1.),vec3(1.,.79,.46),heat),
-          (.32+.26*cos(phase*.9)+.16*heat*answer)*(1.-.47*fight));
+          (.32+.26*cos(phase*.9)+.16*heat*answer)*(1.-.47*fight)*activity);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(scale*(.006+.006*heat)/-v.z,1.,3.);
       }`,
@@ -442,5 +442,5 @@ export function drawShafts(k,T,world,u,keep){
   }))
   const silt=new T.Points(snow,powder)
   world.add(silt)
-  return (t,reduced,quiet)=>{silt.visible=!reduced&&!quiet}
+  return (t,reduced,quiet)=>{silt.visible=!reduced&&!quiet&&u.activity.value>0}
 }

@@ -30,9 +30,11 @@ export function separateCast(site,player,partner) {
 }
 export function frameCamera(view,elapsed,t,origin=mark) {
   const entering=view.phase==='intro'||view.phase==='playing'||view.phase==='results'
-  const progress=entering?clamp(elapsed/.98):1-clamp(elapsed/.71)
-  const shift=ease(progress)
-  const fight=view.reduceMotion?Number(entering):shift
+  // A shorter slide uses the same time window. Snap the remaining distance
+  // on the cut so lowering motion never speeds up the camera.
+  const motion=view.reduceMotion?0:clamp(view.cameraMotion??1)
+  const progress=clamp(elapsed/(entering?.98:.71))
+  const fight=entering?1-motion*ease(1-progress):motion*ease(1-progress)
   const stance=entering?ease((elapsed-.11)/.72):0
   const shake=view.reduceMotion?0:(view.shake||0)
   return {fight,stance,

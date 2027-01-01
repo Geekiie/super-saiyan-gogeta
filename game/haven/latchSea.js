@@ -420,7 +420,7 @@ export function buildSea(k,terrain,pass) {
     previous=clock
     const time=u.clock.value
     const tide=u.tide.value
-    u.glint.value=view.reduceFlashes?.17:1
+    u.glint.value=(view.reduceFlashes?.17:1)*(.28+.72*(view.backgroundActivity??1))
     u.knockAge.value=view.reduceMotion||!Number.isFinite(view.knockAge)?3:view.knockAge
     water.position.y=-.7+.6*tide
     if(boat)u.packet.value.set(boat.position.x,boat.position.z,cos(boat.rotation.y),-sin(boat.rotation.y))
@@ -433,6 +433,6 @@ export function buildSea(k,terrain,pass) {
     }
     if(view.snap)u.ready.value=0
     // Other players can still cross the pier when local waves are frozen.
-    capture(view.reduceMotion?performance.now()*.001:time)
+    capture(uniforms.reflectClock.value)
   }
 }
