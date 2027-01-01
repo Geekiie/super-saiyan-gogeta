@@ -128,6 +128,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     if (held && (v.guard || v.wantGuard)) return
     if (!held && v.held && beam(v.local?.kind) && !v.local.firing) {
       v.local.release = performance.now()
+      v.local.launch = pose(self)
     }
     v.held = held && !state.frozen && state.inRoom
     if (v.held) { v.queued = .12; sound.enable() }
@@ -193,6 +194,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
           v.remote.charge = (v.remote.level - 1)/9
           v.remote.fireAge = 0
           v.remote.firing = true
+          v.remote.launch = m.pose ?? v.peer ?? v.other
           sound.play('fire',true,v.remote.kind,v.remote.level)
         }
         break
@@ -247,7 +249,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   }
   function tickAction(a,p,target,remote,dt) {
     if (!a || !p) return null
-    const path=ray(p)
+    const path=ray(a.launch ?? p)
     a.age+=dt
     if (a.kind==='punch') {
       if (!remote && a.age>=.115 && !a.checked) {
@@ -270,15 +272,15 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       a.firing = true
       a.fireAge = 0
       spend(a.kind,a.level)
-      send({type:'fire',level:a.level})
+      a.launch ??= pose(p)
+      send({type:'fire',level:a.level,pose:a.launch})
       sound.play('fire',false,a.kind,a.level)
     }
     a.fireAge = (a.fireAge || 0) + dt
     const level = a.level || 1
     const radius = level === 10 ? 3 : .45 + (level-1)*.13
     const duration = level === 10 ? 2.85 : .53 + level*.14
-    // Only the length already travelled can hurt someone. Keep the beam
-    // steerable, and let its front grow again if a fighter dodges away.
+    // Advance on the frozen launch ray even when the caster looks away.
     const speed = profiles[a.kind].speed
     const travel = Math.min(dt,Math.max(0,a.fireAge-.1))
     const reach = Math.min(48,(a.reach || 0)+travel*speed)
@@ -327,8 +329,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     if (state.clash) {
       if (!v.other || performance.now()>state.clash.until+2000) {stopClash();return v}
       const k=.5+state.clash.score*(self.slot===0?1:-1)*.032
-      const other=v.other
-      const point={x:self.x+(other.x-self.x)*k,y:self.y+1.53+(other.y-self.y)*k,z:self.z+(other.z-self.z)*k}
+      const source=v.local.launch ?? self, other=v.remote.launch ?? v.other
+      const point={x:source.x+(other.x-source.x)*k,y:source.y+1.53+(other.y-source.y)*k,z:source.z+(other.z-source.z)*k}
       state.clash.point=v.local.end=v.remote.end=point
       return v
     }

@@ -159,6 +159,10 @@ export function createEnergy(T, scene, camera) {
   function beam(user,action,local,clash) {
     if (!user || !action || action.kind==='ki') return
     const { kind, age, firing, end } = action
+    if (firing && action.launch) {
+      user=action.launch
+      local=false
+    }
     const colors=palette[kind]
     if (!colors) return
     const charge=max(0,min(1,action.charge ?? 0))

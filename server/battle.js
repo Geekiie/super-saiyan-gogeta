@@ -5,6 +5,7 @@ const allowed = /^(?:null|https:\/\/geekiie\.github\.io|https?:\/\/(?:localhost|
 const moves = new Set(Object.keys(profiles))
 const beams = new Set([...moves].filter(kind => kind !== 'ki' && kind !== 'punch'))
 const duration = 5000
+const encoder = new TextEncoder()
 
 // Project regeneration when a balance is needed. No per-frame writes or
 // recurring alarms are necessary while a player is waiting for Ki.
@@ -47,7 +48,7 @@ function readPose(input) {
 // Compare the two rays where they cross the plane halfway between the
 // fighters. This also handles collinear beams and vertically separated pilots.
 function meetingTime(first, second) {
-  const a = first.pose, b = second.pose
+  const a = first.beam.launch ?? first.pose, b = second.beam.launch ?? second.pose
   const dx = b.x-a.x, dy = b.y-a.y, dz = b.z-a.z
   const distance = Math.hypot(dx, dy, dz)
   if (distance < .1 || distance > 50) return false
@@ -83,11 +84,14 @@ export class Battle extends DurableObject {
     if (this.player(slot)) return new Response('Battle slot in use', { status: 409 })
     const [client, socket] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(socket, [String(slot)])
-    socket.serializeAttachment({ slot, rate: 0, attackAt: 0, hitAt: 0, hp: 100 })
     const peer = this.player(1-slot)
+    const other = peer?.deserializeAttachment()
+    // An unset world is the original arena. Preserve its initial wire protocol.
+    const world = other?.world
+    socket.serializeAttachment({ slot, rate: 0, attackAt: 0, hitAt: 0, hp: 100, world })
     send(socket, { type: 'ready', peer: !!peer })
     send(peer, { type: 'peer', online: true })
-    const other = peer?.deserializeAttachment()
+    if (world) send(socket, { type: 'world', world })
     if (other?.pose) send(socket, { type: 'pose', ...other.pose })
     this.health()
     return new Response(null, { status: 101, webSocket: client })
@@ -95,6 +99,25 @@ export class Battle extends DurableObject {
 
   broadcast(packet) {
     for (const socket of this.ctx.getWebSockets()) send(socket, packet)
+  }
+
+  changeWorld(world) {
+    // Replace both players' combat state together, retaining the room and
+    // signaling rate limits. Old projectiles and alarms must not cross worlds.
+    let stop = false
+    for (const socket of this.ctx.getWebSockets()) {
+      const p = socket.deserializeAttachment()
+      if (!p || socket.readyState !== WebSocket.OPEN) continue
+      if (p.beam || p.clash) stop = true
+      socket.serializeAttachment({
+        slot: p.slot, world, synced: p.synced, signalAt: p.signalAt, nightAt: p.nightAt,
+        rate: 0, attackAt: 0, hitAt: 0, hp: 100
+      })
+    }
+    this.schedule()
+    if (stop) this.broadcast({ type: 'stop' })
+    this.broadcast({ type: 'world', world })
+    this.health()
   }
 
   health() {
@@ -197,7 +220,17 @@ export class Battle extends DurableObject {
       if (p.synced > now - 1000) return
       p.synced = now
       socket.serializeAttachment(p)
+      if (p.world) send(socket, { type: 'world', world: p.world })
       return this.health()
+    }
+    if (msg.type === 'night') {
+      if (p.world !== 'night' || !peer || peer.deserializeAttachment()?.world !== 'night' ||
+          !msg.data || typeof msg.data !== 'object' || Array.isArray(msg.data) ||
+          text.length > 2048 || encoder.encode(text).length > 2048 || p.nightAt > now + 450) return
+      // Ten packets of jitter allowance at a sustained 20 updates per second.
+      p.nightAt = Math.max(now, p.nightAt || 0) + 50
+      socket.serializeAttachment(p)
+      return send(peer, { type: 'night', data: msg.data })
     }
     if (msg.type === 'rtc') {
       if (!peer || typeof msg.data !== 'string' || msg.data.length > 32000 || p.signalAt > now + 2000) return
@@ -206,6 +239,13 @@ export class Battle extends DurableObject {
       return send(peer, { type: 'rtc', data: msg.data })
     }
     if (text.length > 512) return socket.close(4000, 'Invalid packet')
+    if (msg.type === 'world') {
+      if ((msg.world === 'night' || msg.world === 'arena') && msg.world !== (p.world || 'arena')) {
+        this.changeWorld(msg.world)
+      }
+      return
+    }
+    if (p.world === 'night' && msg.type !== 'pose') return
     if (p.hp === 0) return
     if (p.clash) {
       if (now >= p.clash.end) return this.finish()
@@ -269,10 +309,11 @@ export class Battle extends DurableObject {
       }
       p.beam.level = level
       p.beam.firedAt = now
+      p.beam.launch = readPose(msg.pose) ?? p.pose
       p.beam.expires = now + 9000
       p.beam.firing = true
       socket.serializeAttachment(p)
-      send(peer, { type: 'fire', level })
+      send(peer, { type: 'fire', level, pose:p.beam.launch })
       this.health()
       this.schedule()
       this.checkClash(p, peer?.deserializeAttachment(), now)
