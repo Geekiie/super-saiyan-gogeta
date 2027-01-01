@@ -35,19 +35,21 @@ function drive(car,keys,track,pads,racers,dt,time) {
     const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
     const turn=keys.steer
     k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?38:26)))
-    const sliding=keys.drift && k.speed>13 && Math.abs(k.steer)>.21
-    if(sliding) k.charge=Math.min(1,k.charge+h*1.45)
-    else if(k.drift) {
-      if(k.charge>.32) k.turbo=Math.max(k.turbo,.35+k.charge*.6)
+    const sliding=!!keys.drift && k.speed>13 && Math.abs(k.steer)>.21
+    // Changing steering direction crosses the dead zone even on a continuous drift.
+    // Only cash in the charge on an actual release, once per button press.
+    if(!keys.drift || k.speed<=13) {
+      if(keys.drift===false && k.speed>13 && k.charge>.32) k.turbo=Math.max(k.turbo,.35+k.charge*.6)
       k.charge=0
-    }
+    } else if(sliding) k.charge=Math.min(1,k.charge+h*1.45)
+    else k.charge=Math.max(0,k.charge-h*.7)
     k.drift=sliding
     k.hit=Math.max(0,k.hit-h)
     k.turbo=Math.max(0,k.turbo-h)
     const burning=keys.nitro && k.nitro>0 && keys.throttle>0
     k.boost=burning || k.turbo>0
     const drafting=nearby.some(rival=>rival.dist>old+2 && rival.dist<old+13 && Math.abs(k.side-rival.side)<2)
-    k.nitro=clamp(k.nitro+h*(burning?-.34:sliding?.32:drafting?.23:keys.nitro?0:.065),0,1)
+    k.nitro=clamp(k.nitro+h*(burning?-.34:keys.nitro?0:sliding?.32:drafting?.23:.065),0,1)
     const top=k.boost?72:drafting?55:49
     const motor=(k.boost?36:25-11*Math.min(1,k.speed/top))*keys.throttle
     const accel=(k.speed>top?-24:motor)-(keys.throttle?0:8)-keys.brake*37-(sliding?2:0)
@@ -71,6 +73,7 @@ function drive(car,keys,track,pads,racers,dt,time) {
         k.speed*=.64
         k.hit=.36
         k.turbo=0
+        k.charge=0
       }
       k.angle=k.slip=-sign*.14
     }
