@@ -31,8 +31,11 @@ export function createGamepad(state) {
       button.focus({ preventScroll: true })
     }
   }
-  function release() {
-    if (memory.trigger) controls().attack(false)
+  function release(fire = false) {
+    if (memory.trigger) {
+      if (!fire && controls().cancel) controls().cancel()
+      else controls().attack(false)
+    }
     memory.trigger = false
   }
   function navigate(direction, accept, cancel) {
@@ -129,7 +132,7 @@ export function createGamepad(state) {
     if (pressed(7)) {
       controls().attack(true)
       memory.trigger = true
-    } else if (!buttons[7]) release()
+    } else if (!buttons[7]) release(true)
   }
   return { update }
 }

@@ -106,7 +106,7 @@ export class Battle extends DurableObject {
     let deadline = Infinity
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
-      if (player?.beam) deadline = Math.min(deadline, player.beam.expires)
+      if (player?.beam?.firing) deadline = Math.min(deadline, player.beam.expires)
       if (player?.clash) deadline = Math.min(deadline, player.clash.end)
       if (player?.respawn) deadline = Math.min(deadline, player.respawn)
     }
@@ -202,14 +202,20 @@ export class Battle extends DurableObject {
       if (kind === 'ki') p.kiAt = now
       if (kind === 'punch') p.punchAt = now
       const wasBeam = p.beam
-      p.beam = beams.has(kind) ? { firing: false, expires: now + 6500 } : null
+      p.beam = beams.has(kind) ? { firing: false, started: now } : null
       socket.serializeAttachment(p)
       send(peer, { type: 'attack', kind, side, pose })
       if (p.beam || wasBeam) this.schedule()
-    } else if (msg.type === 'fire' && p.beam && !p.beam.firing && now < p.beam.expires) {
+    } else if (msg.type === 'fire' && p.beam && !p.beam.firing) {
+      // A charge can be held indefinitely. The safety timeout starts at release.
+      const allowed = 1 + Math.floor((now - (p.beam.started ?? now) + 150) / 500)
+      const level = Number.isInteger(msg.level) ? Math.max(1, Math.min(10, allowed, msg.level)) : 1
+      p.beam.level = level
+      p.beam.expires = now + 6500
       p.beam.firing = true
       socket.serializeAttachment(p)
-      send(peer, { type: 'fire' })
+      send(peer, { type: 'fire', level })
+      this.schedule()
       this.checkClash(p, peer?.deserializeAttachment(), now)
     } else if (msg.type === 'stop' && p.beam) {
       p.beam = null
@@ -226,7 +232,9 @@ export class Battle extends DurableObject {
       if (kind === 'punch') p.punchAt = 0
       p.hitAt = now
       socket.serializeAttachment(p)
-      this.damage(peer, kind === 'punch' ? 12 : kind === 'ki' ? 8 : 6, now, { type: 'hit', kind, dx, dy, dz })
+      const power = p.beam?.level || 1
+      this.damage(peer, kind === 'punch' ? 12 : kind === 'ki' ? 8 : 6 + Math.floor(power / 2),
+        now, { type: 'hit', kind, dx, dy, dz })
     }
   }
 
@@ -246,7 +254,7 @@ export class Battle extends DurableObject {
         if (now >= p.clash.end) return this.finish()
         return this.ctx.storage.setAlarm(p.clash.end)
       }
-      if (!p?.beam || now < p.beam.expires) continue
+      if (!p?.beam?.firing || now < p.beam.expires) continue
       p.beam = null
       socket.serializeAttachment(p)
       send(this.player(1-p.slot), { type: 'stop' })

@@ -1,5 +1,8 @@
 const colors = { punch:0xffb228, ki:0xffe329, kame:0x42cfff, galick:0xde61ff, masenko:0xffd328 }
 const beam = kind => kind === 'kame' || kind === 'galick' || kind === 'masenko'
+export function chargeLevel(seconds) {
+  return 1 + Math.min(9, Math.max(0, Math.floor(seconds * 2)))
+}
 const refresh = () => document.dispatchEvent(new Event('combatui'))
 function pose({x,y,z,yaw,pitch,grounded,flying,speed}) {
   return {x,y,z,yaw,pitch,grounded,flying,speed}
@@ -69,8 +72,19 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     refresh()
   }
   function attack(held) {
+    if (!held && v.held && beam(v.local?.kind) && !v.local.firing) {
+      v.local.release = performance.now()
+    }
     v.held = held && !state.frozen && state.inRoom
     if (v.held) { v.queued = .12; sound.enable() }
+  }
+  function cancel() {
+    v.held = false
+    v.queued = 0
+    if (beam(v.local?.kind) && !v.local.firing && !state.clash) {
+      v.local = null
+      send({type:'stop'})
+    }
   }
   function mash(key) {
     const clash = state.clash
@@ -90,6 +104,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   function begin(kind,side,p,remote) {
     sound.play(beam(kind)?'charge':kind,remote)
     const a = {kind,side,age:0,firing:false,next:0,end:at(ray(p),48)}
+    if (beam(kind)) Object.assign(a,{started:performance.now(),level:1,charge:0,fireAge:0})
     if (kind === 'ki') v.balls.push({...ray(p),age:0,slot:remote?1-self.slot:self.slot,remote})
     return a
   }
@@ -111,7 +126,9 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
         break
       case 'fire':
         if (v.remote) {
-          v.remote.age = Math.max(v.remote.age,.48)
+          v.remote.level = m.level || 1
+          v.remote.charge = (v.remote.level - 1)/9
+          v.remote.fireAge = 0
           v.remote.firing = true
           sound.play('fire',true)
         }
@@ -173,19 +190,29 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       return a.age>=.36?null:a
     }
     if (a.kind==='ki') return a.age>=.285?null:a
-    if (!remote && !a.firing && a.age>=.48) {
-      a.firing=true
-      send({type:'fire'})
+    if (!a.firing) {
+      a.started ??= performance.now() - a.age*1000
+      const seconds = ((a.release ?? performance.now()) - a.started)/1000
+      a.level = chargeLevel(seconds)
+      a.charge = Math.min(1,seconds/4.5)
+      if (remote || (v.held && a.release == null)) return a
+      a.firing = true
+      a.fireAge = 0
+      send({type:'fire',level:a.level})
       sound.play('fire')
     }
-    const r=trace(path,48,target,.72,obstacles)
+    a.fireAge = (a.fireAge || 0) + dt
+    const level = a.level || 1
+    const radius = level === 10 ? 3 : .45 + (level-1)*.13
+    const duration = level === 10 ? 2.85 : .53 + level*.14
+    const r=trace(path,48,target,radius,obstacles)
     a.end=r.point
-    if (!remote && a.firing && a.age >= a.next && a.age >= .62 && (r.hit || r.blocked)) {
+    if (!remote && a.fireAge >= a.next && a.fireAge >= .1 && (r.hit || r.blocked)) {
       if (r.hit) hit(a.kind,path,r.point)
       else energy.burst(r.point,colors[a.kind])
-      a.next=a.age+.27
+      a.next=a.fireAge+.26
     }
-    if ((!remote && a.age>1.18 && (!v.held || a.kind!==state.selected)) || a.age>(remote?7:6)) {
+    if (a.fireAge > (remote ? 6.5 : duration)) {
       if (!remote) {send({type:'stop'}); v.cooldown=.24}
       return null
     }
@@ -240,5 +267,13 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     }
     return v
   }
-  return {attack,mash,update}
+  let showing = false
+  function frame(dt) {
+    const view = update(dt)
+    const charging = state.inRoom && beam(view.local?.kind) && !view.local.firing
+    if (charging || showing) document.dispatchEvent(new Event('chargeui'))
+    showing = charging
+    return view
+  }
+  return {attack,cancel,mash,update:frame}
 }

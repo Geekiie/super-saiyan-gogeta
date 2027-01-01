@@ -25,9 +25,9 @@ function icon(key) {
 const moves = [
   ['punch', 'Punch', 'Melee', '#ff9051', 'Get close and hold left click to chain punches.'],
   ['ki', 'Ki Blast', 'Projectile', '#ffe480', 'Fire small, fast bursts of ki at your target.'],
-  ['kame', 'Kamehameha', 'Beam', '#52dcff', 'Hold left click to charge and sustain a blue beam.'],
-  ['galick', 'Galick Gun', 'Beam', '#eb92ff', 'Hold left click to unleash a violet beam.'],
-  ['masenko', 'Masenko', 'Beam', '#ffdb43', 'Hold left click to fire a golden beam.']
+  ['kame', 'Kamehameha', 'Beam', '#52dcff', 'Hold left click to charge up to level 10. Release to fire a blue beam.'],
+  ['galick', 'Galick Gun', 'Beam', '#eb92ff', 'Hold left click to charge up to level 10. Release to fire a violet beam.'],
+  ['masenko', 'Masenko', 'Beam', '#ffdb43', 'Hold left click to charge up to level 10. Release to fire a golden beam.']
 ]
 
 // Use the same small illustrations on the move picker and the equipped HUD.
@@ -129,6 +129,10 @@ export function createUI(ctx) {
           <p id="move-tip"></p>
           <div class="flight-keys"><span><kbd>F</kbd> Fly</span><span><kbd>Space</kbd> Rise</span><span><kbd>C</kbd> Descend</span><span><kbd>Shift</kbd> Boost</span><span><kbd>V</kbd> Switch view</span><span><kbd>R</kbd> Lock on</span></div>
         </div>
+      </div>
+      <div id="charge" hidden role="meter" aria-label="Beam charge" aria-valuemin="1" aria-valuemax="10">
+        <div class="row"><strong></strong><small>Release to fire</small></div>
+        <div class="charge-track">${'<i></i>'.repeat(10)}</div>
       </div>
       <div id="clash" hidden>
         <h2>Beam struggle</h2>
@@ -293,11 +297,32 @@ export function createUI(ctx) {
     card.onmouseleave = card.onblur = () => describe(selected())
   })
   let lastMove, lastPad, timer
+  const meter = $('#charge')
+  const segments = [...meter.querySelectorAll('i')]
+  const beamColors = new Map(moves.filter(move => move[2] === 'Beam').map(move => [move[0], move[3]]))
+  function chargeUI() {
+    const beam = state.battle?.local
+    const color = beamColors.get(beam?.kind)
+    meter.hidden = !color || beam.firing || !state.inRoom || !(state.locked || state.gamepad) ||
+      !!(state.paused || state.picker || state.dead || state.clash || state.settingsOpen)
+    if (meter.hidden) return
+    meter.style.setProperty('--energy', color)
+    const level = Math.min(10, Math.max(1, beam.level || 1))
+    if (meter.getAttribute('aria-valuenow') !== String(level)) {
+      meter.setAttribute('aria-valuenow', level)
+      meter.querySelector('strong').textContent = level === 10 ? 'Lv 10 · MAX' : 'Lv ' + level
+      meter.classList.toggle('max', level === 10)
+      segments.forEach((bar,i) => bar.classList.toggle('lit', i < level))
+    }
+    meter.style.setProperty('--charge', (beam.charge || 0) * 100 + '%')
+  }
+  document.addEventListener('chargeui', chargeUI, {signal: events.signal})
   function countdown() {
     const seconds = Math.max(0, (state.clash?.until - performance.now()) / 1000)
     $('#clash time').textContent = seconds.toFixed(1) + 's'
   }
   function combatUI() {
+    chargeUI()
     const { inRoom, picker, clash, self } = state
     const pad = !!state.gamepad
     const locked = inRoom && (state.locked || pad) && !state.paused
@@ -339,7 +364,7 @@ export function createUI(ctx) {
       $('#active-art').innerHTML = moveArt(move[0])
       $('#active-art').style.color = move[3]
       $('#equipped strong').textContent = move[1]
-      $('#equipped small').textContent = move[2] === 'Beam' ? (pad ? 'Hold RT' : 'Hold left click') : (pad ? 'RT to attack' : 'Left click to attack')
+      $('#equipped small').textContent = move[2] === 'Beam' ? (pad ? 'Hold RT to charge' : 'Hold LMB to charge') + ' · Release to fire' : (pad ? 'RT to attack' : 'Left click to attack')
     }
     if (choosing) {
       const preview = $(pad ? '.move[data-pad-focus]' : '.move:hover')

@@ -400,7 +400,7 @@ export function createPlayers(T, scene, camera) {
       pose.kind = action.kind;
       pose.side = 0;
       pose.weight = smoothstep(action.age,0,.18);
-      pose.fire = action.firing ? smoothstep(action.age,.47,.56) : 0;
+        pose.fire = action.firing ? smoothstep(action.fireAge ?? .1,0,.085) : 0;
     } else pose.weight = Math.max(0,pose.weight - dt*7);
   }
   function viewCast(wrist, s, pose, fly, t) {

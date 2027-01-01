@@ -21,20 +21,20 @@ export function createControls(ctx, movement, combat, sound) {
     if (state.gamepad === on) return
     state.gamepad = on
     state.paused = false
-    combat.attack(false)
+    combat.cancel()
     refresh()
   }
   function pause() {
     if (!state.inRoom) return
     state.paused = !state.paused
     state.picker = state.settingsOpen = false
-    combat.attack(false)
+    combat.cancel()
     if (state.paused && locked()) document.exitPointerLock()
     refresh()
   }
   function menu(open) {
     if (!state.inRoom || state.frozen || state.settingsOpen || state.picker === open) return
-    combat.attack(false)
+    combat.cancel()
     state.picker = open
     state.paused = false
     if (!state.gamepad) {
@@ -46,7 +46,7 @@ export function createControls(ctx, movement, combat, sound) {
   function equip(kind) {
     if (!moves.includes(kind) || state.frozen) return
     state.selected = kind
-    combat.attack(false)
+    combat.cancel()
     if (state.picker) menu(false)
     else refresh()
   }
@@ -64,7 +64,7 @@ export function createControls(ctx, movement, combat, sound) {
     refresh()
   }
   state.controls = { gamepad, pause, menu, equip, target, view, flight:movement.flight, jump:movement.jump,
-    mash:combat.mash, attack: pressed => combat.attack(pressed && playing()) }
+    mash:combat.mash, cancel:combat.cancel, attack: pressed => combat.attack(pressed && playing()) }
   const pad = modules['gamepad.js'].createGamepad(state)
 
   // Only claim gameplay shortcuts in an active session. Leave Esc available.
@@ -114,13 +114,15 @@ export function createControls(ctx, movement, combat, sound) {
     if (state.gamepad && !state.picker) gamepad(false)
     if (playing() && locked()) combat.attack(true)
   }, { signal })
-  window.addEventListener('mouseup', e => { if (e.button === 0) combat.attack(false) }, { signal })
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0 && !state.gamepad && locked()) combat.attack(false)
+  }, { signal })
   window.addEventListener('blur', () => {
-    combat.attack(false)
+    combat.cancel()
     if (state.picker) { state.picker = false; refresh() }
   }, { signal })
   document.addEventListener('pointerlockchange', () => {
-    if (!locked()) combat.attack(false)
+    if (!locked() && !state.gamepad) combat.cancel()
     else state.paused = false
   }, { signal })
   document.addEventListener('contextmenu', e => { if (playing()) e.preventDefault() }, { signal })

@@ -152,18 +152,26 @@ export function createEnergy(T, scene, camera) {
     }
   }
 
+  function beamRadius(level) {
+    return level >= 10 ? 3 : .45 + (level - 1) * 1.05 / 8
+  }
+
   function beam(user,action,local,clash) {
     if (!user || !action || action.kind==='ki') return
     const { kind, age, firing, end } = action
     const colors=palette[kind]
     if (!colors) return
-    const charge=min(1,age/.48)
-    const push=firing ? 1 : smoothstep(charge,.8,1)
+    const charge=max(0,min(1,action.charge ?? 0))
+    const level=max(1,min(10,action.level ?? 1))
+    const full=level===10
+    const power=(level-1)/9
+    const radius=beamRadius(level)
+    const push=firing ? smoothstep(action.fireAge ?? .1,0,.085) : 0
     let a
     if (local) {
       const x=kind==='kame' ? .28 : 0
       const y=kind==='masenko' ? .378 : -.27
-      a={x:zoom*lerp(x,0,push), y:zoom*lerp(y,-.308,push), d:.45}
+      a={x:zoom*lerp(x,0,push), y:zoom*lerp(y,-.31-.055*power,push), d:.45}
     } else {
       const forward=(.38+push*.45)*cos(user.pitch)
       a=project({
@@ -173,8 +181,13 @@ export function createEnergy(T, scene, camera) {
       })
       if (a.d<=.04) return
     }
-    const base=local ? .095*zoom : min(.23,.29/a.d)
-    const r=base*(.18+.82*charge)*(1+.04*sin(45*time))
+    // Charge can grow continuously between power levels. Cap the on-screen
+    // radius separately from the world size to preserve the player's view.
+    const base=local ? zoom*(.055+.055*charge+(full?.043:0))
+      : min(zoom*(full?.245:.17),(.16+.55*charge+(full?.62:0))/a.d)
+    const tube=local ? zoom*(.061+.05*power+(full?.055:0))
+      : min(zoom*(full?.245:.17),radius/a.d)
+    const r=lerp(base*(.38+.62*smoothstep(age,0,.17)),tube,push)*(1+.038*sin(39*time))
     if(firing && (end || clash)) {
       const b=project(clash?.point ?? end)
       // Prevent the incoming beam from wrapping over the camera near plane.
@@ -183,23 +196,31 @@ export function createEnergy(T, scene, camera) {
         b.x=0
         b.y=-.12
       }
-      const s=min(.108,max(.011,.19/b.d))
-      stream(a,b,r*.78,s,colors,kind)
+      const s=min(zoom*(full?.18:.095+.038*power),max(.011,radius/b.d))
+      stream(a,b,tube,s,colors,kind)
       if (!clash) {
         orb(b,s,colors,.88)
         sparks(b,s,colors,null,13)
       }
     }
+    if (level>=3) disc(a,r*(2.1+power),colors[1],.27*power,0)
     orb(a,r,colors)
-    arc(a,1.26*r,colors[0],time*9,4.5,.07)
-    arc(a,1.6*r,colors[1],-time*11,2,.02)
-    if(firing) sparks(a,r,colors,null,12)
+    const spin=time*(5+charge*6)
+    arc(a,1.23*r,colors[0],spin,4.5,.035+.07*power)
+    arc(a,1.52*r,colors[1],-spin,2+.75*power,.02)
+    if (level>=4) arc(a,1.47*r,colors[0],-spin+PI,2,.16)
+    if (level>=7) arc(a,1.73*r,colors[1],spin*.7,3.5,.17)
+    if (full) {
+      arc(a,1.87*r,colors[0],spin*.7+PI,3.6,.19)
+      sparks(a,r,colors,null,24)
+    }
+    if(firing) sparks(a,r,colors,null,12+level)
     else {
-      for(let i=0;i<24;i++){
-        const k=(i*.431+age*2.9)%1
+      for(let i=0;i<16+level*3;i++){
+        const k=(i*.431+age*2.3+charge*1.4)%1
         const angle=i*2.4+age*2
-        const distance=base*(1-k)*2.7+r
-        line(radial(a,angle,distance),radial(a,angle,distance+base*.42),
+        const distance=base*(1-k)*2.2+r
+        line(radial(a,angle,distance),radial(a,angle+.06*power,distance+base*.54),
           base*.04*k,0,i%2?colors[1]:white,1,0)
       }
     }
@@ -223,7 +244,8 @@ export function createEnergy(T, scene, camera) {
     if (p && p.d>.04) {
       const c1=palette[view.local?.kind] ?? palette.kame
       const c2=palette[view.remote?.kind] ?? palette.galick
-      const r=min(.124,max(.05,.48/p.d))*(1+.08*sin(t*46))
+      const peak=max(view.local?.level??1,view.remote?.level??1)
+      const r=min(zoom*(peak>=10?.21:.16),max(.05,beamRadius(peak)*1.25/p.d))*(1+.08*sin(t*46))
       sparks(p,r*1.4,[c1[1],c2[1]],null,34)
       orb(p,r,[c1[0],c2[1]])
       for(let i=0;i<4;i++) arc(p,r*(1.1+.16*i),i%2?c1[0]:c2[0],i*2+t*11,3.4,.22)
