@@ -63,25 +63,22 @@ export function createNight(ctx,movement,firstPerson) {
     window.addEventListener(name,audio.enable,{signal:events.signal})
   }
   audio.enable()
-  let partner=null,remoteLight=true,drawSpider=null,lastSent=-Infinity
+  let partner=null,remoteLight=true,remoteCrouch=false,drawSpider=null,lastSent=-Infinity
   let notice='',noticeTime=0,lastStage=-1,lastReturn=s.returns[slot],lastRound=s.round
   let lastPeer=0
   const host=()=>slot===0 || !channel.peer
-  const send=data=>channel.send({type:'night',data})
+  const send=data=>channel.send({type:'night',data:{...data,crouch:!!self.crouch}})
   const say=(text,duration=4)=>{notice=text;noticeTime=duration}
   const near=(p,j)=>j && room(p)===j.name && p.z>j.z && distance(p,j)<2.65
-  const canRescue=(p,q)=>q && s.down[q.slot]>0 && distance(p,q)<2.15 && ai.visible(p,q)
   function respawn() {
     movement.respawn()
-    Object.assign(self,{x:slot?1.25:-.85,z:10.65,yaw:-.22,pitch:0})
+    Object.assign(self,{x:slot?1.25:-.85,z:10.65,yaw:-.22,pitch:0,crouch:false,webbed:false})
     s.map=false
   }
   function interact(p,q) {
     if (!p || s.down[p.slot]>0) return
     if (s.stage===6) {
       Object.assign(s,initial(s.round+1))
-    } else if (canRescue(p,q)) {
-      s.down[q.slot]=0
     } else if (near(p,jobs[s.stage])) {
       if (s.stage===5 && q && (room(q)!=='Elevator'||s.down[q.slot]>0)) return
       s.stage++
@@ -90,16 +87,18 @@ export function createNight(ctx,movement,firstPerson) {
   }
   state.nightInput=key=>{
     audio.enable()
+    if (s.down[slot]>0) return
+    if (key==='crouch') {self.crouch=!self.crouch;lastSent=-Infinity;return}
     if (key==='map') {s.map=!s.map;return}
     if (key==='light') {s.light=!s.light;lastSent=-Infinity;return}
-    if (key!=='use'||s.down[slot]>0) return
+    if (key!=='use') return
     if (s.map) {s.map=false;return}
     const goal=jobs[s.stage]
-    if (!canRescue(self,partner) && goal && !near(self,goal)) {
+    if (goal && !near(self,goal)) {
       say(goal.objective+'   ·   '+(state.gamepad?'Y':'M')+' for map',2.2)
       return
     }
-    if (s.stage===5 && partner && !canRescue(self,partner) && (room(partner)!=='Elevator'||partner.down)) {
+    if (s.stage===5 && partner && (room(partner)!=='Elevator'||partner.down)) {
       say('Both players must reach the elevator.',2.5)
       return
     }
@@ -112,6 +111,7 @@ export function createNight(ctx,movement,firstPerson) {
     if (!data || !Number.isInteger(data.round) || data.round<0) return
     lastPeer=performance.now()
     remoteLight=data.light!==false
+    remoteCrouch=!!data.crouch
     if (host() && data.use===s.stage && data.round===s.round && partner) interact(partner,self)
     if (!(data.round>s.round || (data.round===s.round && (!host() || data.stage>s.stage)))) return
     if (!Number.isInteger(data.stage) || data.stage<0 || data.stage>6 ||
@@ -124,7 +124,8 @@ export function createNight(ctx,movement,firstPerson) {
   function frame(dt,t,peer) {
     if (!channel.peer) lastPeer=0
     self.light=s.light && !s.down[slot]
-    partner=peer && lastPeer && channel.peer ? {...peer,slot:other,light:remoteLight,down:s.down[other]>0} : null
+    partner=peer && lastPeer && channel.peer ? {...peer,slot:other,light:remoteLight,crouch:remoteCrouch,down:s.down[other]>0} : null
+    self.noise=self.speed<.1 ? 0 : self.crouch ? .06 : self.speed>3.55 ? 1 : .4
     if (host()) {
       if (s.stage<6) s.elapsed+=dt
       for (const i of [0,1]) if (s.down[i]>0) {
@@ -132,9 +133,9 @@ export function createNight(ctx,movement,firstPerson) {
         if (!s.down[i]) s.returns[i]++
       }
       const players=[self,partner].filter(p=>p && !s.down[p.slot])
-      const {spider,caught}=ai.update(dt,t,s.stage,players,s.mind)
+      const {spider,caught}=s.stage>=2 && s.stage<6 ? ai.update(dt,t,s.stage,players,s.mind) : {spider:null}
       s.spider=spider
-      if (caught!=null) {s.down[caught]=partner?10:4;s.catches++;lastSent=-Infinity}
+      if (caught!=null) {s.down[caught]=5;s.catches++;lastSent=-Infinity}
     }
     if (channel.peer && performance.now()-lastSent>75) {
       const {round,stage,elapsed,down,returns,catches,spider}=s
@@ -156,16 +157,16 @@ export function createNight(ctx,movement,firstPerson) {
     self.light=s.light && !down
     scareAge=self.down ? (previousDown ? scareAge+dt : 0) : Infinity
     previousDown=self.down
-    const scaring=scareAge<1.22
+    if (down) s.map=false
+    const scaring=scareAge<1.65
     state.frozen=self.down || s.stage===6
-    const monster=s.spider
+    const monster=s.stage>=2 && s.stage<6 ? s.spider : null
     if (!monster) drawSpider=null
     else if (!drawSpider || host() || distance(drawSpider,monster)>3) drawSpider={...monster}
     else {
       const k=1-Math.exp(-dt*20)
-      for (const name of ['x','y','z','tilt','attack']) drawSpider[name]+=(monster[name]-drawSpider[name])*k
-      const delta=monster.yaw-drawSpider.yaw
-      drawSpider.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*k
+      for (const name of ['x','y','z','attack']) drawSpider[name]+=(monster[name]-drawSpider[name])*k
+      for (const name of ['yaw','tilt','roll']) drawSpider[name]=monster[name]||0
       drawSpider.mode=monster.mode
     }
     const threat=monster ? Math.max(0,1-distance(self,monster)/8) : 0
@@ -186,12 +187,12 @@ export function createNight(ctx,movement,firstPerson) {
     scare.update(dt,t,scareAge)
     workers.update(dt,t,self,partner)
     screens.update(dt,t,state.share.screens)
-    audio.update(dt,t,s.stage,self,drawSpider,threat)
+    audio.update(dt,t,s.stage,self,drawSpider,threat,animal.getSteps())
     light.render(dt,t,s.stage,self.light,partner,threat)
-    const goal=jobs[s.stage], revive=canRescue(self,partner)
+    const goal=jobs[s.stage]
     if (state.locked||state.gamepad) noticeTime-=dt
     hud.update({stage:s.stage,elapsed:s.elapsed,room:room(self),map:s.map,peer:partner,scaring,
-      prompt:revive?'Revive partner':near(self,goal)?goal.use:'',down,threat,revive,
+      prompt:near(self,goal)?goal.use:'',down,threat,
       notice:noticeTime>0?notice:'',objective:goal?.objective,goal,catches:s.catches})
   }
   function dispose() {

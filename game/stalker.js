@@ -12,113 +12,160 @@ function smooth(t,start,end) {
   return k*k*(3-2*k)
 }
 
-export function createStalker(boxes) {
-  const walls = boxes.map(({x,z,w,d}) => [x-w/2,x+w/2,z-d/2,z+d/2])
+export function createStalker(boxes,options={}) {
+  const {width=24,depth=24,heightAt=()=>3.15}=options
+  const hx=width/2,hz=depth/2, body=.45
+  const alarms=options.alarms||[null,null,null,{x:10,z:-10.4},{x:-10.5,z:7.6},{x:-9.5,z:-10.4}]
+  const doors=options.doors||[[5,9,1],[9,6],[4.5,1.5],[4.5,-1.5],[1.65,-6.5,1],
+    [-1.65,-6.5,1],[-4.5,-1.5],[-4.5,1.5],[-5,9,1],[-9.5,-6],[-9,6],[-3.4,6]]
+    .map(([x,z,v])=>({x,z,vertical:!!v}))
 
-  // Slab intersection, with a wider swept body for walking than for vision.
+  // Furniture is static. Index it once in two-metre cells and visit only
+  // the bins touched by the sightline or the swept footprint.
+  const nx=Math.ceil(hx), nz=Math.ceil(hz)
+  const bx=x=>min(nx-1,max(0,Math.floor((x+hx)/2)))
+  const bz=z=>min(nz-1,max(0,Math.floor((z+hz)/2)))
+  const bins=Array.from({length:nx*nz},()=>[])
+  let query=0
+  for (const {x,z,w,d} of boxes) {
+    const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0}
+    for (let j=bz(b.b);j<=bz(b.f);j++)
+      for (let i=bx(b.l);i<=bx(b.r);i++) bins[j*nx+i].push(b)
+  }
   function visible(a,b,r=0) {
-    const dx = b.x-a.x, dz = b.z-a.z
-    for (const [left,right,back,front] of walls) {
-      let lo=0, hi=1
-      if (abs(dx)<1e-7) {
-        if (a.x<left-r || a.x>right+r) continue
-      } else {
-        const u=(left-r-a.x)/dx, v=(right+r-a.x)/dx
-        lo=max(lo,min(u,v)); hi=min(hi,max(u,v))
-        if (hi<lo) continue
+    const dx=b.x-a.x,dz=b.z-a.z,stamp=++query
+    const x0=bx(min(a.x,b.x)-r),x1=bx(max(a.x,b.x)+r)
+    const z0=bz(min(a.z,b.z)-r),z1=bz(max(a.z,b.z)+r)
+    for (let j=z0;j<=z1;j++) for(let i=x0;i<=x1;i++) {
+      const cell=bins[j*nx+i]
+      for (let k=0;k<cell.length;k++) {
+        const q=cell[k]
+        if (q.stamp===stamp) continue
+        q.stamp=stamp
+        let lo=0,hi=1
+        if (abs(dx)<1e-7) {
+          if (a.x<q.l-r || a.x>q.r+r) continue
+        } else {
+          const u=(q.l-r-a.x)/dx,v=(q.r+r-a.x)/dx
+          lo=max(lo,min(u,v));hi=min(hi,max(u,v))
+          if (hi<lo) continue
+        }
+        if (abs(dz)<1e-7) {
+          if (a.z<q.b-r || a.z>q.f+r) continue
+        } else {
+          const u=(q.b-r-a.z)/dz,v=(q.f+r-a.z)/dz
+          lo=max(lo,min(u,v));hi=min(hi,max(u,v))
+        }
+        if (lo<=hi) return false
       }
-      if (abs(dz)<1e-7) {
-        if (a.z<back-r || a.z>front+r) continue
-      } else {
-        const u=(back-r-a.z)/dz, v=(front+r-a.z)/dz
-        lo=max(lo,min(u,v)); hi=min(hi,max(u,v))
-      }
-      if (lo<=hi) return false
     }
     return true
   }
-  const body = .48, size=49, grid=[], open=[]
-  for (let i=0;i<size*size;i++) {
-    const p={x:i%size*.5-12,z:Math.floor(i/size)*.5-12,edges:[]}
-    if (abs(p.x)>11.4 || abs(p.z)>11.4 || !visible(p,p,body)) continue
+  const cols=Math.ceil(width*2)+1,rows=Math.ceil(depth*2)+1,grid=[],open=[]
+  const offsets=[1,cols,cols-1,cols+1]
+  const inside=p=>abs(p.x)<=hx-body && abs(p.z)<=hz-body
+  for (let i=0;i<cols*rows;i++) {
+    const p={x:i%cols*.5-hx,z:Math.floor(i/cols)*.5-hz,edges:[],stamp:0,prev:null}
+    if (!inside(p) || !visible(p,p,body)) continue
     grid[i]=p
     open.push(p)
-    for (const offset of [1,size,size-1,size+1]) {
+    for (const offset of offsets) {
       const q=grid[i-offset]
       if (!q || !visible(p,q,body)) continue
       p.edges.push(q)
       q.edges.push(p)
     }
   }
-
   function nearest(goal,from) {
-    let best, cost=Infinity
-    for (const n of open) {
-      const d=(goal.x-n.x)**2+(goal.z-n.z)**2
-      if (d<cost && (!from || d<2 && visible(from,n,body))) {
-        best=n
-        cost=d
+    let best,cost=Infinity
+    const x=Math.round((goal.x+hx)*2),z=Math.round((goal.z+hz)*2)
+    for (let j=max(0,z-4);j<=min(rows-1,z+4);j++)
+      for (let i=max(0,x-4);i<=min(cols-1,x+4);i++) {
+        const n=grid[j*cols+i]
+        if (!n) continue
+        const d=(goal.x-n.x)**2+(goal.z-n.z)**2
+        if (d<cost && (!from || visible(from,n,body))) {best=n;cost=d}
       }
-    }
     return best
   }
-  // Build one route per decision. Keep the path until the creature reaches
-  // cover or hears something new. Rounding positions every frame made the
-  // old hunter change its mind at corners.
+
+  // Reuse the graph and queue for path searches. Only the smoothed list of
+  // waypoints is retained in the transferable state.
+  const queue=new Array(open.length)
+  let search=0
   function route(start,goal) {
-    if (visible(start,goal,body)) return [point(goal)]
-    const first=nearest(start,start), end=nearest(goal,goal)||nearest(goal)
+    if (inside(goal) && visible(start,goal,body)) return [point(goal)]
+    const first=nearest(start,start),end=nearest(goal,goal)||nearest(goal)
     if (!first || !end) return []
-    const queue=[first], parent=new Map([[first,null]])
-    for (let i=0;i<queue.length && !parent.has(end);i++) {
-      const n=queue[i]
-      for (const q of n.edges) if (!parent.has(q)) {
-        parent.set(q,n)
-        queue.push(q)
+    first.stamp=++search
+    first.prev=null
+    queue[0]=first
+    for (let i=0,n=1;i<n && end.stamp!==search;i++) {
+      for (const q of queue[i].edges) if (q.stamp!==search) {
+        q.stamp=search
+        q.prev=queue[i]
+        queue[n++]=q
       }
     }
-    if (!parent.has(end)) return []
-    const raw=[]
-    for (let n=end;n;n=parent.get(n)) raw.push(n)
-    const path=[]
+    if (end.stamp!==search) return []
+    const raw=[],path=[]
+    for (let n=end;n;n=n.prev) raw.push(n)
     let p=start
     for (let i=raw.length-1;i>=0;i--) {
       while (i>0 && visible(p,raw[i-1],body)) i--
       if (distance(p,raw[i])>.015) path.push(point(raw[i]))
       p=raw[i]
     }
+    if (inside(goal) && visible(p,goal,body) && distance(p,goal)>.02) path.push(point(goal))
     return path
   }
 
-  // Only wait beside a jamb or a piece of furniture. An unobstructed node
-  // one step away gives it a place to lean out from behind that cover.
-  const cover=open.filter(p=>p.edges.length>=3 && p.edges.length<8 &&
-    abs(p.x)<10.9 && abs(p.z)<10.9 && (abs(p.x)<3.4 || abs(p.z)<3.2 || p.z>5))
-  const alarms=[null,null,null,{x:10,z:-10.4},{x:-10.5,z:7.6},{x:-9.5,z:-10.4}]
-  const doors=[[5,9],[9,6],[4.5,1.5],[4.5,-1.5],[1.65,-6.5],
-    [-1.65,-6.5],[-4.5,-1.5],[-4.5,1.5],[-5,9],[-9.5,-6]].map(([x,z])=>({x,z}))
+  // A valid climb starts on a solid wall section with clear space to turn
+  // onto the ceiling and land. Local +X faces the wall; a quarter roll
+  // plants the feet there while the spider moves along it sideways.
+  const climbs=[]
+  for (const {x,z,w,d} of boxes) {
+    const length=max(w,d),thin=min(w,d)
+    if (thin>.30 || length<1.95) continue
+    for (const s of [-1,1]) for (let j=0,n=Math.ceil(length/4);j<n;j++) {
+      const u=w<d?s:0,v=w<d?0:s
+      const along=length*((j+.5)/n-.5)
+      const wall={x:x-u*thin/2+v*along,z:z-v*thin/2-u*along}
+      const pos=(inset,travel)=>({x:wall.x-u*inset+v*travel,z:wall.z-v*inset-u*travel})
+      const base=pos(1.15,-.65),land=pos(2.42,.68)
+      if (!inside(base) || !inside(land) || !visible(base,pos(.53,-.65),body) ||
+          !visible(pos(.53,-.65),pos(.53,.68),body) || !visible(pos(.53,.68),land,body)) continue
+      const height=heightAt(base.x,base.z)
+      if (heightAt(land.x,land.z)!==height ||
+          heightAt(wall.x-u*.13,wall.z-v*.13)!==height) continue
+      climbs.push({base,wall,land,u,v,height,yaw:atan2(-v,u)})
+    }
+  }
+  const cover=open.filter(p=>p.edges.length>=3 && p.edges.length<8)
   const landing=point(nearest({x:9,z:7.65}) || {x:9,z:7.65})
   function update(dt,t,stage,players,m) {
     if (stage<2 || stage>=6) {
       if (m.mode) for (const key of Object.keys(m)) delete m[key]
-      return {spider:null,caught:null}
+      return {spider:null,caught:null,weave:null}
     }
     if (!m.office) {
       const start=nearest({x:2.5,z:1.5})||landing
       for (const key of Object.keys(m)) delete m[key]
       Object.assign(m,{office:true,mode:stage===2?'reveal':'freeze',stage:2,
         ...point(start),y:0,yaw:PI,tilt:0,attack:0,age:0,time:0,
-        path:[],wait:5,safe:stage===2?20:11,seenUntil:0,target:null,
+        path:[],wait:5,safe:stage===2?7.6:1,seenUntil:0,target:null,
         watched:0,dark:0,locked:0,cool:0,turn:0,speed:0,lit:0})
     }
+    if (m.roll==null) Object.assign(m,{roll:0,safe:min(m.safe,7.6),webAt:8,wallAt:13,
+      spun:{},quiet:0,blind:0,listen:0,rush:0,pause:0,spot:0})
     dt=min(.1,max(0,dt))
     m.time+=dt
     m.age+=dt
     const now=m.time, age=m.age
-    let caught=null
+    let caught=null,weave=null
     function result() {
       const {x,y,z,yaw,tilt,mode,attack}=m
-      return {spider:{x,y,z,yaw,tilt,mode,attack},caught}
+      return {spider:{x,y,z,yaw,tilt,roll:m.roll,mode:now<m.pause?'freeze':mode,attack},caught,weave}
     }
     function mode(name) {
       m.age=m.attack=m.locked=0
@@ -142,7 +189,7 @@ export function createStalker(boxes) {
       if (!path.length) return false
       mode(name)
       m.path=path
-      m.cruise=name==='retreat'?1.32:random(.81,1.17)
+      m.cruise=name==='scuttle'?4.35:name==='retreat'?1.75:random(1.06,1.45)
       m.sincePlan=now
       return true
     }
@@ -171,7 +218,7 @@ export function createStalker(boxes) {
       const unfold=smooth(age,4.85,6.9)
       m.z=mix(7.62-1.25*creep,landing.z,unfold)
       m.x=mix(10.55-.12*creep,landing.x,unfold)
-      m.y=(3.11-1.06*curl)*(1-unfold)
+      m.y=(3.15-1.06*curl)*(1-unfold)
       m.tilt=-PI*(1-.5*curl)*(1-unfold)
       m.yaw=PI-.45*unfold
       if (unfold===1) sit(3.8)
@@ -190,131 +237,196 @@ export function createStalker(boxes) {
       if (age>=.49 && !p.checked) {
         p.checked=true
         const victim=players.find(a=>a.slot===p.slot)
-        if (victim && distance(m,victim)<1.83 && visible(m,victim) &&
-            (distance(m,victim)<.74 || abs(wrap(bearing(m,victim)-m.yaw))<.83)) {
+        if (victim && distance(m,victim)<2.12 && visible(m,victim) &&
+            (distance(m,victim)<1.28 || abs(wrap(bearing(m,victim)-m.yaw))<.83)) {
           caught=p.slot
         }
-        m.safe=now+(caught!=null?24:13)
+        m.safe=now+(caught!=null?8:2.7)
         m.target=null
         m.seenUntil=0
       }
-      if (age>1.35) {sit(3.3);m.withdraw=true}
+      if (age>1.35) {sit(2.2);m.withdraw=true}
       return result()
     }
 
-    // The sound of a machine carries around corners, as do running steps.
-    // Once a quiet player slips out of view we only know where they were.
     if (stage!==m.stage) {
       m.stage=stage
-      m.last=alarms[stage]
-      m.seenUntil=now+16
+      if (alarms?.[stage]) {m.last=point(alarms[stage]);m.seenUntil=now+28}
     }
-    let prey, best=-Infinity, watched=false, lit=false, inSight=false, loud=false
+    let prey,best=-Infinity,watched=false,lit=false,inSight=false,volume=0
     for (const a of players) {
-      const d=distance(m,a), direct=visible(m,a)
-      const sprint=a.speed>3.55
-      const noise=sprint?17:a.speed>1?4.7:0
-      if ((!direct || d>(a.light?19:11)) && d>noise) continue
+      const d=distance(m,a)
+      const noise=a.noise??(a.speed<.1?0:a.crouch?.06:a.speed>3.5?1:.4)
+      const ear=noise*24,eye=a.light?19:a.crouch?4.2:10
+      if (d>max(eye,ear)) continue
+      const direct=visible(m,a)
+      const seen=direct && d<=eye
+      const heard=d<=ear*(direct?1:.8)
+      if (!seen && !heard) continue
       const rel=abs(wrap(bearing(a,m)-a.yaw))
-      const up=abs(atan2(-.86,d)-(a.pitch||0))
+      const up=abs(atan2(m.y+.73*cos(m.roll)-(a.crouch?1.03:1.62),d)-(a.pitch||0))
       if (direct && rel<.89 && up<.85) watched=true
       if (direct && a.light && rel<.48 && up<.65 && d<11) lit=true
-      const score=(direct?8:0)+(a.slot===m.target?3.4:0)+(sprint?3:0)+(a.light?1:0)-d
-      if (score>best) {best=score; prey=a; inSight=direct; loud=sprint}
+      const score=(seen?8:0)+(direct && d<3.9?28:0)+(a.slot===m.target?1.2:0)+noise*3-d
+      if (score>best) {best=score;prey=a;inSight=seen;volume=heard?noise:0}
     }
+    const d=prey?distance(m,prey):Infinity
+    const alert=inSight && d<3.8 && now>=m.safe
     if (prey) {
       m.target=prey.slot
       m.last=point(prey)
-      m.seenUntil=now+(loud?11:7)
+      m.seenUntil=now+(volume>.65?17:10)
     }
-    const d=prey?distance(m,prey):Infinity
     m.watched=watched?m.watched+dt:max(0,m.watched-2*dt)
     m.lit=lit?m.lit+dt:max(0,m.lit-2*dt)
     m.dark=watched?0:m.dark+dt
     const memory=now<m.seenUntil && m.last
-    const alert=inSight && d<3.55 && now>=m.safe && (!watched || d<1.76) && (!lit || d<1.25)
+    // Register the onset of a sound or a new sighting, never every footstep.
+    const sight=inSight && m.blind>.85 && now>=m.spot
+    const sound=volume>.18 && (m.quiet>.7 || volume>.85 && m.lastNoise<.65) && now>=m.listen
+    m.blind=inSight?0:m.blind+dt
+    m.quiet=volume>.18?0:m.quiet+dt
+    m.lastNoise=volume
+    if (sight || sound) {
+      m.pause=now+(alert?.28:sight?1.58:.94)
+      m.spot=now+6
+      m.listen=now+5
+      if (volume>.65) m.rush=now+5
+    }
+    if (alert) m.pause=min(m.pause,now+.28)
+    if (m.pause>now && (!alert || m.pause-now<.29)) {
+      m.age=max(0,age-dt)
+      return result()
+    }
+    if (m.mode==='climb') {
+      const c=m.perch
+      const a=age/(1+(c.height-3.15)*.072)
+      const up=smooth(a,.66,1.55),vertical=smooth(a,1.12,2.94)
+      const over=smooth(a,2.72,3.75),crawl=smooth(a,3.55,5.38)
+      const drop=smooth(a,m.drop,m.drop+.69)
+      const inset=1.15*(1-up)+.91*over+1.51*crawl
+      const along=-.65+1.33*smooth(a,.86,3.24)
+      m.x=c.wall.x-c.u*inset+c.v*along
+      m.z=c.wall.z-c.v*inset-c.u*along
+      m.roll=PI*.5*(up+over)*(1-drop)
+      m.y=(.73*up+(c.height-1.46)*vertical+.73*over)*(1-drop)
+      face(c.yaw+PI*.5*smooth(a,3.7,4.96),3.4)
+      if (alert && a>=5.38) m.drop=min(m.drop,a)
+      if (drop===1) {
+        m.perch=null
+        sit(2.5)
+      }
+      return result()
+    }
+    // A light can make it stop and listen. It cannot protect someone
+    // standing within reach, even during a retreat or while laying silk.
+    if (alert) {
+      if (m.mode!=='freeze') {sit(.45);m.task=null}
+      const turn=bearing(m,prey)
+      face(turn,5.2)
+      if (d<1.2 || abs(wrap(turn-m.yaw))<.33) m.locked+=dt
+      else m.locked=0
+      if (m.locked>.17) {
+        const end=point(m),reach=max(0,d-1.14)
+        for (let i=1;i<=16;i++) {
+          const q={x:m.x-sin(m.yaw)*reach*i/16,z:m.z-cos(m.yaw)*reach*i/16}
+          if (!visible(m,q,body)) break
+          Object.assign(end,q)
+        }
+        mode('lunge')
+        m.strike={...point(m),end,slot:prey.slot,yaw:m.yaw}
+      }
+      return result()
+    }
+    m.locked=0
+    if (m.mode==='weave') {
+      const p=m.door
+      face((p.vertical?PI/2:0)+.3*sin(age*2.4))
+      if (age>=2.8) {
+        weave={x:p.x,z:p.z,vertical:!!p.vertical}
+        m.spun[p.x+','+p.z]=now+76
+        m.webAt=now+random(20,31)
+        sit(2.15)
+      }
+      return result()
+    }
 
-    // Pick actual cover with a sightline just beyond it. Prefer the edge
-    // of a hall that the player will pass over the centre of an open room.
-    function hide(retreat) {
-      const focus=memory || doors[Math.floor(Math.random()*doors.length)]
-      let best=-Infinity, choice=null
+    function arrive() {
+      const task=m.task
+      m.speed=0
+      m.task=null
+      if (task==='wall') {
+        mode('climb')
+        m.drop=random(7.8,10.8)
+        m.wallAt=now+random(23,32)
+      } else if (task==='door') {
+        mode('weave')
+      } else sit(m.mode==='scuttle'?random(5.5,8):random(3.5,6.4))
+    }
+    function visit() {
+      let best=Infinity,place=null,task=null
+      function score(p,kind,site,delay) {
+        const travel=distance(m,p)
+        if (travel>9 || !visible(p,p,body)) return
+        const cost=travel+(memory?.42*distance(p,memory):0)-min(6,(now-delay)*.32)
+        if (cost<best) {best=cost;place=site;task=kind}
+      }
+      if (now>=m.webAt) for (const p of doors)
+        if (!(m.spun[p.x+','+p.z]>now)) score(p,'door',p,m.webAt)
+      if (now>=m.wallAt) for (const c of climbs) score(c.base,'wall',c,m.wallAt)
+      if (!place) return false
+      const goal=task==='wall'?place.base:place
+      if (!plan(goal,distance(m,goal)>4?'scuttle':'stalk')) return false
+      if (distance(m.path.at(-1),goal)>.1) return false
+      m.task=task
+      if (task==='wall') m.perch=place
+      else m.door={...point(place),vertical:!!place.vertical}
+      return true
+    }
+    function hide() {
+      const focus=memory||doors[Math.floor(Math.random()*doors.length)]||m
+      let best=-Infinity,choice=null
       for (const p of cover) {
-        const travel=distance(m,p), range=distance(p,focus)
-        if (travel<2.1 || travel>12 || range<2.35 || range>15) continue
-        const occluded=!visible(p,focus)
-        if (retreat && inSight && range<d+1) continue
-        const peek=occluded && p.edges.some(n=>visible(n,focus))
-        const hall=min(abs(p.x),abs(p.z))
-        const score=(occluded?3:0)+(peek?3:0)-.52*travel-.47*hall
-          -.84*abs(range-(retreat?7:4))+random(0,1.6)
+        const travel=distance(m,p)
+        if (travel<2.1 || travel>10) continue
+        const range=distance(p,focus)
+        if (range<2.35 || range>20) continue
+        const hidden=!visible(p,focus)
+        const peek=hidden && p.edges.some(n=>visible(n,focus))
+        const score=(hidden?3:0)+(peek?3:0)-.42*travel-.8*abs(range-5)+random(0,1.6)
         if (score>best) {best=score;choice=p}
       }
-      if (choice && plan(choice,retreat?'retreat':'stalk')) return true
-      const door=doors.filter(p=>distance(p,m)>2).sort((a,b)=>distance(a,focus)-distance(b,focus))[0]
-      return !!door && plan(door,'stalk')
-    }
-
-    // In a beam of light it becomes part of the furniture. Sustained light
-    // eventually makes it withdraw; quick sweeps cannot toggle its motion.
-    if (m.mode==='stalk' && ((m.watched>.16 && now>m.cool) || alert)) {
-      walk(0)
-      if (m.speed<.04 || !m.path.length) {
-        sit(lit?random(5,8):random(3.2,6.4))
-        m.cool=now+5
-      }
-      return result()
+      return !!choice && plan(choice,distance(choice,m)>3.5?'scuttle':'retreat')
     }
     if (m.mode==='freeze') {
-      // No idle head sweeps. Only a nearby target can pull it out of stillness.
-      if (inSight && (d<4.3 || (age<1.6 && !watched))) {
-        const turn=bearing(m,prey)
-        if (abs(wrap(turn-m.yaw))>.06) face(turn,1.3)
+      if (inSight && age<1.3 && !watched) face(bearing(m,prey),1.3)
+      if (age<m.wait && !(now<m.rush && age>1.6)) return result()
+      if (now<m.safe && m.withdraw) {
+        m.withdraw=false
+        if (hide()) return result()
       }
-      if (alert && abs(wrap(bearing(m,prey)-m.yaw))<.26) {
-        m.locked+=dt
-        if (m.locked>(loud?.26:.48)) {
-          const end=point(m), reach=max(0,d-1.2)
-          // Truncate the sweep at a desk or a doorframe, even if the
-          // much narrower sight ray was clear on the previous tick.
-          for (let i=1;i<=16;i++) {
-            const q={x:m.x-sin(m.yaw)*reach*i/16,z:m.z-cos(m.yaw)*reach*i/16}
-            if (!visible(m,q,body)) break
-            Object.assign(end,q)
-          }
-          mode('lunge')
-          m.strike={...point(m),end,slot:prey.slot,yaw:m.yaw}
-          return result()
-        }
-      } else m.locked=0
-      const sound=loud && !watched && age>2.4
-      if (alert || (age<m.wait && !sound)) return result()
-      const retreat=m.withdraw || m.lit>2.1 || m.watched>4
-      m.withdraw=false
-      if (retreat) {
-        if (!hide(true)) sit()
-      } else if (m.dark<1.05) {
-        // Wait until both viewers have looked away before resuming.
-        m.wait=age+1.6
-      } else if (memory && (!inSight || d>3.2)) {
-        if (!plan(memory) && !hide(false)) sit()
-      } else if (!hide(false)) sit()
+      if (now>=m.rush && visit()) return result()
+      if (memory && (d>3.9 || !inSight)) {
+        if (plan(memory,now<m.rush || distance(m,memory)>12?'scuttle':'stalk')) return result()
+      }
+      if (!hide()) sit()
       return result()
     }
-
-    // Never chase down a clear corridor at running speed. Move to the last
-    // known location in measured stretches, pausing just inside cover.
-    if (m.mode==='stalk' && memory && !watched && now-m.sincePlan>1.85 &&
-        m.path.length && distance(m.path[m.path.length-1],memory)>3.6 && (loud || inSight)) {
-      if (plan(memory)) return result()
+    if (m.mode==='stalk' && !m.task && m.watched>.25 && now>m.cool) {
+      walk(0)
+      if (m.speed<.04 || !m.path.length) {
+        sit(lit?3.1:2.2)
+        m.cool=now+6
+      }
+      return result()
     }
-    const recovering=m.mode==='retreat'
-    const close=inSight && d<(now<m.safe?3.8:2.45)
-    const speed=recovering?m.cruise:loud?1.53:m.cruise
-    walk(!recovering && close?0:speed)
-    if (!m.path.length || (!recovering && close && m.speed<.04) || age>12) {
-      sit(recovering?random(6.3,10.5):random(4.5,8.9))
+    if (!m.task && memory && now-m.sincePlan>2 && m.path.length &&
+        distance(m.path.at(-1),memory)>4 && (volume>.65 || inSight)) {
+      if (plan(memory,volume>.65?'scuttle':'stalk')) return result()
     }
+    walk(m.cruise)
+    if (!m.path.length) arrive()
+    else if (!m.task && age>(m.mode==='scuttle'?2.85:10)) sit(random(3.7,6.5))
     return result()
   }
   return {update,visible}

@@ -87,7 +87,6 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     event.preventDefault()
     if (event.repeat) return
     if (event.code === 'KeyF') return flight()
-    if (state.world==='night' && event.code==='Space') return
     keys.add(event.code)
     if (event.code === 'Space' && !self.flying) motion.jumpBuffer = 0.11
   }, { signal })
@@ -115,6 +114,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
 
   function respawn() {
     clearInput()
+    motion.crouch = 0
     motion.vx = motion.vz = motion.lift = push.x = push.y = push.z = 0
     Object.assign(self, {
       x: 0, y: 0, z: self.slot ? 0 : 5, yaw: self.slot ? Math.PI : 0,
@@ -162,6 +162,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     if (!active) {
       clearInput()
       self.flying = false
+      motion.crouch = 0
       motion.vx = motion.vz = motion.lift = push.x = push.y = push.z = 0
       return
     }
@@ -186,7 +187,10 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     const pitch = self.flying ? self.pitch : 0
     const ahead = forward * Math.cos(pitch)
     const up = forward * Math.sin(pitch) + rise
-    const speed = state.world==='night' ? (sprint ? 5.4 : 2.95) : self.flying ? (sprint ? 15 : 8) : (sprint ? 9 : 5.2)
+    const night = state.world === 'night'
+    const speed = night
+      ? (self.crouch ? 1.1 : sprint ? 5.4 : 2.95) * (self.webbed ? .45 : 1)
+      : self.flying ? (sprint ? 15 : 8) : (sprint ? 9 : 5.2)
     const scale = speed / Math.max(1, Math.hypot(right, ahead, up))
     const c = Math.cos(self.yaw)
     const s = Math.sin(self.yaw)
@@ -207,7 +211,7 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
         self.vy += (vy - self.vy) * response
       } else {
         if (motion.jumpBuffer > 0 && self.grounded) {
-          self.vy = 7.8
+          self.vy = night ? 5.3 : 7.8
           motion.jumpBuffer = 0
         }
         motion.jumpBuffer = Math.max(0, motion.jumpBuffer - step)
@@ -231,7 +235,10 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     }
 
     self.speed = Math.hypot(motion.vx, motion.vz)
-    camera.position.set(self.x, self.y + 1.65, self.z)
+    motion.crouch ??= 0
+    if (night) motion.crouch += (Number(!!self.crouch) - motion.crouch) * (1 - Math.exp(-dt * 14))
+    else motion.crouch = 0
+    camera.position.set(self.x, self.y + 1.65 - .63 * motion.crouch, self.z)
     camera.rotation.set(self.pitch, self.yaw, 0, 'YXZ')
     const fov = settings.fov
     if (camera.fov !== fov) {

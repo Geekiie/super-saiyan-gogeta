@@ -195,7 +195,7 @@ export function createWorkers(T,scene,camera) {
     return {s,thigh,shin,ankle,arm,elbow,wrist,torch}
   })
 
-  let step=0, gait=0, collapse=0, breath=0, stride=0, lag=0, lastYaw
+  let step=0, gait=0, collapse=0, crouch=0, breath=0, stride=0, lag=0, lastYaw
   function update(dt,t,self,peer) {
     const ease=1-Math.exp(-dt*12)
     const walk=self.speed||0
@@ -217,19 +217,23 @@ export function createWorkers(T,scene,camera) {
     const pitch=Math.max(-.88,Math.min(.88,peer.pitch||0))
     gait+=(Math.min(1,speed/3.8)-gait)*ease
     collapse+=(Number(!!peer.down)-collapse)*ease
+    crouch+=(Number(!!peer.crouch&&!peer.down)-crouch)*ease
     root.position.set(peer.x,peer.y||0,peer.z)
     root.rotation.y=peer.yaw
     const phase=(root.userData.phase??0)+dt*speed*2.74
     root.userData.phase=phase
-    hip.position.y=.9-.031*gait*(1+cos(phase*2))-.427*collapse
-    body.rotation.set(-.134*gait-.91*collapse+.13*pitch,.085*gait*sin(phase),.018*cos(phase)*gait)
+    // Lower the pelvis by the projected length lost as the knees bend.
+    const bend=.393*(1-cos(1.425*crouch))+.391*(1-cos(.85*crouch))
+    hip.position.y=.9-.031*gait*(1+cos(phase*2))-.427*collapse-bend
+    hip.position.z=.112*crouch
+    body.rotation.set(-.134*gait-.91*collapse-.56*crouch+.13*pitch,.085*gait*sin(phase),.018*cos(phase)*gait)
     body.position.y=.04+.003*sin(t*2.2)
-    head.rotation.x=.83*pitch-.24*collapse
+    head.rotation.x=.83*pitch-.24*collapse+.46*crouch
     beacon.visible=!!peer.light&&!peer.down
     for(const {s,thigh,shin,ankle,arm,elbow,wrist,torch} of limbs) {
       const swing=s*sin(phase)*gait, fold=Math.max(0,s*cos(phase))*gait
-      thigh.rotation.x=.58*swing+.46*fold+1.47*collapse
-      shin.rotation.x=-.09-.82*fold-.12*gait-1.47*collapse
+      thigh.rotation.x=.58*swing+.46*fold+1.47*collapse+1.425*crouch
+      shin.rotation.x=-.09-.82*fold-.12*gait-1.47*collapse-2.275*crouch
       ankle.rotation.x=-thigh.rotation.x-shin.rotation.x-.48*fold
       arm.rotation.z=s*(.115+.06*gait)
       arm.rotation.x=torch ? .2+.26*pitch-.13*swing-.34*collapse : -.23-.56*swing

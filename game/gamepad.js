@@ -146,6 +146,8 @@ export function createGamepad(state) {
     self.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
     self.pitch = Math.max(-1.53, Math.min(1.53, self.pitch - ry * turn))
     if (state.world==='night') {
+      if (pressed(2)) state.nightInput?.('crouch')
+      if (pressed(5)) controls().jump()
       if (pressed(0)||pressed(7)) state.nightInput?.('use')
       if (pressed(1)||pressed(4)) state.nightInput?.('light')
       return
