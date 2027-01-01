@@ -5,6 +5,7 @@ import { chartInfo, defaultRules, replayJudge } from '../game/haven/timing.js'
 import { advance } from '../game/haven/mastery.js'
 import { validLook } from '../game/haven/appearance.js'
 import { chart as trial, assessment } from '../game/haven/oar.js'
+import { measure, improve } from '../game/haven/musicianship.js'
 
 // This endpoint follows havenIdentity in haven-service. Route by the
 // authenticated account only. The accountId in the JSON body is a guard
@@ -127,8 +128,23 @@ function verify(chart, replay, elapsed) {
         lane >= chart.keys || pressed !== 1 - held[lane]) return
     held[lane] = pressed
   }
-  try { return replayJudge(chart,replay).stats }
+  try { return replayJudge(chart,replay) }
   catch { return }
+}
+
+// A different fingering of the same song is another chance at the
+// existing mark. Never store per-note timing, keystrokes or the seed.
+function recordMark(sql,chart,{stats,events}) {
+  const mark = measure(chart,stats,events)
+  if (!mark) return
+  const {song,weapon} = mark
+  const row = sql.exec('SELECT record FROM training_marks WHERE song=? AND weapon=?',song,weapon).toArray()[0]
+  const [best] = improve(row ? [JSON.parse(row.record)] : [], mark)
+  if (best) {
+    const record = JSON.stringify(best)
+    if (record !== row?.record)
+      sql.exec('INSERT OR REPLACE INTO training_marks(song,weapon,record) VALUES(?,?,?)',song,weapon,record)
+  }
 }
 
 // Retain a short-lived idempotency receipt, never the input sequence.
@@ -148,7 +164,7 @@ export class HavenCharacter extends DurableObject {
     ctx.blockConcurrencyWhile(async () => ctx.storage.transactionSync(() => {
       this.sql.exec('CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY)')
       const {version} = this.sql.exec('SELECT COALESCE(MAX(version),0) AS version FROM schema_versions').one()
-      if (version > 4) throw Error('Unsupported keeper schema')
+      if (version > 5) throw Error('Unsupported keeper schema')
       if (!version) this.sql.exec(`
         CREATE TABLE keeper (
           slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL, name TEXT NOT NULL,
@@ -180,6 +196,15 @@ export class HavenCharacter extends DurableObject {
       if (version < 4) this.sql.exec(`
         ALTER TABLE keeper ADD COLUMN hunter TEXT;
         INSERT INTO schema_versions VALUES(4)
+      `)
+      // Prior codex summaries have no event timing. Leave these profiles
+      // unmeasured until the keeper performs another song.
+      if (version < 5) this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS training_marks (
+          song TEXT NOT NULL, weapon TEXT NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(song,weapon)
+        );
+        INSERT INTO schema_versions VALUES(5)
       `)
     }))
   }
@@ -231,8 +256,9 @@ export class HavenCharacter extends DurableObject {
           if (elapsed + clockAllowance < entry.finalImpact) return error('too_early',409)
           const chart = entry === trial ? trial : scoreFor(part)
           if (chart?.id !== entry.id || chart.version !== entry.version) return error('invalid_chart',409)
-          const stats = verify(chart,body.replay,elapsed)
-          if (!stats) return error('invalid_replay')
+          const performance = verify(chart,body.replay,elapsed)
+          if (!performance) return error('invalid_replay')
+          const {stats} = performance
           if (chart === trial) {
             const {score,accuracy,fullCombo} = stats
             const best = keeper.hunter
@@ -246,6 +272,7 @@ export class HavenCharacter extends DurableObject {
             const old = row ? JSON.parse(row.record) : undefined
             const next = advance(old,{chart,stats},entry)
             if (next === old) return error('invalid_replay')
+            recordMark(this.sql,chart,performance)
             this.sql.exec('INSERT OR REPLACE INTO codex(enemy,record) VALUES(?,?)',chart.id,JSON.stringify(next))
             if (next.clears > (old?.clears ?? 0)) {
               const grant = this.sql.exec('INSERT OR IGNORE INTO first_clears VALUES(?,?) RETURNING enemy',chart.id,now)
@@ -258,6 +285,9 @@ export class HavenCharacter extends DurableObject {
       }
       const rows = this.sql.exec('SELECT enemy,record FROM codex').toArray()
       const enemies = Object.fromEntries(rows.map(({enemy,record})=>[enemy,JSON.parse(record)]))
+      const marks = improve(this.sql.exec('SELECT record FROM training_marks').toArray()
+        .map(({record})=>JSON.parse(record)))
+      if (marks.length) keeper.marks = marks
       if (keeper.look === null) delete keeper.look
       return reply({character:{...keeper,version:1,enemies}})
     })

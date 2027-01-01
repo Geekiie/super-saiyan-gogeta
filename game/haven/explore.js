@@ -72,7 +72,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   let padX=0,padY=0,run=false,near=null,stage,people,travel,otherWeapon,rain
   let lastPacket=-Infinity,stopped=true,step=0,pace=0,shown=false
   const hud=mod('dunlinHud').createDunlinHud(ctx,root,story,{
-    interact,journal,style:customize,return:shortcut,map:folio&&openMap,saving:()=>books.saved,registered:()=>books.registered})
+    interact,journal,style:customize,profile,return:shortcut,map:folio&&openMap,saving:()=>books.saved,registered:()=>books.registered})
   function bindKeeper(character) {
     const change=books.bind(character)
     if(!change)return
@@ -98,6 +98,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     folio.open(journey.zone)
   }
   function customize(){release();onAction('outfit')}
+  function profile(){release();hud.close();onAction('profile')}
   function shortcut(){onAction(canWatch?'watch':'return',{id:canWatch?watchId:site?.id})}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
@@ -238,13 +239,14 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       return true
     }
     if (code==='Enter' && !hud.modal && e.target.closest?.('button')) return true
-    if (code==='Enter' && hud.modal && e.target.closest?.('.rh-choices button,.rh-close,#rh-map')) return true
+    if (code==='Enter' && hud.modal && e.target.closest?.('.rh-choices button,.rh-close,.rh-pages button')) return true
     e.preventDefault()
     if (e.repeat) return true
     if (code==='Escape') hud.close()
     else if (code==='KeyV'&&!hud.modal) customize()
     else if (code==='KeyM' && (!hud.modal || hud.reading)) openMap()
     else if (code==='KeyJ') journal()
+    else if (code==='KeyP' && (!hud.modal||hud.reading)) profile()
     else if (hud.modal) {
       if (/^Arrow(Down|Right)$|^Key[SD]$/.test(code)) hud.navigate(1)
       else if (/^Arrow(Up|Left)$|^Key[WA]$/.test(code)) hud.navigate(-1)
@@ -258,6 +260,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     if (echo.isOpen) return echo.pad(b,prev)
     if (folio?.isOpen) return folio.pad(b,prev,dir)
     const fresh=i=>b[i]&&!prev[i]
+    if(fresh(4)&&hud.reading)return profile()
     if(fresh(4)&&!hud.modal)return customize()
     if (fresh(2)&&(!hud.modal||hud.reading)) return openMap()
     if (fresh(1)) return hud.modal?hud.close():shortcut()

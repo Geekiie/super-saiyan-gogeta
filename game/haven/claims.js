@@ -67,6 +67,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   const mastery = ctx.modules['haven/mastery.js']
   const catalog=ctx.modules['haven/catalog.js']
   const oar=ctx.modules['haven/oar.js']
+  const skills=ctx.modules['haven/musicianship.js']
   function official(plan) {
     const chart=plan?.chart
     if(plan?.trial){
@@ -82,6 +83,15 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
   if(shared.hunter?.name!==name)shared.hunter=guestHunter(name)
+  if(skills && shared.scores?.name!==name){
+    const key='haven.guest.marks.1.'+name
+    let entries
+    try{
+      const raw=localStorage.getItem(key)
+      if(raw?.length<=8192)entries=JSON.parse(raw)
+    }catch{}
+    shared.scores={key,name,marks:skills.improve(entries)}
+  }
   if (shared.guest?.name !== name) {
     shared.guest = loadGuest(name,mastery,catalog.opening.id)
     shared.volumes = null
@@ -120,7 +130,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const accountId = passport?.account?.id ?? prior?.accountId
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
-      shared.attempt = {chart:plan.chart,guest:plan.trial?shared.hunter:volumes.get(chart.id)}
+      shared.attempt = {chart:plan.chart,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
       return
     }
     if (!keeper?.id) return report('character_required')
@@ -158,6 +168,14 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       run.guest.entry = next
       try { localStorage.setItem(run.guest.key,JSON.stringify(next)) }
       catch { shared.owner?.notice?.('Guest codex updated for this visit. Device storage is unavailable.') }
+      if(skills && run.scores){
+        const mark=skills.measure(run.chart,result.stats,result.events)
+        if(mark){
+          run.scores.marks=skills.improve(run.scores.marks,mark)
+          try{localStorage.setItem(run.scores.key,JSON.stringify(run.scores.marks))}
+          catch{shared.owner?.notice?.('Training marks kept for this visit only.')}
+        }
+      }
       return
     }
     const done = schedule(async ()=>{
@@ -186,12 +204,17 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     })
     return done
   }
+  function registered(){
+    if(passport?.restoring)return shared.identity?session.activeKeeper:null
+    const person=passport?.character
+    return person && shared.confirmed?.id===person.id && shared.confirmed.revision>person.revision ?
+      shared.confirmed : person
+  }
   function progress() {
+    if (passport?.restoring) return {name,authenticated:false,enemies:{},skillPoints:0}
     if (passport?.account?.id) {
-      let person = passport.character
-      if (person && shared.confirmed?.id === person.id && shared.confirmed.revision > person.revision)
-        person = shared.confirmed
-      return {name:person?.name ?? passport.account.displayName,authenticated:true,
+      const person=registered()
+      return {name:person?.name ?? passport.account?.displayName ?? name,authenticated:true,
         enemies:person?.enemies ?? {},skillPoints:person?.skillPoints ?? 0}
     }
     const enemies={}
@@ -205,12 +228,9 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   function dispose() {
     if (shared.owner === owner) shared.owner = null
   }
-  function hunter(){
-    if(passport?.restoring)return shared.identity?session.activeKeeper?.hunter:null
-    if(!passport?.account)return shared.hunter.entry
-    const keeper=passport.character
-    return keeper && shared.confirmed?.id===keeper.id && shared.confirmed.revision>keeper.revision ?
-      shared.confirmed.hunter : keeper?.hunter
-  }
-  return {start,finish,remember,get hunter(){return hunter()},get progress(){return progress()},dispose}
+  const privateBook=()=>!!passport?.account?.id
+  return {start,finish,remember,get progress(){return progress()},dispose,
+    get restoring(){return !!passport?.restoring},
+    get hunter(){return passport?.restoring?null:privateBook()?registered()?.hunter:shared.hunter.entry},
+    get marks(){return passport?.restoring?[]:(privateBook()?registered()?.marks:shared.scores?.marks)??[]}}
 }

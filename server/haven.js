@@ -7,6 +7,7 @@ import { validLook } from '../game/haven/appearance.js'
 import { createLatchTerrain } from '../game/haven/latchSurvey.js'
 import { createResonatorTerrain } from '../game/haven/resonator.js'
 import { performanceEvent } from './haven-presence.js'
+import { relayProfile } from '../game/haven/callingCard.js'
 
 const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),
   latch:createLatchTerrain(),alder:createAlderTerrain(),resonator:createResonatorTerrain()}
@@ -88,6 +89,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   if (msg.type !== 'haven') return
   const { op, token } = msg
   if (op==='travel') return travel(socket,p,peer,msg,now,send)
+  if (op==='profile') return relayProfile(socket,p,peer,msg,now,send)
   if (op==='performance') return performanceEvent(socket,p,peer,msg,now,send)
   if (op === 'ping') {
     if (!Number.isFinite(msg.stamp) || p.probeAt > now + 300) return

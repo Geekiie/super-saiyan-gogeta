@@ -71,7 +71,7 @@ export function createHaven(ctx) {
   })
   const highway=mod('highway').createHighway(ctx,root)
   const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
-  let claims
+  let claims,profile
   const explore=mod('explore').createExplore(ctx,root,s,ensemble,journeyAction,()=>claims?.hunter)
   const tailor=mod('tailor').createTailor(ctx,root,s)
   const appearance=mod('appearance')
@@ -113,12 +113,19 @@ export function createHaven(ctx) {
       const person=claims.remember(account,character)
       explore.bindKeeper(person)
       wear(person)
+      if(profile?.isOpen)profile.refresh()
     }}):null
   if (passport) {
     signIn.hidden=false
     signIn.onclick=()=>passport.open()
   }
-  claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text),confirmed:explore.bindKeeper})
+  const refreshCard=()=>{if(profile?.isOpen)profile.refresh()}
+  claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text),confirmed(person){
+    explore.bindKeeper(person)
+    refreshCard()
+  }})
+  const cards=mod('callingCard').createCards(ctx,claims,s,refreshCard)
+  profile=mod('profile').createProfile(ctx,root,cards)
   const codex=mod('codex').createCodex(ctx,root,()=>claims.progress)
   root.querySelector('#rh-codex').onclick=()=>codex.open(entry().chart.id)
   const actors=explore.actors
@@ -168,6 +175,11 @@ export function createHaven(ctx) {
   function journeyAction(action,{phrase=0,id='bellhart',keys=4}={}) {
     if (!current() || s.phase!=='town') return
     if (action==='outfit')return dress()
+    if (action==='profile'){
+      if(claims.restoring)return ctx.toast('Checking keeper register…')
+      explore.release()
+      return profile.open()
+    }
     if (action==='alder') return explore.enterAlder()
     if (action==='latch') return explore.enterLatch()
     if (action==='resonator') return explore.enterVault()
@@ -526,6 +538,7 @@ export function createHaven(ctx) {
     if (setlist?.isOpen) return setlist.pad(buttons,prev,dir)
     if (passport?.isOpen) return passport.pad(buttons,prev,dir)
     if (codex.isOpen) return codex.pad(buttons,prev,dir)
+    if (profile.isOpen) return profile.pad(buttons,prev,dir)
     if (s.phase==='town') return explore.pad(buttons,prev,dir,x,y)
     if (s.phase==='approach') {
       if (buttons[1]&&!prev[1]) {back();phase('town')}
@@ -575,8 +588,10 @@ export function createHaven(ctx) {
   },{signal})
   state.havenPad=pad
   state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
-  state.havenModal=()=>tailor.isOpen||tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen
+  state.havenModal=()=>tailor.isOpen||tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen||profile.isOpen
   state.havenPacket=m=>{
+    if (m.op==='profile'||m.online===false) cards.receive(m,profile.isOpen)
+    if (m.op==='profile') return
     if (m.op==='performance'||m.online===false) observer.receive(m)
     if (m.op==='travel' || m.online===false) explore.receive(m)
     if (m.op!=='travel') ensemble.receive(m)
@@ -600,6 +615,7 @@ export function createHaven(ctx) {
 
   function frame(dt,t) {
     ensemble.update(dt)
+    cards.update(profile.isOpen)
     observer.update(s.frozen?0:dt)
     root.hidden=!!state.paused
     if (previousPad!==state.gamepad) {
@@ -655,7 +671,7 @@ export function createHaven(ctx) {
     }
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
-    const view={phase:s.phase,blocked:tailor.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+    const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
       reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,shake:shaking,zoom:reduceMotion?0:zoom,
@@ -689,6 +705,7 @@ export function createHaven(ctx) {
     passport?.dispose()
     claims.dispose()
     codex.dispose()
+    profile.dispose()
     setlist?.dispose()
     bell.dispose()
     bank.dispose()
