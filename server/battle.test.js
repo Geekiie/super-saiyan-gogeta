@@ -30,9 +30,12 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
   let b
   try {
     assert.equal((await a.read('ready')).peer, false)
+    const full = { type: 'health', hp: [100, 100], respawn: [0, 0] }
+    assert.deepEqual(await a.read('health'), full)
     b = connect(url + 1)
     assert.equal((await b.read('ready')).peer, true)
     assert.equal((await a.read('peer')).online, true)
+    for (const client of [a,b]) assert.deepEqual(await client.read('health'), full)
     a.socket.send('ping')
     await a.read('pong')
     const home = { x: 0, y: 9, z: 5, yaw: 0, pitch: 0, speed: 0, grounded: false, flying: true }
@@ -44,6 +47,7 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
     assert.equal((await b.read('attack')).kind, 'ki')
     a.send({ type: 'hit', kind: 'ki', dx: 0, dy: 0, dz: -1 })
     assert.equal((await b.read('hit')).dz, -1)
+    for (const client of [a,b]) assert.deepEqual((await client.read('health')).hp, [100,92])
     await wait(100)
     async function start() {
       a.send({ type: 'attack', kind: 'kame', side: 1, pose: home })
@@ -59,6 +63,10 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       }
     }
     await start()
+    const signal = { type: 'rtc', data: 's'.repeat(32000) }
+    a.send({ type: 'rtc', data: 's'.repeat(32001) })
+    a.send(signal)
+    assert.deepEqual(await b.read('rtc'), signal)
     b.send({ type: 'stop' })
     b.send({ type: 'pose', ...away })
     for (let i=1; i<=12; i++) {
@@ -70,13 +78,16 @@ test('battle poses, beams, alternating keys, conflict resolution and disconnects
       a.send({ type: 'mash', key })
     }
     for (const client of [a, b]) assert.equal((await client.read('result')).winner, 0)
+    for (const client of [a,b]) assert.deepEqual((await client.read('health')).hp, [100,57])
     await start()
     b.socket.close()
     assert.equal((await a.read('peer')).online, false)
+    assert.deepEqual(await a.read('health'), full)
     b = connect(url + 1)
     assert.equal((await b.read('ready')).peer, true)
     await b.read('pose')
     assert.equal((await a.read('peer')).online, true)
+    for (const client of [a,b]) assert.deepEqual(await client.read('health'), full)
   } finally {
     a.socket.close()
     b?.socket.close()

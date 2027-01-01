@@ -3,9 +3,10 @@ export function createRuntime(ctx) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.025, 400)
   scene.add(camera)
-  let movement, controls, sound
+  let movement, controls, sound, screens
   function dispose() {
     controls?.dispose()
+    screens?.dispose()
     sound?.dispose()
     movement?.dispose()
     const resources = new Set()
@@ -29,6 +30,8 @@ export function createRuntime(ctx) {
       canvas, camera, obstacles: world.obstacles, self: state.self, settings: state.settings, state, onLockChange
     })
     const energy = modules['energy.js'].createEnergy(THREE, scene, camera)
+    const share = state.share ??= modules['share.js'].createShare(state, ctx.toast)
+    screens = modules['hologram.js'].createHolograms(THREE, scene)
     sound = modules['sound.js'].createSound(state)
     const combat = modules['combat.js'].createCombat(ctx,movement,world.obstacles,energy,sound)
     controls = modules['controls.js'].createControls(ctx,movement,combat,sound)
@@ -50,6 +53,8 @@ export function createRuntime(ctx) {
       movement.update(dt, t, state.inRoom)
       if (!state.inRoom) world.menuCamera(camera, t, aspect)
       const view = combat.update(dt)
+      share.sync(net)
+      screens.update(dt,t,share.screens)
       players.update(dt, t, state.self, view.other, !state.inRoom, view)
       energy.update(dt,t,view)
       sound.update(view)

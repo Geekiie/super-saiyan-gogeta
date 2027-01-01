@@ -11,7 +11,7 @@ function stick(axes, offset, dead) {
 function buttonsFor(state) {
   if (state.picker) return [...document.querySelectorAll('#picker button[data-kind]')]
   const ids = state.settingsOpen ? ['close', 'sound', 'check', 'apply']
-    : state.inRoom ? ['resume', 'apply', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
+    : state.inRoom ? ['resume', 'apply', 'share', 'invite', 'leave', 'copy', 'settings', 'fullscreen']
     : ['create', 'join', 'connect', 'back', 'settings', 'fullscreen', 'apply']
   return ids.map(id => document.getElementById(id)).filter(el =>
     el && !el.disabled && !el.closest('[hidden], [inert]') && el.getClientRects().length)

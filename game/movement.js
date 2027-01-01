@@ -93,6 +93,15 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     push.y += dy * force * .7
   }
 
+  function respawn() {
+    clearInput()
+    motion.vx = motion.vz = motion.lift = push.x = push.y = push.z = 0
+    Object.assign(self, {
+      x: 0, y: 0, z: self.slot ? 0 : 5, yaw: self.slot ? Math.PI : 0,
+      pitch: 0, speed: 0, vy: 0, flying: false, grounded: true
+    })
+  }
+
   // Push out of contact and remove only the velocity pointing into the wall.
   function slide(nx, nz, depth) {
     self.x += nx * depth
@@ -189,5 +198,5 @@ export function createMovement({ canvas, camera, obstacles, self, settings, stat
     }
   }
 
-  return { update, lock, shove, flight, jump, dispose: () => events.abort() }
+  return { update, lock, shove, flight, jump, respawn, dispose: () => events.abort() }
 }

@@ -352,7 +352,7 @@ export function createPlayers(T, scene, camera) {
   let look = 0, fly = 0, remoteFly = 0;
   hands.visible = remote.visible = false;
   function update(dt, t, self, other, menu, combat) {
-    hands.visible = !menu;
+    hands.visible = !menu && !combat?.dead;
     if (menu) {
       remote.visible = false;
       nearCast.weight = farCast.weight = fly = remoteFly = 0;

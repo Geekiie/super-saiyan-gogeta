@@ -61,17 +61,43 @@ export class Battle extends DurableObject {
     if (this.player(slot)) return new Response('Battle slot in use', { status: 409 })
     const [client, socket] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(socket, [String(slot)])
-    socket.serializeAttachment({ slot, rate: 0, attackAt: 0, hitAt: 0 })
+    socket.serializeAttachment({ slot, rate: 0, attackAt: 0, hitAt: 0, hp: 100 })
     const peer = this.player(1-slot)
     send(socket, { type: 'ready', peer: !!peer })
     send(peer, { type: 'peer', online: true })
     const other = peer?.deserializeAttachment()
     if (other?.pose) send(socket, { type: 'pose', ...other.pose })
+    this.health()
     return new Response(null, { status: 101, webSocket: client })
   }
 
   broadcast(packet) {
     for (const socket of this.ctx.getWebSockets()) send(socket, packet)
+  }
+
+  health() {
+    const now = Date.now()
+    const players = [0, 1].map(slot => this.player(slot)?.deserializeAttachment())
+    this.broadcast({
+      type: 'health', hp: players.map(p => p?.hp ?? 100),
+      respawn: players.map(p => Math.max(0, (p?.respawn || 0) - now))
+    })
+  }
+
+  damage(socket, amount, now, hit) {
+    const target = socket?.deserializeAttachment()
+    if (!target || target.hp === 0 || target.shield > now || !this.player(1-target.slot)) return
+    target.hp = Math.max(0, (target.hp ?? 100) - amount)
+    if (hit) send(socket, hit)
+    if (!target.hp) {
+      target.respawn = now + 3500
+      if (target.beam) send(this.player(1-target.slot), { type: 'stop' })
+      target.beam = target.clash = null
+      target.punchAt = target.kiAt = 0
+    }
+    socket.serializeAttachment(target)
+    if (!target.hp) this.schedule()
+    this.health()
   }
 
   // Beam timers and clash scores live on the sockets so hibernation doesn't
@@ -81,13 +107,15 @@ export class Battle extends DurableObject {
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
       if (player?.beam) deadline = Math.min(deadline, player.beam.expires)
+      if (player?.clash) deadline = Math.min(deadline, player.clash.end)
+      if (player?.respawn) deadline = Math.min(deadline, player.respawn)
     }
     if (deadline < Infinity) this.ctx.storage.setAlarm(deadline)
     else this.ctx.storage.deleteAlarm()
   }
 
   checkClash(a, b, now) {
-    if (!a.beam?.firing || a.beam.expires <= now || !b?.beam?.firing || b.beam.expires <= now ||
+    if (a.hp === 0 || b?.hp === 0 || !a.beam?.firing || a.beam.expires <= now || !b?.beam?.firing || b.beam.expires <= now ||
         !opposed(a.pose, b.pose)) return
     for (const socket of this.ctx.getWebSockets()) {
       const player = socket.deserializeAttachment()
@@ -110,12 +138,14 @@ export class Battle extends DurableObject {
       player.clash = null
       socket.serializeAttachment(player)
     }
-    this.broadcast({ type: 'result', winner: a.count === b.count ? null : a.count > b.count ? 0 : 1 })
-    this.ctx.storage.deleteAlarm()
+    const winner = a.count === b.count ? null : a.count > b.count ? 0 : 1
+    this.broadcast({ type: 'result', winner })
+    if (winner !== null) this.damage(this.player(1-winner), 35, Date.now())
+    this.schedule()
   }
 
   webSocketMessage(socket, text) {
-    if (typeof text !== 'string' || text.length > 512) return socket.close(4000, 'Invalid packet')
+    if (typeof text !== 'string' || text.length > 192064) return socket.close(4000, 'Invalid packet')
     const p = socket.deserializeAttachment()
     if (!p) return
     let msg
@@ -123,6 +153,20 @@ export class Battle extends DurableObject {
     if (!msg || typeof msg.type !== 'string') return
     const now = Date.now()
     const peer = this.player(1-p.slot)
+    if (msg.type === 'syncHealth') {
+      if (p.synced > now - 1000) return
+      p.synced = now
+      socket.serializeAttachment(p)
+      return this.health()
+    }
+    if (msg.type === 'rtc') {
+      if (!peer || typeof msg.data !== 'string' || msg.data.length > 32000 || p.signalAt > now + 2000) return
+      p.signalAt = Math.max(now, p.signalAt || 0) + 100
+      socket.serializeAttachment(p)
+      return send(peer, { type: 'rtc', data: msg.data })
+    }
+    if (text.length > 512) return socket.close(4000, 'Invalid packet')
+    if (p.hp === 0) return
     if (p.clash) {
       if (now >= p.clash.end) return this.finish()
       const { key } = msg
@@ -174,7 +218,7 @@ export class Battle extends DurableObject {
       this.schedule()
     } else if (msg.type === 'hit') {
       const { kind, dx, dy, dz } = msg
-      if (!moves.has(kind) || ![dx,dy,dz].every(Number.isFinite) ||
+      if (!peer || !moves.has(kind) || ![dx,dy,dz].every(Number.isFinite) ||
           Math.abs(Math.hypot(dx,dy,dz)-1) > .06 || now - p.hitAt < 65) return
       if (kind === 'punch' && (!p.punchAt || now - p.punchAt > 600)) return
       if (kind === 'ki' && (!p.kiAt || now - p.kiAt > 3000)) return
@@ -182,7 +226,7 @@ export class Battle extends DurableObject {
       if (kind === 'punch') p.punchAt = 0
       p.hitAt = now
       socket.serializeAttachment(p)
-      send(peer, { type: 'hit', kind, dx, dy, dz })
+      this.damage(peer, kind === 'punch' ? 12 : kind === 'ki' ? 8 : 6, now, { type: 'hit', kind, dx, dy, dz })
     }
   }
 
@@ -190,6 +234,14 @@ export class Battle extends DurableObject {
     const now = Date.now()
     for (const socket of this.ctx.getWebSockets()) {
       const p = socket.deserializeAttachment()
+      if (p?.respawn && now >= p.respawn) {
+        p.hp = 100
+        p.respawn = 0
+        p.shield = now + 1500
+        p.pose = null
+        socket.serializeAttachment(p)
+        this.health()
+      }
       if (p?.clash) {
         if (now >= p.clash.end) return this.finish()
         return this.ctx.storage.setAlarm(p.clash.end)
@@ -210,8 +262,11 @@ export class Battle extends DurableObject {
     if (peer) {
       const other = peer.deserializeAttachment()
       other.clash = other.beam = null
+      other.hp = 100
+      other.respawn = other.shield = other.punchAt = other.kiAt = 0
       peer.serializeAttachment(other)
       send(peer, { type: 'peer', online: false })
+      this.health()
     }
     this.ctx.storage.deleteAlarm()
   }

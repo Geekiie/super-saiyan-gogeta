@@ -5,6 +5,7 @@ const paths = {
   chevron: '<path d="m5 5 6 7-6 7m8-14 6 7-6 7"/>',
   back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5q0-2 2-2h10"/>',
+  screen: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10M12 14V6m-4 4 4-4 4 4"/>',
   link: '<path d="m9 15 6-6m-4-2 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/>',
   full: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
   shrink: '<path d="M9 3v6H3m12-6v6h6m-6 12v-6h6m-12 6v-6H3"/>',
@@ -95,7 +96,14 @@ export function createUI(ctx) {
       <div class="room">
         <button id="copy" title="Copy lobby code" aria-label="Copy lobby code"><small>Lobby code</small><strong></strong>${icon('copy')}</button>
         <div class="roster"><div>${icon('group')}<b></b></div><span></span></div>
+        <div class="vitals">
+          ${['You','Rival'].map(who => `<div class="hp" role="meter" aria-label="${who} HP" aria-valuemin="0" aria-valuemax="100">
+            <strong>${who}</strong><div><i></i></div><span></span>
+          </div>`).join('')}
+          <div id="sharing" role="status" hidden>${icon('screen')} Sharing screen</div>
+        </div>
       </div>
+      <div id="knockout" hidden><strong>K.O.</strong><div>Respawning in <time></time></div></div>
       <div class="crosshair"></div>
       <div id="equipped" hidden>
         <div id="active-art"></div>
@@ -121,6 +129,7 @@ export function createUI(ctx) {
       </div>
       <div id="escape"><button id="resume">${icon('mouse')} Click to play</button>
         <div id="pause-update" hidden></div>
+        <button id="share">${icon('screen')}<span>Share screen</span></button>
         <div class="row" style="gap:10px;white-space:nowrap">
           <button id="invite">${icon('link')} Copy invite link</button>
           <button id="leave">Leave lobby</button>
@@ -179,6 +188,7 @@ export function createUI(ctx) {
     catch { const sel = getSelection(); sel.selectAllChildren($('#copy strong')); toast('Press Ctrl+C to copy') }
   }
   $('#leave').onclick = ctx.leave
+  $('#share').onclick = () => state.share?.toggle()
   $('#invite').onclick = async () => {
     try {
       const url = 'https://geekiie.github.io/super-saiyan-gogeta/#' + net.code
@@ -228,6 +238,41 @@ export function createUI(ctx) {
   }
   $('#check').onclick = ctx.check
   const events = new AbortController()
+  const bars = [...element.querySelectorAll('.hp')]
+  let respawnTimer
+  function respawnClock() {
+    const until = state.health?.respawn?.[net.slot] || 0
+    $('#knockout time').textContent = (Math.max(0, until - performance.now()) / 1000).toFixed(1) + 's'
+  }
+  function healthUI() {
+    bars.forEach((bar, i) => {
+      bar.hidden = i === 1 && !net.other
+      const hp = Math.max(0, Math.min(100, state.health?.hp?.[i ? 1 - net.slot : net.slot] ?? 100))
+      bar.setAttribute('aria-valuenow', hp)
+      bar.querySelector('i').style.width = hp + '%'
+      bar.querySelector('span').textContent = Math.ceil(hp) + ' HP'
+      bar.classList.toggle('critical', hp <= 20)
+    })
+    const dead = state.inRoom && !!state.dead
+    $('#knockout').hidden = !dead
+    if (dead) {
+      respawnClock()
+      respawnTimer ??= setInterval(respawnClock, 75)
+    } else if (respawnTimer) {
+      clearInterval(respawnTimer)
+      respawnTimer = null
+    }
+    combatUI()
+  }
+  function shareUI() {
+    const { sharing, pending } = state.share || {}
+    $('#sharing').hidden = !sharing
+    $('#share').disabled = !!pending
+    $('#share').classList.toggle('sharing', !!sharing)
+    $('#share span').textContent = sharing ? 'Stop sharing' : pending ? 'Choosing screen…' : 'Share screen'
+  }
+  document.addEventListener('healthui', healthUI, {signal: events.signal})
+  document.addEventListener('shareui', shareUI, {signal: events.signal})
   const cards = [...element.querySelectorAll('.move')]
   const selected = () => moves.find(([kind]) => kind === state.selected) || moves[0]
   function describe(move) {
@@ -261,16 +306,17 @@ export function createUI(ctx) {
       $('.mash [data-key=a]').textContent = pad ? 'L1' : 'A'
       $('.mash [data-key=d]').textContent = pad ? 'R1' : 'D'
     }
-    const choosing = !!picker && !clash && inRoom
+    const choosing = !!picker && !clash && inRoom && !state.dead
     const hideMenu = locked || choosing || !!clash
     $('#escape').hidden = hideMenu
     updatePrompt(inRoom, hideMenu)
     $('.toolbar').hidden = hideMenu
     $('footer').hidden = hideMenu
-    $('.crosshair').hidden = !locked || choosing || !!clash
+    $('.crosshair').hidden = !locked || choosing || !!clash || !!state.dead
+    $('#knockout').classList.toggle('with-menu', !hideMenu)
     $('.vignette').hidden = inRoom && hideMenu
     $('#picker').hidden = !choosing
-    $('#equipped').hidden = !inRoom || !locked || !!clash || choosing
+    $('#equipped').hidden = !inRoom || !locked || !!clash || choosing || !!state.dead
     $('#clash').hidden = !clash || !inRoom
     const move = selected()
     if (move !== lastMove) {
@@ -318,7 +364,8 @@ export function createUI(ctx) {
     $('#hud').hidden = !inRoom
     $('#choose').hidden = joining
     $('#join-form').hidden = !joining
-    combatUI()
+    healthUI()
+    shareUI()
     $('#fullscreen').innerHTML = icon(document.fullscreenElement ? 'shrink' : 'full')
     $('#options').hidden = !settingsOpen
     $('#home').inert = $('#hud').inert = $('.toolbar').inert = settingsOpen
@@ -344,5 +391,5 @@ export function createUI(ctx) {
       for (const input of element.querySelectorAll('form input,form button')) input.disabled = busy
     }
   }
-  return { refresh, dispose() { events.abort(); clearInterval(timer) } }
+  return { refresh, dispose() { events.abort(); clearInterval(timer); clearInterval(respawnTimer) } }
 }

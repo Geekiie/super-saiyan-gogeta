@@ -40,6 +40,34 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   const v = state.battle ??= {self,other:null,local:null,remote:null,balls:[],hurt:Infinity,
     landed:Infinity,held:false,queued:0,side:-1,cooldown:0}
   const send = msg => channel.send(msg)
+  state.health ??= {hp:[100,100],respawn:[0,0]}
+  if (channel.online) send({type:'syncHealth'})
+  function health(hp,remaining) {
+    const wasDead = state.dead
+    const knockedOut = state.health.hp[1-self.slot] > 0 && hp[1-self.slot] === 0
+    state.health = {hp,respawn:remaining.map(ms=>ms ? performance.now()+ms : 0)}
+    state.dead = v.dead = hp[self.slot] === 0
+    state.frozen = state.dead || !!state.clash
+    if (state.dead && !wasDead) {
+      v.held = state.picker = false
+      v.local = null
+      v.queued = 0
+      v.balls.length = 0
+    } else if (wasDead && !state.dead && state.inRoom) {
+      movement.respawn()
+      v.cooldown = .12
+      v.hurt = Infinity
+      toast('Respawned · Shielded for 1.5s')
+    }
+    if (knockedOut && v.other) {
+      energy.burst({...v.other, y:v.other.y+1.1},0xffc420)
+      v.remote = null
+      sound.play('result')
+      toast(`${v.other.name} knocked out`)
+    }
+    document.dispatchEvent(new Event('healthui'))
+    refresh()
+  }
   function attack(held) {
     v.held = held && !state.frozen && state.inRoom
     if (v.held) { v.queued = .12; sound.enable() }
@@ -53,7 +81,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   }
   function stopClash() {
     state.clash = v.clash = null
-    state.frozen = v.held = false
+    state.frozen = !!state.dead
+    v.held = false
     v.local = v.remote = null
     v.cooldown = .25
     refresh()
@@ -66,8 +95,11 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   }
   function receive(m) {
     switch (m.type) {
+      case 'rtc': state.share.receive(m.data); break
+      case 'health': health(m.hp,m.respawn); break
       case 'ready':
       case 'peer':
+        if (m.online === false) state.share.stop()
         v.peer = v.remote = null
         if (state.clash) stopClash()
         if (v.local && beam(v.local.kind)) { v.local = null; send({type:'stop'}) }
@@ -164,6 +196,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     if (!state.inRoom) {
       if (v.room) {
         stopClash()
+        health([100,100],[0,0])
         v.room = v.peer = v.other = null
         v.balls.length = v.queued = 0
         v.hurt=v.landed=Infinity
@@ -172,6 +205,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     }
     v.room=net.code
     v.other=net.other && channel.peer && v.peer ? {...net.other,...v.peer} : net.other
+    if (state.health.hp[1-self.slot] === 0) v.other = null
     v.hurt+=dt
     v.landed+=dt
     if (state.clash) {
@@ -185,7 +219,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.cooldown-=dt
     v.local=tickAction(v.local,self,v.other,false,dt)
     v.remote=tickAction(v.remote,v.other,self,true,dt)
-    if (!v.local && v.cooldown<=0 && (v.held || v.queued>0) && !state.picker && !state.paused) {
+    if (!state.dead && !v.local && v.cooldown<=0 && (v.held || v.queued>0) && !state.picker && !state.paused) {
       const kind=state.selected || 'punch'
       const side=v.side=-v.side
       v.local=begin(kind,side,self,false)
