@@ -41,7 +41,7 @@ export function trace(p,length,target,radius,obstacles) {
 
 export function createCombat(ctx,movement,obstacles,energy,sound) {
   const {net,state,modules,toast} = ctx
-  const {profiles}=modules['blasts.js']
+  const {profiles,kiCost,recharge}=modules['blasts.js']
   const self = state.self
   const localServer = location.hostname === '127.0.0.1' && location.search.includes('localRooms')
   const channel = state.channel ??= modules['channel.js'].createChannel(localServer
@@ -52,11 +52,44 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   v.guard ??= false
   v.remoteGuard ??= false
   state.health ??= {hp:[100,100],respawn:[0,0]}
+  state.health.ki ??= [100,100]
+  v.regenAt ??= [0,0]
+  const displayHealth = () => document.dispatchEvent(new Event('healthui'))
+  function spend(kind,level) {
+    const slot=self.slot, cost=kiCost(kind,level)
+    if (!cost) return
+    state.health.ki[slot]=Math.max(0,state.health.ki[slot]-cost)
+    v.regenAt[slot]=performance.now()+1000
+    displayHealth()
+  }
+  function regenerate() {
+    const now=performance.now()
+    let changed=false
+    for (const slot of [0,1]) {
+      const before=state.health.ki[slot]
+      if (now<v.regenAt[slot]) continue
+      const after=recharge(before,(now-v.regenAt[slot])/1000)
+      v.regenAt[slot]=now
+      state.health.ki[slot]=after
+      if (Math.ceil(before)!==Math.ceil(after)) changed=true
+    }
+    if (changed) displayHealth()
+  }
+  function empty() {
+    if (!(performance.now()<v.nextWarning)) {
+      toast('Low Ki · Let it recharge or switch to fists')
+      v.nextWarning=performance.now()+2300
+    }
+    v.held=false
+    v.queued=0
+  }
   if (channel.online) send({type:'syncHealth'})
   function health(hp,remaining,m={}) {
     const wasDead = state.dead
     const knockedOut = state.health.hp[1-self.slot] > 0 && hp[1-self.slot] === 0
     state.health = {hp,respawn:remaining.map(ms=>ms ? performance.now()+ms : 0)}
+    state.health.ki=m.ki ?? [100,100]
+    v.regenAt=(m.delay ?? [0,0]).map(ms=>performance.now()+ms)
     state.health.guard = m.guard ?? [false,false]
     v.remoteGuard = !!state.health.guard[1-self.slot]
     state.dead = v.dead = hp[self.slot] === 0
@@ -134,6 +167,11 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     switch (m.type) {
       case 'rtc': state.share.receive(m.data); break
       case 'health': health(m.hp,m.respawn,m); break
+      case 'empty':
+        v.local=null
+        v.balls=v.balls.filter(ball=>ball.remote || ball.age>.22)
+        empty()
+        break
       case 'ready':
       case 'peer':
         guard(false)
@@ -224,10 +262,14 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       a.started ??= performance.now() - a.age*1000
       const seconds = ((a.release ?? performance.now()) - a.started)/1000
       a.level = chargeLevel(seconds)
+      const available=state.health.ki[remote ? 1-self.slot : self.slot]
+      while (a.level>1 && kiCost(a.kind,a.level)>available) a.level--
       a.charge = Math.min(1,seconds/4.5)
+      a.charge = Math.min(a.charge,(a.level-1)/9+.1)
       if (remote || (v.held && a.release == null)) return a
       a.firing = true
       a.fireAge = 0
+      spend(a.kind,a.level)
       send({type:'fire',level:a.level})
       sound.play('fire',false,a.kind,a.level)
     }
@@ -277,6 +319,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       return v
     }
     v.room=net.code
+    regenerate()
     v.other=net.other && channel.peer && v.peer ? {...net.other,...v.peer} : net.other
     if (state.health.hp[1-self.slot] === 0) v.other = null
     v.hurt+=dt
@@ -295,9 +338,13 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     v.remote=tickAction(v.remote,v.other,self,true,dt)
     if (!state.dead && !v.local && v.cooldown<=0 && (v.held || v.queued>0) && !state.picker && !state.paused) {
       const kind=state.selected || 'punch'
-      const side=v.side=-v.side
-      v.local=begin(kind,side,self,false)
-      send({type:'attack',kind,side,pose:pose(self)})
+      if (state.health.ki[self.slot]<kiCost(kind)) empty()
+      else {
+        if (kind==='ki') spend(kind)
+        const side=v.side=-v.side
+        v.local=begin(kind,side,self,false)
+        send({type:'attack',kind,side,pose:pose(self)})
+      }
       v.queued=0
     }
     v.queued=Math.max(0,v.queued-dt)
