@@ -291,15 +291,17 @@ export function createStalker(boxes,options={}) {
       m.stage=stage
       if (alarms?.[stage]) {
         m.last=point(alarms[stage]);m.seenUntil=now+28;m.rush=now+5
+        m.divertUntil=m.nearBlind=0
         m.searchAt=now+5;m.area=false
       }
     }
     let prey,best=-Infinity,watched=false,lit=false,inSight=false,volume=0
     const sections=[]
-    let range=Infinity
+    let range=Infinity,nearby=false,spotted=false,loud=false
     for (const a of players) {
       if (inSecurity(a)) continue
       const d=distance(m,a)
+      if (d<8) nearby=true
       // Keep just a coarse office sector for silent workers, even when
       // they split up. The remainder of the patrol never gets their poses.
       const area={slot:a.slot,x:Math.floor(a.x/12)*12+6,z:Math.floor(a.z/12)*12+6}
@@ -311,6 +313,9 @@ export function createStalker(boxes,options={}) {
       const direct=visible(m,a)
       const seen=direct && d<=eye
       const heard=d<=ear*(direct?1:.8)
+      if (seen) spotted=true
+      if (heard && noise>.65) loud=true
+      if (m.divertUntil>now && !seen && noise<=.65) continue
       if (!seen && !heard) continue
       const rel=abs(wrap(bearing(a,m)-a.yaw))
       const up=abs(atan2(m.y+.73*cos(m.roll)-(a.crouch?1.03:1.62),d)-(a.pitch||0))
@@ -321,6 +326,56 @@ export function createStalker(boxes,options={}) {
     }
     const d=prey?distance(m,prey):Infinity
     const alert=inSight && d<3.8 && now>=m.safe
+    // Give a hidden player an opening after a fruitless search. A fresh
+    // sighting or loud sound can still interrupt the trip to another room.
+    if(spotted || loud) {
+      if(m.divertUntil>now) {m.task=null;sit(.32)}
+      m.divertUntil=0
+    }
+    m.nearBlind=nearby && !spotted && !loud && !(m.divertUntil>now)
+      ? (m.nearBlind||0)+dt : 0
+    const giveUp=m.nearBlind>=5
+    if(giveUp && m.mode!=='climb') {
+      const here=point(m), choices=[]
+      for(const p of doors) {
+        const dist=distance(here,p)
+        if(dist<12 || dist>22 || !visible(p,p,body)) continue
+        const clearance=min(...players.map(a=>distance(p,a)))
+        if(clearance<12)continue
+        choices.push({p,score:clearance-dist*.45+random(0,3)})
+      }
+      choices.sort((a,b)=>b.score-a.score)
+      for(const {p} of choices.slice(0,6)) {
+        const exit=route(here,p)
+        let length=0,from=here,blocked=false
+        for(const to of exit) {
+          const dx=to.x-from.x,dz=to.z-from.z
+          for(const a of players) {
+            const k=max(0,min(1,((a.x-from.x)*dx+(a.z-from.z)*dz)/(dx*dx+dz*dz||1)))
+            if(hypot(from.x+k*dx-a.x,from.z+k*dz-a.z)<2.5 && visible(from,a))blocked=true
+          }
+          length+=distance(from,to)
+          from=to
+        }
+        if(blocked || length>28 || !exit.length)continue
+        mode('scuttle')
+        Object.assign(m,{task:'divert',path:exit,cruise:6.4,divertUntil:now+12,nearBlind:0,
+          seenUntil:0,target:null,area:false,pause:0,rush:0,sincePlan:now})
+        return result()
+      }
+      m.nearBlind=3
+    }
+    if(m.divertUntil>now) {
+      if(m.task==='divert') {
+        walk(m.cruise)
+        if(!m.path.length) {
+          m.task=null
+          m.divertUntil=now+7
+          sit(7)
+        }
+      }
+      return result()
+    }
     if (prey) {
       m.target=prey.slot
       m.last=point(prey)
@@ -386,7 +441,7 @@ export function createStalker(boxes,options={}) {
       m.z=c.wall.z-c.v*inset-c.u*along+(end.z-c.land.z)*travel
       // Wait inverted above a threshold. If somebody passes underneath,
       // release early, but never land on a desk or inside a partition.
-      const pursue=alert || volume>.65 || (sections.length && range>18)
+      const pursue=giveUp || alert || volume>.65 || (sections.length && range>18)
       if (a>=5.38 && pursue && a<m.drop && visible(m,m,body)) {
         m.drop=a
         m.dropProgress=progress
