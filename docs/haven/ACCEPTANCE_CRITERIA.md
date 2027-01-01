@@ -1472,8 +1472,8 @@ The [local account checks](IDENTITY.md#verification) cover a passkey and persist
 - [ ] Remappable controls · [L2066](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2066)
 - [x] Rhythm training exercises · [L2067](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2067) · [evidence](DEVELOPMENT_LOG.md#four-hooks-and-the-field-atlas)
 - [x] Pattern-specific exercises · [L2068](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2068) · [evidence](DEVELOPMENT_LOG.md#four-hooks-and-the-field-atlas)
-- [ ] Failure feedback · [L2069](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2069)
-- [ ] Recommended training · [L2070](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2070)
+- [x] Failure feedback · [L2069](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2069) · [evidence](DEVELOPMENT_LOG.md#pattern-practice)
+- [x] Recommended training · [L2070](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2070) · [evidence](DEVELOPMENT_LOG.md#pattern-practice)
 
 - [ ] Offer assistance modes with appropriate separation from standardized competitive records. · [L2072-L2073](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L2072-L2073)
 

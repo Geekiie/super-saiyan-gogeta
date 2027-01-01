@@ -11,7 +11,7 @@
 
 ## Encounter follow-up
 
-- Reconnection after an interrupted duet permits local completion. Restoring the shared chart position and verification across loss needs further development.
+- [Duet recovery](DEVELOPMENT_LOG.md#recovering-a-duet) covers short drops after the music starts on two current clients. Missed cosmetic strikes disappear. Reload, private songs, older peers, pre-roll and longer interruptions have no shared recovery guarantee. Test extended loss, real carrier changes and slow verdicts.
 - An input delivered after both the miss window and presentation grace may correct the score after an earlier visual miss. Replays derive their result from the final ordered journal.
 - A very late team verdict can arrive after the local finisher. Keep results visibly distinct from unverified performance and test long stalls during the coda.
 - Current menu and chart layout target desktop and landscape. Narrow devices need further readability and touch input work. Automated controller tests have no physical button-latency measurement.

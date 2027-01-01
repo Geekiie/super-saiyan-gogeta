@@ -137,3 +137,7 @@ Each run verified 1,050 replays over seven timing bands. These selected rows sho
 The simulation varies input timing independently. It does not model reading mistakes, fatigue, anticipatory learning or keyboard rollover. The lower target lets a player recover a few errors without changing grades. Test this assumption with first-time players and experienced rhythm players. Watch the first defensive transition, the first hold release, the fast pickup and the last chord. Compare errors by lane and phrase before changing windows.
 
 Remaining design work includes distinct failure choreography, weapon mastery, further weapon families, magic, more arts, consumable items, stealth entry, qualifiers, bosses with multiple stamina bars, party finishers, performance-based loot and deeper progression. Check the [master requirements](ACCEPTANCE_CRITERIA.md) before treating any milestone as complete.
+
+## Practice after a fight
+
+[Pattern practice](DEVELOPMENT_LOG.md#pattern-practice) identifies center notes, independent holds and taps, releases, repeated strikes, chords, guard transitions, staircases and short runs. For each candidate passage the coach weighs a miss at ten, Good at four and Great at one. At least two points of loss on the relevant pattern are required. The result suggests the highest-loss pattern, otherwise the usual phrase option remains available where applicable. A drill uses the same weapon, seed and passage. Imported songs retain private practice without automatic recommendations. No practice session awards rank, loot or a standard record.

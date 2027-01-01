@@ -99,6 +99,10 @@ Select **Esc → Rhythm Haven**. You start at Dunlin market. Head east to face t
 
 For a lesson, press **C → Learn** in Dunlin with four keys selected. Hit blue notes to strike and red notes to defend. Hold long notes through the trail and release at its tip. For a duet, each player picks a weapon and readies up. Choose **Fight solo** to let a friend watch in the same street. The camera shifts as the fighters take their stances.
 
+To practice a difficult pattern, open **C → Practice**, pick an arrangement and scroll to the drills at the bottom of **Section**. Read the preview from left to right. Select **Repeat this section** to compare takes. **Finish take** (Y or Triangle) sends you to results after your last note. **Return** leaves immediately.
+
+If a duet drops during an official song, keep playing. Two updated clients can recover for up to 12 seconds while the music keeps going. Leave the tab open. Reloading loses your connection to the performance.
+
 Open **C → Tuning** to change lane keys, scroll speed and timing. **Combat** has separate sliders for your attacks, party attacks, enemy attacks, screen shake, camera movement and background motion. At 0% camera movement the view cuts straight to the fight. **Sound & access** includes **Reduce motion** and **Reduce flashes**. Changing effects leaves note timing alone.
 
 ### Where to go
