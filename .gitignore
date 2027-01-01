@@ -1,0 +1,11 @@
+node_modules/
+dist/
+output/
+.wrangler/
+.playwright-cli/
+.env*
+.dev.vars*
+worker-configuration.d.ts
+*.log
+Thumbs.db
+.DS_Store
