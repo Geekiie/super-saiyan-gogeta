@@ -1,7 +1,7 @@
 // Bell keeper. Inked eyes on a six-pixel pitch, windswept garnet forelock.
 const palette = {
   i:'#170f24',a:'#2a1732',b:'#501e36',c:'#902539',d:'#d53a32',e:'#ff7640',
-  r:'#943a43',s:'#cf5c4f',t:'#f18b5f',u:'#ffb682',v:'#ffdaa4',g:'#ffbb41',q:'#16bca6'
+  r:'#943a43',s:'#cf5c4f',t:'#f18b5f',u:'#ffb682',v:'#ffdaa4',g:'#ffbb41',q:'#16bca6',j:'#734033',h:'#fff1d0'
 }
 const pad=row=>row.padEnd(32,'.')
 function cel(y,rows) {
@@ -21,17 +21,17 @@ const front=cel(7,[
   '.......ibbbabcbbaaabbabbi',
   '......ibbabbbbaavbaababi',
   '....iiaabbbbaatvvaaaiaai',
-  '.......iaabaatuvvvaavtai',
-  '.......iaaaitsuvvvtvvtai',
-  '........isiutiivvvviitsi',
-  '.........istvivvvvvivvi',
-  '..........itvivvvvvivvi',
+  '.......iaabaatuvvvabvtai',
+  '.......iaaaittuvvvutvtai',
+  '........isitiijvvvjiitsi',
+  '.........isthijvvvjihvi',
+  '..........ituvvvvuvvuvi',
   '...........itvvvvvvvvi',
-  '............rtvvuvvvi',
-  '.............rsvvvri',
-  '..............irrri',
-  '..............irtvi',
-  '..............irssi'
+  '............rtvvtvvvi',
+  '.............rsvvvsi',
+  '..............irssi',
+  '.',
+  '.'
 ])
 const quarter=cel(7,[
   '.............i',
@@ -45,16 +45,16 @@ const quarter=cel(7,[
   '.....ibbbaabbbaautabbaaabi',
   '......iabbbbbaatuvtaaiabi',
   '....iiiaaabaaasuvvvaaiii',
-  '.......iaaiatsrtuvvavvri',
-  '.......iairsvtiivvviivvi',
-  '........iarsavvivvvvivvi',
-  '........iaigtvvivvvvivvi',
+  '.......iaaiatstuuvvavvri',
+  '.......iairsviiivvviiuvi',
+  '........iarsvhhjvvvhjvvi',
+  '........iaigtuvvvvvvuvvi',
   '.........iiqisuvvvvvvvi',
-  '...........i.irtvvvvvri',
+  '...........i.irtvvvtvri',
   '..............irsuvvri',
-  '..............istirri',
-  '..............irtvi',
-  '..............irssi'
+  '...............iirssi',
+  '.',
+  '.'
 ])
 const side=cel(7,[
   '............i',
@@ -68,16 +68,16 @@ const side=cel(7,[
   '....ibbaabbcbbaatuabbabai',
   '..iiiaaabcbbaastuuvabiaai',
   '.....iaabbbaarttuuvabivi',
-  '....iaaabaairrtssuuvaavi',
-  '...iiaaiarstaivvviivvvvi',
-  '......iaistratvvvviuvvvi',
-  '.....iaaiisgiitvvvivvvuri',
+  '....iaaabaairrtuuuvvaavi',
+  '...iiaaiarstaivviiitvvvi',
+  '......iaistratvvvhijvvvi',
+  '.....iaaiisgiitvvvuvvvuri',
   '.....ii..iiq.iruvvvvvvvi',
-  '...........i.irtvvvvvvi',
+  '...........i.irtvvvvtri',
   '.............iistruvvi',
-  '..............itsirri',
-  '..............irtti',
-  '..............irssi'
+  '...............iirssi',
+  '.',
+  '.'
 ])
 const turn=cel(7,[
   '...........i',
@@ -98,9 +98,9 @@ const turn=cel(7,[
   '....ii.iaaiaaaii.igi.i',
   '.......iiaaiiaai.iqi',
   '.........ii..iissi.i',
-  '.............isssi',
-  '.............irsti',
-  '.............irssi'
+  '.............issi',
+  '.',
+  '.'
 ])
 const back=cel(7,[
   '...............i',
@@ -122,8 +122,8 @@ const back=cel(7,[
   '..........iiiaiissi',
   '.............iissi',
   '.............irssi',
-  '.............irssi',
-  '.............irssi'
+  '.',
+  '.'
 ])
 const blinkFront=expression(front,19,[
   '........isiutvvvvvvvutsi',
@@ -142,8 +142,8 @@ const blinkSide=expression(side,19,[
 ])
 const braced=expression(side,18,[
   '....iaaabaairrrsttuvaavi',
-  '...iiaaiarstaivviiivvvvi',
-  '......iaistratvvvviuvvvi',
-  '.....iaaiisgiitvvvivvvuri'
+  '...iiaaiarstaivviituvvvi',
+  '......iaistratvvvhiivvvi',
+  '.....iaaiisgiitvvvvjvvuri'
 ])
 export default {palette,frames:{front,quarter,side,turn,back,blinkFront,blinkQuarter,blinkSide,braced}}

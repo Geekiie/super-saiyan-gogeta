@@ -219,7 +219,7 @@ function collar({at,line:l,poly:p,dot:d},pose) {
   l('ink',sx,sy-2,hx,nape,7)
   l('shade',sx,sy-2,hx,nape,5)
   l('skin',sx+offset,sy-2,hx+offset,nape+2,3)
-  at(sx,sy-1)
+  at(sx+round(side*1.4),sy-1)
   if(role==='keeper'){
     p('ink',-8,-5,-3,-4,3,-3,6,-5,8,-1,6,2,3,4,-5,3,-8,2)
     p('crimson',-7,-4,-4,-3,3,-2,6,-4,7,-1,6,1,3,3,-5,2,-7,1)
@@ -240,28 +240,33 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
   const k=role==='keeper',far=sign>0&&s>.3
   const tool=sign<0, carry=!k
   const reach=sign*drive
-  const x0=sx+sign*(7-4*s), y0=sy+2-sign*s+f*reach
+  const slack=1-pose.effort
+  const sway=.6*sin(time*2.1+.4)*slack
+  const advance=-reach
+  const roll=k?advance*1.7+sway*.65:0
+  const x0=sx+sign*(k?2.5+5.3*abs(f):7-4*s)+s*roll
+  const y0=sy+2-sign*s+(k?1+sign*(.4*slack-sway*.6)-abs(advance)*1.45:f*reach)
   let ex=x0+sign-round(s*reach*6), ey=y0+9+sign*pose.walk
   let x=x0+sign*2-s*reach*11+s*4, y=ey+9-abs(reach)*2
   if(k) {
-    const forward=max(0,-f*reach)
-    const slack=1-pose.effort
-    ex+=sign*(slack*2-forward*2)
-    x-=sign*forward*(4+run*3)
-    x+=sign*slack*(2-4*s)+slack*(sign>0?1:-1)
-    y+=slack*(sign>0?-2:1)
-    ey-=forward*2
-    y-=forward*7
-    if(run>0){
-      // Bend the elbow on the sprint instead of stretching the hand
-      // directly out from the chest. Project the swing into each view.
-      const upper=-.23-reach*.91,lower=upper+1.42
-      const armX=x0+sign*(1-s)+s*9*sin(upper)
-      const armY=y0+9*cos(upper)-2*forward
-      ex+=(armX-ex)*run
-      ey+=(armY-ey)*run
-      x+=(armX+9*s*sin(lower)-sign*forward*5-x)*run
-      y+=(armY+9*cos(lower)-y)*run
+    // Swing from the shoulder. Let the wrist trail by part of a step,
+    // so that the forearm keeps flexing as the upper arm changes direction.
+    const upper=-.24+advance*(.57+.46*run)-.12*pose.walk*sign
+    const inner=sign>0?1:.61
+    const lower=upper+inner*slack+(.51+.94*run)*pose.effort+.14*sign*pose.walk
+    const across=max(0,advance*f)
+    const rest=sign>0?1:0
+    const open=abs(f)*(2.1+.8*slack-across)
+    ex=x0+s*10*sin(upper)+sign*open+rest*slack*s*3
+    ey=y0+10*cos(upper)-2*across
+    x=ex+s*(10*sin(lower)+sway)-sign*abs(f)*(1.55+across*(2.8+run*3)+slack*(rest*1.3+sway))
+    y=ey+10*cos(lower)-across*2-rest*slack*1.8
+    // Seen head-on, the elbow foreshortens while the fist comes up
+    // across the chest. Keep its silhouette clear of the neck scarf.
+    if(f>.4 && advance>0){
+      const curl=run*advance*f*f
+      ey+=curl*5
+      y+=curl*(sy+6-y)
     }
   }
   if(carry){
@@ -343,11 +348,20 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
     d('teal0',(ex+x)/2,(ey+y)/2,2,2)
     d('cheek',(ex+x)/2+1,(ey+y)/2-1)
   }
-  at(ex,ey)
-  p('ink',-3,-3,4,-2,3,3,-3,2)
-  p(k?'leather':'trim2',-2,-2,3,-1,2,2,-2,1)
-  l(k?'gold':'trim4',-2,-2,2,-1)
-  at(x0,y0)
+  // Cuff follows the forearm rather than staying horizontal through the swing.
+  const wrist=Math.atan2(ex-x,y-ey)
+  at(ex,ey,k?wrist:0)
+  if(k){
+    p('ink',-3,-2,3,-2,3,1,2,4,-2,4,-3,2)
+    p(far?'boot':'leather',-2,-1,2,-1,2,2,0,3,-2,2)
+    l(far?'brass':'gold',-2,0,1,0)
+    d('seam',-2,1,2,2);d('sun',-2,0)
+  }else{
+    p('ink',-3,-3,4,-2,3,3,-3,2)
+    p('trim2',-2,-2,3,-1,2,2,-2,1)
+    l('trim4',-2,-2,2,-1)
+  }
+  at(x0,y0,k?Math.atan2(x0-ex,ey-y0)*.65:0)
   if(k){
     p('ink',-5,0,-3,-5,2,-5,5,-2,4,3,1,5,-5,3)
     p('bone',-4,0,-2,-4,2,-4,4,-1,3,2,1,4,-4,2)
@@ -360,6 +374,16 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
     l('teal3',-3,-2,0,-3,2);d('teal4',-4,-2,2)
   }
   if(carry)artist.drawProp({at,poly:p,line:l,dot:d},pose,{x,y,sign})
+  if(k){
+    at(x,y,wrist*.65)
+    p('ink',-3,-3,2,-3,3,-1,3,2,1,4,-2,3,-3,1)
+    p('boot',-2,-2,2,-2,2,1,0,3,-2,2)
+    p(far?'boot':'leather',-2,-2,1,-2,1,1,-1,2,-2,1)
+    l(far?'leather':'seam',-2,-1,-2,1)
+    l(far?'brass':'gold',-2,-3,1,-3)
+    d('seam',1,1)
+    return
+  }
   at(x,y)
   p('ink',-3,-2,-1,-3,2,-3,3,-1,3,2,0,3,-3,2)
   if(role==='eda'){
@@ -367,11 +391,11 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
     d('cheek',-3,-2,5);d(act==='offer'&&!tool?'gold':'skin',-1,-2,3)
     d('teal0',-2,1,3)
   }else{
-    p(k?'boot':'cheek',-2,-1,-1,-2,2,-2,2,2,-1,3,-2,2)
-    p(k?'leather':'skin',-2,-1,-1,-2,1,-1,2,2,-1,3,-2,1)
-    d(k?'seam':'light',-2,-1,2,2)
-    d(k?'brass':'cheek',1,1)
-    d(k?'gold':'skin',-2,-2,4)
+    p('cheek',-2,-1,-1,-2,2,-2,2,2,-1,3,-2,2)
+    p('skin',-2,-1,-1,-2,1,-1,2,2,-1,3,-2,1)
+    d('light',-2,-1,2,2)
+    d('cheek',1,1)
+    d('skin',-2,-2,4)
   }
 }
 
@@ -389,11 +413,11 @@ export function drawFigure(brush,pose){
   // A longer supporting leg gives the belt room to turn independently
   // of the shoulders. Tavi still sits exactly on his crate.
   const hipY=sit?-17:-(role==='tavi'?30:33)-spring
-  const tilt=role==='keeper'||role==='passenger'?1:role==='trader'||role==='cook'?-1:0
-  const sx=hipX+round(s*(effort*2+run*3+bow*2)+tilt*(1-effort))
-  const sy=hipY-17+round(.6*cos(time*3)+1.6*bow)
-  const hx=sx+round(s*(1+run*3))
-  const hy=sy-11+round(.65*bow+1.2*sit)
+  const tilt=role==='passenger'?1:role==='trader'||role==='cook'?-1:0
+  const sx=hipX+round(s*(effort*1.3+run*3.5+bow*2)+tilt*(1-effort)-.75*f*drive)
+  const sy=hipY-17+round(.54*cos(time*2.1)+1.6*bow)
+  const hx=sx+round(s*(1+run*2)+.5*f*drive)
+  const hy=sy-8+round(.38*bow+.6*sit)
   const gaze=act==='listen'?-.14:act==='fold'?.11:act==='talk'?.065*sin(time*7):0
   const nod=.023*stance+.045*drive+.07*run+.08*bow+.12*sit+gaze
   const work=impact ? abs(sin(time*3.15)) : .13+.1*sin(time*2.1)
@@ -407,7 +431,7 @@ export function drawFigure(brush,pose){
   foot(brush,pose,-near)
   foot(brush,pose,near)
   if(!keeper&&f<-.5)arm(brush,pose,-1,artist)
-  const handInFront=f>.4&&(s<=.3||act==='work'&&(role==='trader'||role==='fishmonger'))
+  const handInFront=f>.4&&(s<=.3||keeper&&drive<-.25||act==='work'&&(role==='trader'||role==='fishmonger'))
   if(!handInFront)arm(brush,pose,1,artist)
   skirt(brush,pose)
   coat(brush,pose)

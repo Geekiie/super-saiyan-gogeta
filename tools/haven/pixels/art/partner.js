@@ -1,7 +1,7 @@
 // Glasshouse keeper • small garnet knot and a loose temple lock.
 const palette = {
   i:'#1a0f25',a:'#480f30',b:'#81102a',c:'#c7202b',d:'#e3392b',e:'#fe6e37',f:'#ffb04e',
-  r:'#993544',s:'#cf5243',t:'#e8835e',u:'#ffad7b',v:'#ffd8a7',g:'#ffd43e',p:'#6134a2',m:'#da74ec'
+  r:'#993544',s:'#cf5243',t:'#e8835e',u:'#ffad7b',v:'#ffd8a7',g:'#ffd43e',p:'#6134a2',m:'#da74ec',j:'#943033',h:'#fff0cf'
 }
 const pad=row=>row.padEnd(32,'.')
 function cel(y,rows) {
@@ -24,15 +24,15 @@ const front=cel(6,[
   '......ibbbcbatttvvvaabbai',
   '......ibabbattuvvvvvutabi',
   '......ibabastutvvvvutvabi',
-  '......iaibatvivvvvvivvabi',
-  '......iaibatvivvvvvivvabi',
-  '......iaibatuivvvvvivvabi',
+  '......iaibaiiiuvvvuiiiabi',
+  '......iaibathijvvvjihvabi',
+  '......iaibatvvvvvvvvvvabi',
   '.....ia.igbatvvvvvvvviibi',
-  '.....i..iiaiitvvuvvvi.iai',
+  '.....i..iiaiitvvtvvvi.iai',
   '.........iai.istvvvi..ii',
   '.........ii...irtti',
-  '........i.....irtvi',
-  '..............irsti'
+  '........i',
+  '.'
 ])
 const quarter=cel(6,[
   '.......iiii',
@@ -47,16 +47,16 @@ const quarter=cel(6,[
   '......ibbbccbbaatuvabbai',
   '......ibccbbaastuvvvababi',
   '.....iabcbbaattuvvvvvaai',
-  '.....iabbbatssttuuvvtvai',
-  '.....iaiaasbativvvvivvvi',
-  '......iiirtsativvvvivvvi',
-  '......i..irgbtivvvvivvvi',
+  '.....iabbbatsttuvvvvtvai',
+  '.....iaiaasbiiivvvviivvi',
+  '......iiirtsbhijvvvhjvvi',
+  '......i..irgbtvuvvvvuvvi',
   '.........iigbtvvvvvvvvi',
-  '.........iaibatuvvuvvi',
+  '.........iaibatuvvtvvi',
   '........iai.iaitvvvvi',
-  '........ii..iaistiri',
-  '............i.irtvi',
-  '..............irsti'
+  '........ii..iaissiri',
+  '............i',
+  '.'
 ])
 const side=cel(6,[
   '......iiii',
@@ -72,15 +72,15 @@ const side=cel(6,[
   '.....ibccbbastuvvvabbaai',
   '.....ibcbbattuvvvvvaaii',
   '....iabbbatsstuvvvvvavi',
-  '....iaiaasbaivvvvviuvvvi',
-  '.....iiirtsbaivvvvivvvvi',
-  '.....i..irgbaitvvvivvvuri',
+  '....iaiaasbaivvviiitvvvi',
+  '.....iiirtsbaivvvhijvvvi',
+  '.....i..irgbaitvvvvvvvuri',
   '........iigbaivvvvvvvvvi',
-  '........iaibaisuvvvuvvi',
+  '........iaibaisuvvvvtvi',
   '.......iai.ibaisruvvvi',
-  '.......ii..iaiistirri',
-  '..........ii..irtvi',
-  '..............irsti'
+  '.......ii..iai..irssi',
+  '..........ii',
+  '.'
 ])
 const turn=cel(6,[
   '..........iii',
@@ -103,8 +103,8 @@ const turn=cel(6,[
   '......ii...iaai...iiib',
   '............iiissai..i',
   '.............irsssi',
-  '.............irstti',
-  '.............irsssi'
+  '.',
+  '.'
 ])
 const back=cel(6,[
   '............iiiii',
@@ -127,8 +127,8 @@ const back=cel(6,[
   '........ibbaaaabi',
   '........ibaaaaiiisi',
   '.......iaaaiiirsssi',
-  '.......iai...irsssi',
-  '......ii.....irsssi'
+  '.......iai',
+  '......ii'
 ])
 const blinkFront=expression(front,19,[
   '......iaibatvvvvvvvvvvabi',
@@ -147,8 +147,8 @@ const blinkSide=expression(side,19,[
 ])
 const braced=expression(side,18,[
   '....iabbbatsrruuvvvvavi',
-  '....iaiaasbaivvvviivvvvi',
-  '.....iiirtsbaivvvvivvvvi',
-  '.....i..irgbaitvvvivvvuri'
+  '....iaiaasbaivvviitvvvvi',
+  '.....iiirtsbaivvvhiivvvi',
+  '.....i..irgbaitvvvvjvvuri'
 ])
 export default {palette,frames:{front,quarter,side,turn,back,blinkFront,blinkQuarter,blinkSide,braced}}

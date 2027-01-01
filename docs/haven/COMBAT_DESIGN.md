@@ -23,7 +23,7 @@ The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its
 
 ## Initiative and consequences
 
-[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. Following the player's layout adjustment, the default field is 28.35% of screen width with a 3.91% gap at the left, smaller gems and 2.22 s of lookahead. The camera eases down over 980 ms. The arms and hooves settle at 830 ms and the field appears at 850 ms. The keeper and the Bellhart anticipate movements on the right.
+[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. Following the player's layout adjustment, the default field is 28.35% of screen width with a 11.7375% gap at the left, smaller gems and 2.22 s of lookahead. The camera eases down over 980 ms. The arms and hooves settle at 830 ms and the field appears at 850 ms. The keeper and the Bellhart anticipate movements on the right.
 
 | Action | Success | Miss |
 | --- | --- | --- |

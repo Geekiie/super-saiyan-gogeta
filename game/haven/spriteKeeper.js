@@ -240,7 +240,20 @@ function dagger({at,poly:p,line:l,dot:d},x,y,angle,far){
   d('sky',3,-1,2,2)
 }
 
-function arm({at,line:l,poly:p,dot:d},sx,sy,ex,ey,hx,hy,far) {
+// Two projected bones meet below the chord between shoulder and grip.
+// At close range some of the bend points out of the sprite plane. Fade
+// the projection as the hand crosses the shoulder to avoid a joint flip.
+export function elbow(sx,sy,hx,hy,far=false) {
+  const dx=hx-sx,dy=hy-sy
+  const length=Math.hypot(dx,dy)
+  const radius=11.8
+  const fold=Math.sqrt(max(0,radius*radius-length*length*.25))
+  const k=fold*(far?.72:.94)/max(9,length)
+  return {x:sx+dx*.5-dy*k,y:sy+dy*.5+dx*k}
+}
+
+function arm({at,line:l,poly:p,dot:d},sx,sy,hx,hy,far) {
+  const {x:ex,y:ey}=elbow(sx,sy,hx,hy,far)
   at()
   l('ink',sx,sy,ex,ey,7)
   l(far?'teal0':'teal1',sx,sy,ex,ey,5)
@@ -256,6 +269,7 @@ function arm({at,line:l,poly:p,dot:d},sx,sy,ex,ey,hx,hy,far) {
   p(far?'bark':'boot',-1,-3,1,-3,2,-2,1,2,-1,2)
   l(far?'brass':'gold',1,-3,2,2)
   if(!far)d('sun',1,-3)
+  return dir
 }
 
 function gauntlet({at,poly:p,dot:d,line:l},x,y,angle,far) {
@@ -375,13 +389,25 @@ export function drawKeeper(brush,pose) {
   const bottom=heavy?lip:knives?31*sin(angle)+4:sin(angle)*(reach+2)
   const preGuard=unit((-angle-.75)*2)
   const extension=heavy?1:knives?2:3
-  const readyX=16+push*extension+reachX*force+preGuard*(heavy?4:2)+spin*2+heavy*3+6*dodge
-  const readyY=12+3*ready+armOffset*.69+reachY*force*.6+dodge*3+3*fall
-  const hx=min(35,sx+round(mix(-2,readyX,transfer)+12*gather+3*fall))
-  const hy=min(sy+round(mix(19,readyY,transfer)-12*gather),-Math.ceil(bottom)-(fall?1:3))
+  // The shoulder follows the draw. Turn into long strokes with the
+  // torso before the arm reaches full extension, keeping a soft elbow.
+  const readyX=14+push*extension+reachX*force+preGuard*(heavy?3:1)+spin*1.4+heavy*1.5+4*dodge
+  const readyY=10+3*ready+armOffset*.69+reachY*force*.6+dodge*3+3*fall
+  const targetX=min(35,sx+mix(-2,readyX,transfer)+12*gather+3*fall)
+  const targetY=min(sy+mix(19,readyY,transfer)-12*gather,-Math.ceil(bottom)-(fall?1:3))
+  const roll=unit((targetX-sx-12)/12)
+  const shoulderX=sx-4+roll*7+spin*.6
+  const shoulderY=sy+3+tilt*2-roll*2
+  const dx=targetX-shoulderX,dy=targetY-shoulderY
+  const scaleArm=min(1,22.8/max(.001,Math.hypot(dx,dy)))
+  const hx=round(shoulderX+dx*scaleArm)
+  const hy=round(shoulderY+dy*scaleArm)
   const back=uncoil
-  const fx=sx+round(mix(8,knives?19:heavy?10:14,back)-spin*2-3*dodge+push*3)
-  const fy=sy+round(mix(17,knives?5:heavy?9:6,back)+armOffset*.32+4*fall)
+  // A two-handed grip closes around the shaft while the pommel is
+  // coming forward. The free dagger stays clear of the drawing hand.
+  const support=heavy?ease((ready-.18)/.4):0
+  const fx=mix(sx+mix(8,knives?18:12,back)-spin*2-3*dodge+push*2,hx-8*cos(angle),support)
+  const fy=mix(sy+mix(17,knives?4:6,back)+armOffset*.32+4*fall,hy-8*sin(angle),support)
   const offAngle=mix(-.82,-.94-angle*.46,draw)
   const drawn=ease((ready-.20)/.35)
   const grip=ease((ready-.08)/.18)
@@ -391,12 +417,12 @@ export function drawKeeper(brush,pose) {
   if(!heavy && ready<.29) sling(brush,sx,sy,weapon,grip)
   if(knives && drawn>0) dagger(gear,fx,fy,offAngle,true)
   if(heavy && ready<.35) hammer(gear,gripX,gripY,angle)
-  arm(brush,sx+4,sy+2,sx+10,sy+10,fx,fy,true)
-  gauntlet(brush,fx,fy,offAngle,true)
+  const farAngle=arm(brush,sx+4,sy+2,fx,fy,true)
+  if(!heavy||ready<.35)gauntlet(brush,fx,fy,farAngle,true)
   ribbons(brush,sx,sy,t,uncoil,travel,pose.together)
   coat(brush,bx,by,sx,sy,uncoil,travel,spin,t)
   const headX=sx+round(1+3*push+2*fall+gather*2)
-  const headY=sy-11+round(1.2*abs(tilt)+2*fall)
+  const headY=sy-8+round(1.2*abs(tilt)+2*fall)
   const nod=tilt*.085+fall*.17+gather*.07
   // Keep the nape joined to the collar through the full lunge.
   brush.at()
@@ -405,16 +431,17 @@ export function drawKeeper(brush,pose) {
   brush.line('cheek',sx+1,sy-2,headX+1,headY+5,2)
   collar(brush,sx,sy,travel)
   pose.heads.draw(brush,pose.partner?'partner':'keeper',headX,headY,0,blink,nod,force>.2||brace>.3)
-  const elbowX=sx+round(-5+transfer*3+force*(heavy?5:8)+spin*3-gather*4)
-  const elbowY=sy+round(11+armOffset*.4+reachY*force*.5-6*gather)
-  arm(brush,sx-5+spin*3,sy+1,elbowX,elbowY,hx,hy,false)
-  if(heavy && ready>=.35)hammer(gear,hx,hy,angle)
+  const nearAngle=arm(brush,shoulderX,shoulderY,hx,hy,false)
+  if(heavy && ready>=.35){
+    hammer(gear,hx,hy,angle)
+    gauntlet(brush,fx,fy,farAngle,true)
+  }
   if(!heavy && drawn>0){
     if(knives)dagger(gear,hx,hy,angle,false)
     else blade(gear,hx,hy,angle,reach)
   }
-  gauntlet(brush,hx,hy,Math.atan2(hy-elbowY,hx-elbowX),false)
-  pauldron(brush,sx-5+spin*3,sy+1,tilt*.65+spin*.08)
+  gauntlet(brush,hx,hy,nearAngle,false)
+  pauldron(brush,shoulderX,shoulderY,tilt*.65+spin*.08-roll*.2)
   const u=knives?30:heavy?35:reach-3,v=knives?-8:0
   return {x:gripX+depth*(u*cos(angle)-v*sin(angle)),y:-gripY-depth*(u*sin(angle)+v*cos(angle))}
 }

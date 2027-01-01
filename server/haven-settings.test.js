@@ -5,20 +5,21 @@ import { defaults, normalizeSettings, rebind, calibration, audibleTime } from '.
 test('the inset layout migrates only stock zoom settings and never changes judgement offsets',()=>{
   const prior={approach:1600,laneWidth:1,noteSize:1,highwayPosition:0,audioOffset:44,inputOffset:-17}
   const revised=normalizeSettings(prior)
-  assert.deepEqual([revised.approach,revised.laneWidth,revised.noteSize,revised.highwayPosition],[2220,.81,.8,.5])
+  assert.deepEqual([revised.approach,revised.laneWidth,revised.noteSize,revised.highwayPosition],[2220,.81,.8,.75])
   assert.equal(revised.audioOffset,44)
   assert.equal(revised.inputOffset,-17)
   assert.equal(normalizeSettings({approach:1020}).approach,1020)
   assert.equal(normalizeSettings({...revised,approach:1600}).approach,1600)
 })
 
-test('v3 centers the stock field within the left 44 percent and leaves custom positions alone',()=>{
-  const v2={...defaults(),layoutVersion:2,approach:1600,laneWidth:1,noteSize:1,visualOffset:45}
-  for(const pos of [0,.17,.25,.37,.89,1]){
-    const migrated=normalizeSettings({...v2,highwayPosition:pos})
-    assert.deepEqual(migrated,{...v2,layoutVersion:3,highwayPosition:pos===.25?.5:pos})
-    migrated.highwayPosition=.25
-    assert.equal(normalizeSettings(migrated).highwayPosition,.25)
+test('v4 moves the stock field right and leaves custom positions alone',()=>{
+  for(const version of [2,3]) for(const pos of [0,.17,.25,.37,.5,.89,1]){
+    const saved={...defaults(),layoutVersion:version,approach:1600,laneWidth:1,noteSize:1,visualOffset:45,highwayPosition:pos}
+    const migrated=normalizeSettings({...saved})
+    const stock=version===2?.25:.5
+    assert.deepEqual(migrated,{...saved,layoutVersion:4,highwayPosition:pos===stock?.75:pos})
+    migrated.highwayPosition=stock
+    assert.equal(normalizeSettings(migrated).highwayPosition,stock)
   }
 })
 

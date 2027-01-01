@@ -35,7 +35,7 @@ The transport schedules a decoded buffer in Web Audio. It maps performance time 
 
 On a solo pause during an active sustain, freeze the clock and preserve the judged head. Request the held lane again before resuming. A duet stays live while a menu is open. Hot replacement retains the running chart, transport and judge. New timing rules take effect on the next run.
 
-The current field is 28.35% of the viewport wide and starts at 3.9125% from the left. At an 80% hit line, the default 2.22 s approach shows about 39% more future time. The note height multiplier is 0.8. Neither playback rate nor timing windows change. The first load of layout version 2 migrates previous stock values, keeping other slider positions, custom bindings and calibration. Tested via [settings](../../server/haven-settings.test.js) and the [live play harness](../../tools/haven/play.js).
+The current field is 28.35% of the viewport wide and starts at 11.7375% from the left. At an 80% hit line, the default 2.22 s approach shows about 39% more future time. The note height multiplier is 0.8. Neither playback rate nor timing windows change. The first load of layout version 4 migrates previous stock values, keeping other slider positions, custom bindings and calibration. Tested via [settings](../../server/haven-settings.test.js) and the [live play harness](../../tools/haven/play.js).
 
 All chart, live and replay APIs use milliseconds. The judge rounds to integer microseconds internally. A positive delta is late. A negative delta is early. The first inclusive threshold that contains the absolute error determines the grade.
 

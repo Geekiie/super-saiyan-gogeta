@@ -301,8 +301,8 @@ export function createDuellists(ctx,scene,camera) {
     const jump=far&&!reduced?1-flight*flight:0
     // Offsets include the different grips on the rasterized weapons
     // and the pitch of the camera. Keep the near foot on the ground.
-    const target=far?(knives?2.29:heavy?2.13:1.75):(knives?1.13:heavy?.77:.42)
-    const y=jump*(knives?1.29:heavy?1.5:1.56)
+    const target=far?(knives?2.38:heavy?2.25:1.82):(knives?1.23:heavy?.91:.5)
+    const y=jump*(knives?1.19:heavy?1.415:1.44)
     o.z+=power*thrust*(far?1.07:-.17)
     o.move=mix(o.launch,target*power,arrive)*(1-depart)
     const x=rest+o.move
@@ -320,7 +320,7 @@ export function createDuellists(ctx,scene,camera) {
       t:time*(reduced?.4:1)+(far?2:0),blink:false,
       lean:2+power*thrust*(far?3:4),
       drop:1.25*sin(time*3.5+(far?2:0))*(1-thrust)+
-        power*(land*7+set*(1-strike)*4+thrust*(far?4:-4)),
+        power*(land*7+set*(1-strike)*4+thrust*(far?4:heavy?-4:knives?-1:3)),
       wake:power*thrust,step:power*thrust,arm:(far?3:knives?-21:-15)*strike*accent,
       angle:o.angle,reach:49+4*accent,together:true,weapon:o.weapon
     }

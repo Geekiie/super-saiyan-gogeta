@@ -526,7 +526,7 @@ function crown(g, box, next, change, combo) {
 function dimensions(width, height, dpr, lanes, preview, settings) {
   const area = preview ? width : width*.44
   const w = Math.round((preview?width*.80:width*.35)*clamp(settings.laneWidth ?? .81,.7,1.25))
-  const position = clamp(settings.highwayPosition ?? .5,0,1)
+  const position = clamp(settings.highwayPosition ?? .75,0,1)
   const left = Math.max(0,Math.round((area-w)*position))
   const origin = preview ? 0 : Math.round(.08*height)
   const u = Math.min(w/330, height/780)
