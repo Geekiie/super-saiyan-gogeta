@@ -90,7 +90,7 @@ export function createDuellists(ctx,scene,camera) {
   ferry.visible=mirror.visible=false
   const impacts=[]
   let time=0,finishAge=0,ending=null,lastPhase='',reduced=false,quiet=false
-  let hartHit=10,dive=10,nextFrame=0,fullCombo=false,stance=1
+  let hartHit=10,dive=10,nextFrame=0,fullCombo=false,stance=1,linked=false
   const attacks=[
     {load:-1.37,follow:.47,arm:1,curve:-.52,reach:49,depth:1.36,rise:.12}, // cut
     {load:.56,follow:-1.05,arm:-6,curve:.73,reach:47,depth:1.38,rise:.28}, // rising
@@ -229,12 +229,26 @@ export function createDuellists(ctx,scene,camera) {
       perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve})
     if(impacts.length>14)impacts.shift()
   }
-  function finish(won,survived=false) {
+  function finish(won,survived=false,duet) {
     ending=won?'rescue':survived?'retreat':'defeat'
+    // Only the accepted joint result can award the shared crossing. A
+    // partner's presence or a local full combo isn't a duet verdict.
+    linked=won && duet?.paired===true
+    fullCombo=linked && duet.fullCombo===true
     finishAge=0
     keeper.held.clear()
     ally.held.clear()
-    if(won){
+    if(linked){
+      for(const o of [keeper,ally]){
+        o.from=o.angle
+        o.launch=o.move
+        o.attack=o===keeper?1:4
+        o.defense=o.dodge=o.miss=false
+        o.elapsed=o.hurt=0
+        o.ribbon.length=0
+      }
+      dive=hartHit=10
+    }else if(won){
       keeper.from=keeper.angle
       keeper.attack=1
       keeper.defense=keeper.miss=false
@@ -269,6 +283,59 @@ export function createDuellists(ctx,scene,camera) {
       gleam(ox,oy,oz,.15,ink)
     }
   }
+  // One planted rising cut and a descending cut from the far rank.
+  // The two tips meet on the buckle at 180 ms, then hang for 47 ms.
+  // The partner springs back first to clear the near shoulder.
+  function jointCut(o,dt,far,rest) {
+    const t=finishAge,knives=o.weapon==='daggers',heavy=o.weapon==='hammer'
+    const power=reduced?.22:1
+    const set=ease(t/.081)
+    const strike=ease((t-.076)/.104)
+    const arrive=ease((t-(far?.017:.051))/(far?.163:.129))
+    const depart=far?ease((t-.227)/.27):ease((t-.39)/.47)
+    const thrust=arrive*(1-depart)
+    const land=far?ease((t-.474)/.058)*(1-ease((t-.532)/.16)):0
+    // Use a ballistic arc either side of the held contact pose. Decouple
+    // height from forward travel so the landing has weight.
+    const flight=t<.18?clamp((.18-t)/.163):clamp((t-.227)/.27)
+    const jump=far&&!reduced?1-flight*flight:0
+    // Offsets include the different grips on the rasterized weapons
+    // and the pitch of the camera. Keep the near foot on the ground.
+    const target=far?(knives?2.29:heavy?2.13:1.75):(knives?1.13:heavy?.77:.42)
+    const y=jump*(knives?1.29:heavy?1.5:1.56)
+    o.z+=power*thrust*(far?1.07:-.17)
+    o.move=mix(o.launch,target*power,arrive)*(1-depart)
+    const x=rest+o.move
+    const ready=(heavy?(far?-1.14:-.63):knives?.24:far?-.79:-.43)+.04*sin(time*2.8)
+    const aim=far?.08:knives||heavy?-1.07:-.86
+    const load=mix(o.from,far?-.89:.35,set)
+    const follow=mix(aim,far?.41:-1.36,ease((t-.224)/.114))
+    const release=ease((t-(far?.33:.385))/(far?.35:.45))
+    const angle=mix(mix(load,follow,strike),ready,release)
+    o.angle=reduced?mix(mix(o.from,ready,set),angle,power):angle
+    const accent=power*(1-release)
+    const pose={
+      heads,partner:far,stance,attack:o.attack,swing:max(-.02,t-.075),
+      guard:false,evade:false,reduced,miss:false,fall:0,
+      t:time*(reduced?.4:1)+(far?2:0),blink:false,
+      lean:2+power*thrust*(far?3:4),
+      drop:1.25*sin(time*3.5+(far?2:0))*(1-thrust)+
+        power*(land*7+set*(1-strike)*4+thrust*(far?4:-4)),
+      wake:power*thrust,step:power*thrust,arm:(far?3:knives?-21:-15)*strike*accent,
+      angle:o.angle,reach:49+4*accent,together:true,weapon:o.weapon
+    }
+    poseActor(o,x,y,0,pose)
+    if(t>.076)ribbon(o,x,y,dt,far)
+    if(far && !quiet && t>=.497 && t<.71){
+      const u=(t-.497)/.213
+      for(let i=0;i<7;i++){
+        const d=(i%2?1:-1)*(.24+u*(.38+.11*i))
+        const h=(.07+.046*(i%3))*4*u*(1-u)
+        lozenge(x+d,.04+h,o.z+.13,d*(1-2*u),.1,.016,i%2?violet:gold,1-u)
+      }
+    }
+    o.elapsed+=dt
+  }
   function animateKeeper(o,dt,view,remote) {
     const palette=view.spectating && !remote?ally.texture:o.texture
     if(o.sprite.material.map!==palette){
@@ -289,11 +356,12 @@ export function createDuellists(ctx,scene,camera) {
     for (const piece of [o.sprite,o.cast,o.ghost]) piece.scale.setScalar(o.r)
     const rest=remote?mix(-2,-3.53,stance):(view.peer?mix(-2,-1.79,stance):-2)
     o.z=remote?mix(.06,-1.65,stance):(view.peer?mix(.06,.49,stance):.06)
+    if(linked && finishAge<.9)return jointCut(o,dt,remote,rest)
     const e=o.elapsed
     const action=attacks[o.attack??0]
     const knives=weapon==='daggers',heavy=weapon==='hammer'
     const fall=ending==='defeat'?ease(finishAge*2.9):0
-    const final=ending==='rescue' && !remote
+    const final=ending==='rescue' && !remote && !linked
     const anticipation=!remote && !reduced && ending===null && view.upcoming && view.upcoming.inMs>=-130 ?
       1-ease(view.upcoming.inMs/235):0
     const recovery=1-ease((e-(heavy?.18:knives?.07:.105))/(knives?.2:.26))
@@ -544,10 +612,23 @@ export function createDuellists(ctx,scene,camera) {
       const k=max(0,finishAge-.15),u=ease(k/.41),v=1-ease((k-.2)/1.35)
       const x=.32,y=2.36
       const r=reduced?.44:1
+      // The expanding halo passes behind the closer keeper's eyes.
+      const haloZ=linked?-.32:.74,haloY=linked?y-.2:y
       for(let i=0;i<3;i++) {
-        sweep(x,y,.74,i*PI*.66+u*2.2,1.8,(.1+u*1.48)*r,.145,i===1?aqua:gold,v)
+        sweep(x,haloY,haloZ,i*PI*.66+u*2.2,1.8,(.1+u*1.48)*r,.145,i===1?aqua:gold,v)
       }
-      if(k>0){
+      if(linked && k>0) {
+        // Cross the two colored strokes on the buckle, short of either
+        // face. Let the bell drop cleanly through the gap afterwards.
+        const cut=1-ease((k-.09)/.32)
+        const reach=r*(.21+.74*ease(k/.11))
+        for(const sign of [-1,1]){
+          const angle=sign*.82
+          lozenge(x,y,.77,angle,reach,.088,sign<0?violet:aqua,cut)
+          if(!quiet)lozenge(x,y,.78,angle,reach*.91,.026,white,cut)
+        }
+        if(!quiet)gleam(x,y,.79,.49,gold,cut)
+      }else if(k>0){
         const flare=1-ease(k/.45)
         if(!quiet) {
           lozenge(x,y,.77,.82,3.26*ease(k/.14),.085,white,flare)
@@ -558,7 +639,7 @@ export function createDuellists(ctx,scene,camera) {
       }
       for(let i=0;i<36;i++){
         const a=2.4*i,d=r*(1.04+.9*sin(i*7))*u
-        gleam(x+d*cos(a),y+d*sin(a)*.86+.32*k,.78,.12,i%3===0?aqua:i%3===1?white:gold,v)
+        gleam(x+d*cos(a),haloY+d*sin(a)*.86+.32*k,haloZ+.04,.12,i%3===0?aqua:i%3===1?white:gold,v)
       }
       if(k>.64){
         const age=k-.64
@@ -575,7 +656,7 @@ export function createDuellists(ctx,scene,camera) {
     }
   }
   function reset() {
-    ending=null;fullCombo=false;finishAge=0;impacts.length=0
+    ending=null;linked=fullCombo=false;finishAge=0;impacts.length=0
     hartHit=dive=10
     for(const o of [keeper,ally,hart]) {
       o.move=o.hurt=o.strike=0
@@ -596,7 +677,7 @@ export function createDuellists(ctx,scene,camera) {
     if(!group.visible)return
     stance=clamp(view.stance??1)
     reduced=!!view.reduceMotion
-    if(ending==='rescue' && view.fullCombo)fullCombo=true
+    if(ending==='rescue' && !linked && view.fullCombo)fullCombo=true
     quiet=reduced || view.reduceFlashes || view.flashes===false
     time=t
     nextFrame=Math.floor(t*(reduced?20:48))

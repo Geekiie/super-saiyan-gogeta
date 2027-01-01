@@ -4,7 +4,7 @@ export function createTransport() {
   const audio = new AudioContext({latencyHint:'interactive'})
   const gain = audio.createGain()
   gain.connect(audio.destination)
-  let source, buffer, base, frozen = 0, cached, volume
+  let source, buffer, base, frozen = 0, cached, volume, request=0
   let drift = null, measuredAt = -Infinity
   function sample(now) {
     // Web Audio can report the previous quantum or a zero timestamp while
@@ -25,6 +25,7 @@ export function createTransport() {
     return stamp + drift - base
   }
   function stop() {
+    request++
     if (source) {
       source.stop()
       source.disconnect()
@@ -55,13 +56,22 @@ export function createTransport() {
     if (frozen<0) play(performance.now()-frozen)
     else play(performance.now(), frozen)
   }
-  async function prepare(entry, sources) {
+  async function prepare(entry, sources, readSource) {
+    const ticket=++request
     await audio.resume()
+    if(ticket!==request)return
     if (entry !== cached) {
-      const bytes = entry.audio ? entry.audio.slice(0) :
-        Uint8Array.from(atob(JSON.parse(sources['haven/music/'+entry.chart.id+'.json']).ogg),
-          c=>c.charCodeAt(0)).buffer
+      let bytes
+      if (entry.audio) bytes=entry.audio.slice(0)
+      else {
+        const name='haven/music/'+entry.chart.id+'.json'
+        const text=sources[name]??await readSource?.(name)
+        if(ticket!==request)return
+        if(!text)throw Error('The recording is unavailable. Check for a game update and retry.')
+        bytes=Uint8Array.from(atob(JSON.parse(text).ogg),c=>c.charCodeAt(0)).buffer
+      }
       const decoded = await audio.decodeAudioData(bytes)
+      if(ticket!==request)return
       if (!decoded.duration || decoded.duration*1000+250 < (entry.chart.finalImpact ?? entry.chart.notes.at(-1)?.time ?? 0))
         throw Error('This recording ends before the last note.')
       buffer = decoded

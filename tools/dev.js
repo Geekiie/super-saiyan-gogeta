@@ -1,17 +1,54 @@
 import { createServer } from 'node:http'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { renderHTML, snapshot } from './build.js'
+import { initialGame } from '../shell/deferred.js'
 
 const port = Number(process.env.PORT || 5173)
 let current = new Map()
 let previous = new Map()
 let revision
 
+// A tab may first encounter a song many saves after loading the page.
+// Archive only retired bodies omitted from a page we served. Changed
+// recordings on subsequent installs are verified eagerly by the updater.
+const advertised = new Set()
+const validHash = /^[a-f0-9]{64}$/
+let archive
+function retire(next) {
+  for (const hash of advertised) {
+    if (next.has(hash)) continue
+    archive ??= mkdtempSync(join(tmpdir(), 'gogeta-recordings-'))
+    const path = join(archive, hash)
+    if (!existsSync(path)) writeFileSync(path, current.get(hash))
+    advertised.delete(hash)
+  }
+}
+
+function archived(hash) {
+  if (!archive || !validHash.test(hash)) return
+  const path = join(archive, hash)
+  if (existsSync(path)) return readFileSync(path, 'utf8')
+}
+
+function closeArchive() {
+  if (!archive) return
+  for (const name of readdirSync(archive)) {
+    if (validHash.test(name)) unlinkSync(join(archive, name))
+  }
+  rmdirSync(archive)
+  archive = undefined
+}
+
 // Keep the preceding hashes available if another save lands during an update.
 function latest() {
   const game = snapshot(true)
   if (game.manifest.revision !== revision) {
+    const next = new Map(Object.entries(game.manifest.files).map(([name, hash]) => [hash, game.sources[name]]))
+    retire(next)
     previous = current
-    current = new Map(Object.entries(game.manifest.files).map(([name, hash]) => [hash, game.sources[name]]))
+    current = next
     revision = game.manifest.revision
     console.log('Live build', revision.slice(0, 10))
   }
@@ -54,14 +91,18 @@ export const server=createServer(async (req, res) => {
       return send(response.status,'application/json',await response.text())
     }
     if (path === '/' || path === '/index.html') {
-      return send(200, 'text/html', await renderHTML(latest()))
+      const initial = initialGame(latest())
+      for (const [name, hash] of Object.entries(initial.manifest.files)) {
+        if (!Object.hasOwn(initial.sources, name)) advertised.add(hash)
+      }
+      return send(200, 'text/html', await renderHTML(initial))
     }
     if (path === '/manifest.json') {
       return send(200, 'application/json', JSON.stringify(latest().manifest))
     }
     if (path.startsWith('/files/')) {
       const hash = path.slice('/files/'.length)
-      const text = current.get(hash) ?? previous.get(hash)
+      const text = current.get(hash) ?? previous.get(hash) ?? archived(hash)
       if (text !== undefined) return send(200, 'text/plain', text)
     }
     send(404, 'text/plain', 'Not found')
@@ -72,3 +113,5 @@ export const server=createServer(async (req, res) => {
   }
 }).listen(port, '127.0.0.1', () => console.log(process.env.HAVEN_LOCAL_ROOMS
   ? `Play at http://localhost:${port}/?localRooms` : `Play at http://localhost:${port}/`))
+process.once('exit', closeArchive)
+server.once('close', closeArchive)

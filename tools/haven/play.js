@@ -32,8 +32,11 @@ async function usePatch(page) {
   const game=snapshot(true),file='haven/spriteKeeper.js'
   const next=game.sources[file]+'\n/* test mount */\n'
   const hash=digest(next)
+  const media=new Set(['audio/dunlin.json','audio/alder.json','haven/music/bellhart.json']
+    .map(name=>'/files/'+game.manifest.files[name]))
   await page.route('**/manifest.json*',route=>route.fulfill({json:patched??game.manifest}))
   await page.route('**/files/*',route=>{
+    if(media.has(new URL(route.request().url()).pathname))return route.continue()
     assert.equal(new URL(route.request().url()).pathname,'/files/'+hash)
     downloads++
     return route.fulfill({body:next})
@@ -171,13 +174,13 @@ async function play(p,number){
   await p.waitForFunction(()=>window.elapsed()>860)
   const lanes=await p.locator('canvas[aria-label^="Rhythm lanes"]:visible').boundingBox()
   const {width,height}=p.viewportSize()
-  assert.ok(Math.abs(lanes.x-width*.039125)<1 && Math.abs(lanes.width-width*.2835)<1)
+  assert.ok(Math.abs(lanes.x-width*.07825)<1 && Math.abs(lanes.width-width*.2835)<1)
   assert.ok(Math.abs(lanes.height-height*.92)<1)
   console.log('Note field',lanes)
   if (!number) {
     await shot(p,'onset')
     if (!quick && !imported) {
-      for (const [t,id] of [[8100,'attack'],[12600,'guard'],[33200,'hold'],[53500,'coda'],[55530,'finish'],[56500,'release']]) {
+      for (const [t,id] of [[8100,'attack'],[12600,'guard'],[33200,'hold'],[53500,'coda'],[55370,'cross'],[55530,'finish'],[56500,'release'],[57500,'ferry']]) {
         await p.waitForFunction(t=>window.elapsed()>t,t,{timeout:30000})
         await shot(p,id)
       }

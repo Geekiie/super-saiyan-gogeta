@@ -1,9 +1,9 @@
 // One context per runtime. World-specific banks own every voice they start,
 // including queued decodes, so leaving a race cannot leave an engine running.
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
-export function createMixer({state,sources}) {
+export function createMixer({state,sources,readSource}) {
   const events=new AbortController()
-  const loaded=new Map(),banks=new Set()
+  const loaded=new Map(),waiting=new Map(),retry=new Map(),banks=new Set()
   let ctx,master,closed=false,muted=false
   const isMuted=()=>state.settings.sound===false
 
@@ -27,24 +27,40 @@ export function createMixer({state,sources}) {
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{})
   }
+  function decode(world,text) {
+    if (closed || loaded.has(world))return
+    const sounds={}
+    for (const [name,clip] of Object.entries(JSON.parse(text))) {
+      const bytes=Uint8Array.from(atob(clip.ogg),c=>c.charCodeAt(0))
+      const entry=sounds[name]={}
+      entry.ready=ctx.decodeAudioData(bytes.buffer).then(buf=>entry.buffer=buf).catch(error=>{
+        console.warn('Could not decode '+world+'/'+name,error)
+      })
+    }
+    loaded.set(world,sounds)
+  }
   function bank(world) {
     const loops=new Map(),voices=new Set()
-    let done=false,data
+    let done=false,data,preparing=false
     function prepare() {
-      if(!ctx || closed || done || data)return
-      if(!loaded.has(world)) {
-        const sounds={}
-        const clips=JSON.parse(sources['audio/'+world+'.json'])
-        for(const [name,clip] of Object.entries(clips)) {
-          const bytes=Uint8Array.from(atob(clip.ogg),c=>c.charCodeAt(0))
-          const entry=sounds[name]={}
-          entry.ready=ctx.decodeAudioData(bytes.buffer).then(buf=>entry.buffer=buf).catch(error=>{
-            console.warn('Could not decode '+world+'/'+name,error)
-          })
-        }
-        loaded.set(world,sounds)
+      if(!ctx || closed || done || data || preparing)return
+      const file='audio/'+world+'.json'
+      if(sources[file]!=null)decode(world,sources[file])
+      if(loaded.has(world)) {data=loaded.get(world);return}
+      if(!readSource || performance.now()<(retry.get(world)??0))return
+      if(!waiting.has(world)) {
+        const task=readSource(file).then(text=>decode(world,text)).catch(error=>{
+          if(closed)return
+          retry.set(world,performance.now()+3000)
+          console.warn('Ambient recording unavailable, retrying shortly',world,error)
+        }).finally(()=>waiting.delete(world))
+        waiting.set(world,task)
       }
-      data=loaded.get(world)
+      preparing=true
+      waiting.get(world).then(()=>{
+        preparing=false
+        if(!done&&!closed)data=loaded.get(world)
+      })
     }
     function route(buf,loop) {
       const src=ctx.createBufferSource(),amp=ctx.createGain(),stereo=ctx.createStereoPanner()
@@ -96,6 +112,7 @@ export function createMixer({state,sources}) {
     function loop(key,name,{gain=1,rate=1,pan=0,fade=.08}={}) {
       if(done || !ctx || closed)return
       if(isMuted() || !(gain>.0001))return stop(key,fade)
+      if(!data)prepare()
       const buf=data?.[name]?.buffer
       if(!buf)return
       let v=loops.get(key)
@@ -170,6 +187,8 @@ export function createMixer({state,sources}) {
     events.abort()
     for(const b of banks)b.dispose()
     loaded.clear()
+    waiting.clear()
+    retry.clear()
     ctx?.close().catch(()=>{})
   }
   return {bank,enable,update,dispose}

@@ -4,17 +4,24 @@ export function createHaven(ctx) {
   const {state,modules,sources}=ctx
   const mod=name=>modules['haven/'+name+'.js']
   const opening=mod('catalog').campaignChart(modules)
+  const recording=ctx.sourceVersion?.(mod('catalog').opening.music)
   if (!state.settings.haven || typeof state.settings.haven!=='object' || Array.isArray(state.settings.haven))
     state.settings.haven=mod('settings').defaults()
   const settings=state.settings.haven
   const session=state.havenSession ??= {
-    tracks:[{chart:opening}], index:0, phase:'town',
+    tracks:[{chart:opening,recording}], index:0, phase:'town',
     audio:mod('transport').createTransport(), pressed:new Set(), holds:new Map(),
     owner:null, frozen:false, selecting:false, weapon:'longsword'
   }
   const s=session, {audio,pressed,holds}=s
   const active=()=>s.phase==='intro'||s.phase==='playing'
   const entry=()=>s.tracks[s.index]
+  function refreshScore() {
+    // Hold the exact entry while its music is playing. Reuse the decoded
+    // buffer between rematches unless the chart or recording changed.
+    const current=s.tracks[0]
+    if(current.chart!==opening || current.recording!==recording) s.tracks[0]={chart:opening,recording}
+  }
   const events=new AbortController()
   const {signal}=events
   const bank=ctx.sfx.bank('arena')
@@ -178,7 +185,7 @@ export function createHaven(ctx) {
     clear()
     phase('ready')
     s.plan=s.judge=s.result=s.verdict=null
-    s.tracks[0]={chart:opening}
+    refreshScore()
     select(s.index)
   }
   function begin() {
@@ -211,7 +218,7 @@ export function createHaven(ctx) {
     s.plan=plan
     hud.status('')
     try {
-      const prepared=audio.prepare(entry(),sources)
+      const prepared=audio.prepare(entry(),sources,ctx.readSource)
       phase('approach')
       const [,arrived]=await Promise.all([prepared,plan.pans?explore.walkToPans():explore.walkToHart()])
       if (!current()||s.request!==token) return
@@ -293,18 +300,27 @@ export function createHaven(ctx) {
     if (!s.ending) {
       s.ending=true
       judge.finish()
-      if (s.plan.duet && !chart.local && ensemble.active && ensemble.submit(judge.replay()))
-        s.verdict ??= {pending:true}
+      if (s.plan.duet && !chart.local && ensemble.active) {
+        if (ensemble.submit(judge.replay())) s.verdict ??= {pending:true}
+        else {
+          ensemble.cancel()
+          s.verdict ??= {verified:false,reason:'Unable to send the duet replay. Your solo result is available.'}
+        }
+      }
       if (!practice && !replay && !chart.local && !chart.practice) {
         s.record=records.submit(chart,judge.stats,judge.replay())
       } else s.record=null
     }
     if (!s.finalPose && !s.plan.loop && s.until-s.impact>=2100) {
-      // Allow the two journals to meet before presenting a shared rescue.
-      if (s.verdict?.pending && audio.position()<s.impact+950) return
+      // Never show one player's local result as a shared rescue while the
+      // pair is still being scored. Slow verdicts can settle on the ledger.
+      if (s.verdict?.pending) return
       s.finalPose=true
       const won=s.verdict?.verified?s.verdict.victory:judge.stats.hp>0 && judge.stats.stamina<=0
-      actors.finish(won,judge.stats.hp>0)
+      const paired=s.verdict?.verified && won ? {paired:true,synchronized:s.verdict.synchronized,
+        fullCombo:s.verdict.personal.fullCombo && s.verdict.partner.fullCombo}:null
+      if(paired)s.until=Math.max(s.until,audio.position()-settings.audioOffset+3000)
+      actors.finish(won,judge.stats.hp>0,paired)
       observer.finish(won,judge.stats.hp>0,judge.stats.fullCombo)
       if (won) {
         bank.play('flash',{gain:settings.effects*.42,rate:.9})
@@ -488,7 +504,7 @@ export function createHaven(ctx) {
     s.selecting=false;s.request=null
     if (s.phase==='approach') {s.phase='town';s.plan=null}
   }
-  if (s.phase==='ready' && !ensemble.waiting) s.tracks[0]={chart:opening}
+  if (s.phase==='town' || (s.phase==='ready' && !ensemble.waiting)) refreshScore()
   select(s.index)
   phase(s.phase)
   if (s.phase==='results' && s.result) s.show(s.result)

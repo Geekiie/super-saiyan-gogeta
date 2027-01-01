@@ -1,3 +1,5 @@
+import { isRecording } from './deferred.js'
+
 // The transport, DOM root and frame loop outlive every playable build.
 const decoder = new TextDecoder('utf-8', { fatal: true })
 const encoder = new TextEncoder()
@@ -19,24 +21,76 @@ export async function digest(bytes) {
   return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('')
 }
 
-export async function stage(current, manifest, getFile) {
+async function verified(getFile, hash, name) {
+  const data = await getFile(hash, name)
+  if (await digest(data) !== hash) throw Error(`Checksum mismatch for ${name}`)
+  return decoder.decode(data)
+}
+
+function load(slot, getFile, hash, name) {
+  return slot.promise ??= verified(getFile, hash, name).catch(error => {
+    delete slot.promise
+    throw error
+  })
+}
+
+// Keep the active area's banks and recent songs warm across code patches.
+// Each slot belongs only to builds still using that hash. Never evict an
+// in-flight request, even if the player moves rapidly between areas.
+let access = 0
+function retain(deferred, slot) {
+  slot.used = ++access
+  let oldest, count = 0
+  for (const item of deferred.values()) {
+    if (!item.used) continue
+    count++
+    if (!oldest || item.used < oldest.used) oldest = item
+  }
+  if (count > 4) {
+    delete oldest.promise
+    delete oldest.used
+  }
+}
+
+// Capture this build only. Old worlds can finish loading after an install
+// without looking up a path in a newer manifest or retaining prior builds.
+function reader({ manifest, sources, deferred }, getFile) {
+  return async name => {
+    if (typeof name !== 'string' || !Object.hasOwn(manifest.files, name)) throw Error('Unknown game file')
+    if (Object.hasOwn(sources, name)) return sources[name]
+    const hash = manifest.files[name]
+    const slot = deferred.get(hash)
+    const text = await load(slot, getFile, hash, name)
+    retain(deferred, slot)
+    return text
+  }
+}
+
+export async function stage(current, manifest, getFile, initial) {
   checkManifest(manifest)
   const { sources, modules } = current || {}
-  const next = { manifest, sources: {}, modules: {} }
-  const available = new Map(Object.entries(current?.manifest.files ?? {}).map(([k,h]) => [h, sources[k]]))
+  const next = { manifest, sources: {}, modules: {}, deferred: new Map() }
+  const available = new Map(Object.entries(sources ?? {}).map(([name,text]) => [current.manifest.files[name], text]))
   const pending = new Map()
+  const eager = initial ? (_, name) => {
+    if (typeof initial.sources[name] !== 'string') throw Error(`Missing game file: ${name}`)
+    return encoder.encode(initial.sources[name])
+  } : getFile
   await Promise.all(Object.entries(manifest.files).map(async ([name, hash]) => {
-    if (!available.has(hash) && !pending.has(hash)) {
-      pending.set(hash, (async () => {
-        const data = await getFile(hash, name)
-        if (await digest(data) !== hash) throw Error(`Checksum mismatch for ${name}`)
-        return decoder.decode(data)
-      })())
+    const unchanged = current?.manifest.files[name] === hash
+    const slot = pending.get(hash) ?? current?.deferred?.get(hash) ?? {}
+    pending.set(hash, slot)
+    // An edit or addition always goes through verification before commit.
+    // Unchanged recordings share at most one request across live updates.
+    const omitted = !current && initial?.dev && !Object.hasOwn(initial.sources, name)
+    if (isRecording(name) && !available.has(hash) && (omitted || unchanged && current.deferred?.has(hash))) {
+      next.deferred.set(hash, slot)
+      return
     }
-    const source = available.get(hash) ?? await pending.get(hash)
+    const source = available.get(hash) ?? await load(slot, eager, hash, name)
     next.sources[name] = source
     if (name.endsWith('.js')) {
-      if (current?.manifest.files[name] === hash) {
+      if (unchanged) {
         next.modules[name] = modules[name]
       } else {
         const url = URL.createObjectURL(new Blob([source, `\n//# sourceURL=gogeta/${name}`], {type: 'text/javascript'}))
@@ -45,6 +99,7 @@ export async function stage(current, manifest, getFile) {
       }
     }
   }))
+  next.readSource = reader(next, getFile)
   return next
 }
 
@@ -112,11 +167,11 @@ export function createUpdater({ embedded, install, refresh, toast }) {
       try {
         const cache = await readCache()
         if (cache.manifest && cache.manifest.builtAt > embedded.manifest.builtAt) {
-          commit(await stage(null, cache.manifest, (_, name) => encoder.encode(cache[name])))
+          commit(await stage(null, cache.manifest, getFile, { sources: cache }))
         }
       } catch (error) { console.warn('Using bundled game', error) }
     }
-    if (!live) commit(await stage(null, embedded.manifest, (_, name) => encoder.encode(embedded.sources[name])))
+    if (!live) commit(await stage(null, embedded.manifest, getFile, embedded))
     refresh()
     setInterval(() => check(), dev ? 1000 : 8000)
     window.addEventListener('focus', () => check())
@@ -129,6 +184,10 @@ export function createUpdater({ embedded, install, refresh, toast }) {
     })
     if (!response.ok) throw Error(`Update server returned ${response.status}`)
     return response
+  }
+
+  async function getFile(hash) {
+    return (await get('files/' + hash)).arrayBuffer()
   }
 
   async function check(manual = false) {
@@ -163,7 +222,7 @@ export function createUpdater({ embedded, install, refresh, toast }) {
     state.applying = true
     refresh()
     try {
-      const build = await stage(live, state.pending, async hash => (await get('files/' + hash)).arrayBuffer())
+      const build = await stage(live, state.pending, getFile)
       commit(build)
       if (!dev) {
         try { await saveCache(live) }

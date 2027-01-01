@@ -101,14 +101,16 @@ function install(build, previous) {
   const sceneFiles = ['runtime.js','world.js','movement.js','players.js']
   const uiFiles = ['ui.js','logo.js']
   // Additional shared modules and assets may be consumed by either view.
-  const keys = new Set([...Object.keys(sources), ...Object.keys(previous?.sources ?? {})])
+  const files = build.manifest.files, before = previous?.manifest.files ?? {}
+  const keys = new Set([...Object.keys(files), ...Object.keys(before)])
   const sharedChanged = [...keys].some(key => key !== 'ui.css' &&
-    !sceneFiles.includes(key) && !uiFiles.includes(key) && sources[key] !== previous?.sources[key])
+    !sceneFiles.includes(key) && !uiFiles.includes(key) && files[key] !== before[key])
   const sceneChanged = sharedChanged || sceneFiles.some(changed)
   const uiChanged = sharedChanged || uiFiles.some(changed)
   let nextRuntime, nextUI
   const element = document.createElement('div')
-  const ctx = { ...shared, renderer, modules, sources, localRooms:!!local }
+  const ctx = { ...shared, renderer, modules, sources, readSource:build.readSource,
+    sourceVersion:name=>files[name], localRooms:!!local }
   try {
     if (sceneChanged) {
       nextRuntime = modules['runtime.js'].createRuntime(ctx)
