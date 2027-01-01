@@ -403,8 +403,10 @@ function conversation(id,s) {
   }
   if (id==='latch') return {
     hello:()=>page('The fare board has been polished smooth by thumbs. At the bottom, a shallow slot the shape of half a coin.',
-      opt('trace',s.fare?'Fit the brass. Take a rubbing.':'Take a rubbing with chalk.','line',{fareboard:true}),go),
-    line:()=>page('The last stroke is barely there. “Twenty-four. Tavi, line boy, age ten. Paid in salt.” The next page bears a hoofprint.',go)
+      opt('trace',s.fare?'Fit the brass. Take a rubbing.':'Take a rubbing with chalk.','line',{fareboard:true}),
+      opt('salt','Take the salt road to Latch.',null,null,['latch']),go),
+    line:()=>page('The last stroke is barely there. “Twenty-four. Tavi, line boy, age ten. Paid in salt.” The next page bears a hoofprint.',
+      opt('salt','Take the salt road to Latch.',null,null,['latch']),go)
   }
   if (id==='board') return {
     hello:()=>page(s.paid?'The first watch bill hangs from a nail. Tavi has signed the top line. A space beside it is just the width of your seal.':

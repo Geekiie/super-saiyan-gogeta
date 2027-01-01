@@ -4,7 +4,8 @@
 const {abs,round,floor,min,max,hypot}=Math
 const districts={
   dunlin:{name:'Dunlin',x:-37,z:-27,w:94,h:51,road:'Lower town'},
-  alder:{name:'Alder Run',x:-40,z:-38,w:80,h:73,road:'Kiln road'}
+  alder:{name:'Alder Run',x:-40,z:-38,w:80,h:73,road:'Kiln road'},
+  latch:{name:'Latch',x:-40,z:-32,w:80,h:64,road:'Salt road'}
 }
 const indoor={mill:'mill',tavern:'tavern',resonator:'wick'}
 const scale=4
@@ -52,7 +53,7 @@ export function createSurvey(terrains,{saved,onSave}={}) {
       x=door.x
       z=door.z
     }
-    if(!known(pages,zone))return false
+    if(!known(pages,zone)||!terrains[zone])return false
     const page=pages[zone],u=round(x)-page.x,v=round(z)-page.z
     if(u<0 || u>=page.w || v<0 || v>=page.h) return false
     const index=v*page.w+u
@@ -71,7 +72,7 @@ export function createSurvey(terrains,{saved,onSave}={}) {
     return true
   }
   function read(zone) {
-    if(!known(pages,zone) || !pages[zone].seen)return null
+    if(!known(pages,zone) || !pages[zone].seen || !terrains[zone])return null
     const page=pages[zone]
     const width=page.w*scale,height=page.h*scale
     let x0=width,y0=height,x1=0,y1=0
@@ -84,12 +85,17 @@ export function createSurvey(terrains,{saved,onSave}={}) {
     }
     const landmarks=terrains[zone].landmarks.map(({id,name,x,z})=>({
       id,name:aliases[id]??name,x:X(x),y:Y(z)
-    })).filter(mark=>strokes.some(p=>dist2(p.x-mark.x,p.y-mark.y)<=36*36))
+    })).filter(mark=>{
+      // The far side of the old bridge is visible across water. Wait until
+      // the keeper follows the wet planks to mark the hidden landing.
+      const range=scale*(zone==='latch'&&mark.id==='ledge'?3:9)
+      return strokes.some(p=>dist2(p.x-mark.x,p.y-mark.y)<=range*range)
+    })
     const here=keeper?.zone===zone?{room:keeper.room,x:X(keeper.x),y:Y(keeper.z)}:null
     return {zone,width,height,x0,x1,y0,y1,strokes,landmarks,here,X,Y}
   }
   return {visit,snapshot,read,get current(){return keeper?.zone},
-    get visited(){return sheets.filter(zone=>pages[zone].seen)}}
+    get visited(){return sheets.filter(zone=>pages[zone].seen&&terrains[zone])}}
 }
 const dist2=(x,y)=>x*x+y*y
 
@@ -415,6 +421,135 @@ const signal=[
   '.aiariiiaia',
   '.aaaiiiaaaa']
 
+// Salt road. Keep the water visible through the stilts and leave the
+// hinged steps open. The two roof profiles read even at one paper pixel.
+const stilt=[
+  '.......aa',
+  '......amna',
+  '.....hmlklh',
+  '....hmlkjjlh',
+  '...hmlkkkjjlh',
+  '..hmmkljkkjjlh',
+  '.hmmlkkkjjkkjlh',
+  'hmlklhaaaaaajjlh',
+  'hhhhahzfijzzaahh',
+  '.azfzxffhhxxppa',
+  '.addeeeddcccbba',
+  '.artrtrtaffxppa',
+  '.astuussaxihyoa',
+  '.ajhhhjxaxihpba',
+  'abaddeeddaaaaba',
+  '.aaaaaaaaaaaaaa',
+  '..ab...iZda..ba',
+  '..ab...aWda..ba',
+  '..ha..aXXa...ha',
+  '.MLh..aaa...LhJ']
+const sailHouse=[
+  '..........a',
+  '..........atee',
+  '.....aa...arr',
+  '.....Xb...a',
+  '...hhhhhhhahhh',
+  '..hnnlmllmlkklh',
+  '..hmllkkkjkljkjh',
+  '.hmlmkkjjkkjkjjjh',
+  'hmmlkkjkkjkkjjjjjh',
+  'hhhhhhhhhhhhhhhhhh',
+  '.afeeeeexxxxqqooa',
+  '.affHHfZxaaaxHhpa',
+  '.azfhjfzaustazhpa',
+  '.affZZfzaaiiaxxqa',
+  'aeeeeecdddddcccbba',
+  'aaxaaaxaaaxaaxaaaa',
+  '..ba..ba...ba..ba',
+  '..ba..ba...ba..ba',
+  '.MhaL.ha..Lha.Mha',
+  '...J...J....J...J']
+const lanternLoft=[
+  '........a',
+  '........asttu',
+  '........arsr',
+  '........a',
+  '........a',
+  '.......aha',
+  '......hmlkh',
+  '.....hmlkljh',
+  '....hmlkkjjjh',
+  '...hmmklkkjjjh',
+  '..ahhhhhhhhhhha',
+  '...adzfZafZepha',
+  '...adZffaZZepha',
+  '...adyyxaxyvaha',
+  '.aeeeedddddcccca',
+  '.ayaayayayyayaaa',
+  '..aaaaaaabaaaia',
+  '...aazzaaahhpa',
+  '...azfyaihihpa',
+  '...azfyaahahpa',
+  '..addeeedddccbaa',
+  '...abaaWdda.ba',
+  '...ab.aYXXa.ba',
+  '..ab.aYYYYXa.ba',
+  '..aa.aaaaaaa.aa']
+const netRack=[
+  '..a................a',
+  '..a.......a........a',
+  '.aDaaaaaaadbaaaaaaada',
+  'aeeeddddddaccccccccbba',
+  '..abtyybyyyaaaayyyba',
+  '..abyhahayyyahahayba',
+  '..abhyhyhayhyhyhyhba',
+  '..ab.yhyhyhyhyhyh.ba',
+  '..ab..yhyhyhyhys..ba',
+  '..ab...rchyhyhr...ba',
+  '..ab.....hrur.....ba',
+  '.aaba............aaba']
+const ferryboat=[
+  '......i',
+  '.....asa',
+  '....auyea',
+  '...ayuZyba',
+  '...aeeedba',
+  '..adcccccba',
+  '..axajjjaba',
+  '..ayeddddba',
+  '..axakkkaba',
+  '..axajjjaba',
+  '..ayeddddba',
+  '..axajjjaba',
+  '..axahhhaba',
+  '..aydcccdba',
+  '...assrtba',
+  '...aattbaa',
+  '....aaaaa',
+  '..NNMJJJJML']
+const dyeRack=[
+  '..a..........a',
+  '..adddddddddda',
+  '..a.uur.ff.refa',
+  '..a.ssrtff.srsa',
+  '..a.srrtey.srra',
+  '..a.rst.ey.r.ra',
+  '..a..t..ey....a',
+  '.aba....y....aba']
+const floats=[
+  '....ab',
+  '..aadeedba',
+  '.aededdddba',
+  '.adaaaaadba',
+  '.abccdcdaba',
+  '..aaissiaa',
+  '....aiia']
+const landing=[
+  '.......a',
+  '.......ae',
+  '.......as',
+  '.......a',
+  '...ymm.ma',
+  '..maaymaa',
+  'aayyyybyba',
+  '.aaaabaaa']
+
 const roofs=[{},{r:'h',s:'k',t:'l',u:'m'},{r:'b',s:'d',t:'e',u:'f'}]
 // Static paper fibre and the speckled wash on the tide flats share one
 // fixed grain so turning a page never rearranges the illustration.
@@ -424,8 +559,125 @@ function grain(x,y) {
   const mixed=Math.imul(value^(value>>>13),0x45d9f3b)
   return (mixed^(mixed>>>16))&255
 }
+
+// One mask for the union of all the piers. A seam at every deck join
+// would look like a barrier on a narrow boardwalk. The same distance
+// field adds a few pale tidal rings to the water around the piles.
+function saltWater(page,terrain) {
+  const {width:w,height:h,X,Y,landmarks}=page
+  const layer=raster(w,h),{art,span,rect,stroke}=layer
+  const seen=id=>landmarks.some(point=>point.id===id)
+  const deck=new Uint8Array(w*h),dist=new Uint8Array(w*h).fill(96)
+  const timber=1,masonry=2,stairs=3,weed=4
+  const trail=seen('ledge')||terrain.decks.some(({x,z,w,d,kind})=>kind==='trail'&&
+    page.strokes.some(p=>abs(p.x-X(x))<=scale*w/2&&abs(p.y-Y(z))<=scale*d/2))
+  for(const {x,z,w:width,d,kind} of terrain.decks){
+    if(kind==='trail'&&!trail)continue
+    const type=kind==='stone'?masonry:kind==='stair'?stairs:kind==='trail'?weed:timber
+    const left=X(x-width/2),right=X(x+width/2)
+    for(let y=Y(z-d/2);y<Y(z+d/2);y++) {
+      deck.fill(type,y*w+left,y*w+right)
+      dist.fill(0,y*w+left,y*w+right)
+    }
+  }
+  // Chamfer the shallows into rounded bands. The sea washes across
+  // the ends of piers, but always meets the same one-pixel quay edge.
+  for(let v=1;v<h;v++)for(let i=v*w+1;i<(v+1)*w-1;i++)
+    dist[i]=min(dist[i],dist[i-w]+3,dist[i-1]+3,dist[i-w-1]+4,dist[i-w+1]+4)
+  for(let v=h-2;v>=0;v--)for(let i=(v+1)*w-2;i>v*w;i--)
+    dist[i]=min(dist[i],dist[i+w]+3,dist[i+1]+3,dist[i+w-1]+4,dist[i+w+1]+4)
+  for(let v=0,i=0;v<h;v++)for(let u=0;u<w;u++,i++) {
+    const n=grain(u,v)
+    if(!deck[i]) {
+      const swell=grain(floor((u+v)/7),v)
+      const depth=dist[i]+min(1,dist[i]/34)*((swell-128)/34+Math.sin(.24*u+.15*v)*4)
+      let key=depth<5?'N':depth<10?'M':depth<17?'L':depth<29?'K':depth>53?'H':'J'
+      if(swell>230&&v%2===0&&n<185)key=depth>32?'K':'M'
+      if(swell>177&&n>246)key=depth>33?'L':'N'
+      if(deck[i-2*w]||deck[i-3*w])key=n>210?'J':'h'
+      if(deck[i-w])key='a'
+      art[i]=color[key]
+      continue
+    }
+    const edge=!deck[i-1]||!deck[i+1]||!deck[i-w]||!deck[i+w]
+    const sun=!deck[i-2]||!deck[i-2*w]
+    const cut=!deck[i+2]||!deck[i+2*w]
+    let key
+    if(deck[i]===stairs)key=['a','p','z','x'][v%4]
+    else if(deck[i]===masonry) {
+      const joint=(u+floor(v/5)*5)%10
+      key=n>230?'y':v%5===0||joint===0?'p':n<26?'v':'q'
+    } else {
+      const plank=floor(v/3)
+      const tint=grain(plank,floor(u/14))
+      key=v%3===0?'V':(u+plank*8)%17===0?'p':n>239?'Y':tint>180?'X':tint>70?'W':'d'
+    }
+    if(deck[i]===weed&&(sun||cut||n>215))key=n>170?'m':n>80?'k':'j'
+    art[i]=color[edge?'a':sun?'z':cut?'b':key]
+  }
+  // A pale caulk line distinguishes the main way from the moorings.
+  const path=raster(w,h)
+  for(const route of terrain.routes)for(let j=1;j<route.length;j++){
+    const [x,z]=route[j-1],[x2,z2]=route[j]
+    path.stroke(X(x),Y(z),X(x2),Y(z2),'z',3)
+  }
+  for(let i=0;i<deck.length;i++){
+    if(path.art[i]&&(deck[i]===timber||deck[i]===masonry)&&art[i]!==color.a){
+      const rim=!path.art[i+w]||!path.art[i+1]||!path.art[i-w]||!path.art[i-1]
+      art[i]=color[rim?'e':grain(i,91)<27?'x':'y']
+    }
+    if(deck[i]&&!deck[i+w]&&(i%w)%14===4) {
+      const x=i%w,y=floor(i/w)
+      rect(x-1,y-2,3,7,'a')
+      span(x-1,y-2,3,'e');rect(x,y,1,3,'c')
+    }
+  }
+  // The old bridge has no accessible deck. Its arches, cracked crown
+  // and reflections distinguish its broken span from a walkable road.
+  if(seen('arch')){
+    const y=Y(-15)
+    for(let i=1;i<terrain.bridge.length;i++){
+      const a=terrain.bridge[i-1],b=terrain.bridge[i]
+      const x=(a+b)*.5,r=X(x)-X(a)
+      for(let j=-r;j<r;j++){
+        const u=X(x)+j
+        const arch=Math.sqrt(1-(j/r)**2)
+        const drop=round(14-(r>=24?13:10)*arch)
+        const depth=drop+2
+        const cornice=j< -4||j>6?-11:-9
+        rect(u,y+cornice,1,1+depth-cornice,'a')
+        span(u,y+cornice+1,1,'z')
+        rect(u,y-8,1,9+drop,'p')
+        for(let k=-6;k<drop-2;k+=3) {
+          const joint=(u+floor(k/3)*4)%8
+          span(u,y+k,1,'o')
+          if(!joint)rect(u,y+k-2,1,2,'o')
+        }
+        span(u,y+drop,1,'b')
+        span(u,y+drop-1,1,j%4===0?'o':'y')
+        span(u,y+drop-2,1,j%4===0?'o':'q')
+        if(grain(u,y)>122)span(u,y-2+floor(drop*.6),1,'q')
+        if((u&3)===0&&depth<12)span(u-1,y+18-depth*.5,3,'K')
+      }
+      for(let j=-r+3;j<r-7;j+=7)span(X(x)+j,y-8,6,'z')
+    }
+    for(const x of terrain.bridge) {
+      const u=X(x)
+      rect(u-2,y-12,5,28,'a');rect(u-1,y-10,3,25,'o')
+      rect(u-1,y-9,1,22,'q')
+      rect(u-3,y-12,7,2,'q');span(u-3,y-12,7,'z')
+      rect(u-3,y+12,7,4,'a');span(u-3,y+12,7,'q')
+      span(u-3,y+16,7,'h');span(u-2,y+18,6,'L')
+    }
+    stroke(X(-2),y-8,X(0),y-4,'a')
+    stroke(X(0),y-4,X(-1),y,'a')
+  }
+  return layer
+}
+
 function washes(page,terrain) {
   const {width:w,height:h,zone,X,Y}=page
+  if(zone==='latch')return saltWater(page,terrain)
   const sheet=districts[zone],town=zone==='dunlin'
   const layer=raster(w,h),{art,span}=layer
   for(let v=0;v<h;v++){
@@ -550,6 +802,22 @@ function flourish(layer,page,terrain) {
     if(seen('causeway'))place(43,5,signal)
     if(seen('tavi')){place(-2.6,10,skiff);place(-2.5,14,skiff)}
     for(const [x,z] of [[-19,20],[2,-3],[19,19]])place(x,z,skiff)
+  }else if(zone==='latch'){
+    const tiles=[{}, {j:'r',k:'s',l:'t',m:'u'}, {j:'b',k:'c',l:'d',m:'e'}, {k:'J',l:'M',m:'N'}]
+    for(const {x,z,d,style} of terrain.houses)place(x,z+d/2,style%2?stilt:sailHouse,tiles[style],x>0)
+    if(seen('gantry'))place(-11,6,netRack)
+    if(seen('loft'))place(23,-10.25,lanternLoft)
+    if(seen('skiff'))place(-19.8,-9,ferryboat)
+    if(seen('finch'))place(-13,-6,floats)
+    if(seen('dyer'))place(9,10,dyeRack)
+    if(seen('ledge')) {
+      for(let j=1;j<terrain.trail.length;j++){
+        const [x,z]=terrain.trail[j-1],[x2,z2]=terrain.trail[j]
+        const steps=max(1,round(hypot(x2-x,z2-z)))
+        for(let i=0;i<steps;i++)layer.span(X(x+(x2-x)*i/steps),Y(z+(z2-z)*i/steps),2,'z')
+      }
+      place(8,-10.5,landing)
+    }
   }else{
     for(const {x,z,type,size} of terrain.trees){
       if(type==='snag'||type==='spoons')continue
@@ -657,15 +925,17 @@ function namePlaces(frame,page,project) {
     dot.style.left=x+'px';dot.style.top=y+'px'
     busy.push({x,y,dx:19,dy:19})
   }
-  const priority=['tavern','mill','tower','ferry','causeway','wick','market','orchard','kiln','seam','sluice','eyrie','spoons','exit']
+  const priority=['tavern','mill','tower','ferry','causeway','wick','market','orchard','kiln','seam','sluice','eyrie','spoons',
+    'exit','skiff','loft','arch','gantry','ledge']
   const order=id=>priority.includes(id)?priority.indexOf(id):priority.length
   // Place the names of larger districts first. At phone sizes the complete
   // field index remains available to assistive technology.
   for(const item of [...landmarks].sort((a,b)=>order(a.id)-order(b.id))){
-    if(pixel<1.3&&['market','dessa','latch','wick','lock','tavi','orchard','eda'].includes(item.id))continue
+    if(pixel<1.3&&['market','dessa','latch','wick','lock','tavi','orchard','eda','dyer','finch'].includes(item.id))continue
     if(pixel<2.5&&landmarks.length>6&&['dessa','tavi','eda'].includes(item.id))continue
+    if(pixel<1.8&&landmarks.length>5&&item.id==='finch')continue
     const anchor=project(item)
-    const step=({ferry:24,market:5,wick:2,lock:4,eda:4})[item.id]??1
+    const step=({ferry:24,market:5,wick:2,lock:4,eda:4,skiff:7,arch:-48,dyer:3,gantry:3,loft:3})[item.id]??1
     const label=document.createElement('span')
     label.textContent=item.name
     available.append(label)
@@ -673,7 +943,7 @@ function namePlaces(frame,page,project) {
     let placed=false
     for(const rise of [0,1,-1]) {
       const x=clamp(anchor.x,dx+10,width-dx-10)
-      const y=anchor.y+step*pixel+dy+4+rise*(dy*2+6)
+      const y=anchor.y+step*pixel+(step<0?-1:1)*(dy+4)+rise*(dy*2+6)
       if(y-dy<8||y+dy>height-8||x-dx<8)continue
       if(busy.some(box=>abs(box.x-x)<box.dx+dx+5&&abs(box.y-y)<box.dy+dy+4))continue
       busy.push({x,y,dx,dy})
@@ -714,7 +984,8 @@ function rose(canvas){
 export function createFolio(ctx,container,options) {
   const terrains={
     dunlin:ctx.modules['haven/dunlin.js'].createDunlinTerrain(),
-    alder:ctx.modules['haven/alder.js'].createAlderTerrain()
+    alder:ctx.modules['haven/alder.js'].createAlderTerrain(),
+    latch:ctx.modules['haven/latchSurvey.js']?.createLatchTerrain()
   }
   const survey=createSurvey(terrains,options)
   const style=document.createElement('style'),book=document.createElement('dialog')
@@ -781,6 +1052,7 @@ export function createFolio(ctx,container,options) {
     location.classList.toggle('rf-here',!!page.here)
     canvas.setAttribute('aria-label',[name,location.textContent,...places].join('. '))
     for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.sheet===zone))
+    if(tabs.contains(document.activeElement))tabs.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
     render()
   }
   function open(zone){
@@ -816,7 +1088,6 @@ export function createFolio(ctx,container,options) {
     if(pages.length<2)return
     const i=pages.indexOf(page.zone)
     show(pages[(i+dir+pages.length)%pages.length])
-    if(tabs.contains(document.activeElement))find('[aria-pressed="true"]').focus({preventScroll:true})
   }
   function pad(buttons,prev,dir){
     if(!book.open)return

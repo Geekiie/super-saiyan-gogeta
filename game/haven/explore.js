@@ -30,13 +30,23 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     bells.play('shipbell',{rate:[0,.68,1,1.4][n],gain:.64*settings.effects})
   }})
   let wood=openWood()
-  const current=()=>journey.zone==='alder'?wood:town
-  const both=fn=>[current(),current()===town?wood:town].flatMap(c=>c[fn]())
+  const port=mod('latchQuest')
+  let knockAt=-Infinity
+  const openCoast=()=>port.createLatchQuest({...chapter('latch'),onAction(action){
+    if(action==='skiff')return goto('dunlin',{x:12,z:13,yaw:Math.PI})
+    if(action!=='thimble')return
+    // Use the output clock for the three brass studs and the water rings.
+    knockAt=performance.now()+85
+    for(const delay of [0,220,920])bells.play('copper',{at:knockAt+delay,rate:.68,gain:.64*settings.effects})
+  }})
+  let coast=openCoast()
+  const current=()=>journey.zone==='alder'?wood:journey.zone==='latch'?coast:town
+  const chapters=fn=>[current(),...[town,wood,coast].filter(c=>c!==current())].flatMap(c=>c[fn]())
   const story={
     get dialogue(){return current().dialogue},
     get objective(){return current().objective},
     choose:id=>current().choose(id),talk:id=>current().talk(id),close:()=>current().close(),
-    journal:()=>both('journal'),inventory:()=>both('inventory')
+    journal:()=>chapters('journal'),inventory:()=>chapters('inventory')
   }
   const stages=new Map(),keys=new Set()
   const openFolio=()=>mod('folio')?.createFolio?.(ctx,root,chapter('map'))
@@ -60,6 +70,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
       folio?.dispose()
       folio=openFolio()
       wood=openWood()
+      coast=openCoast()
+      knockAt=-Infinity
       signalAt=-Infinity
       if(journey.zone==='resonator' && !town.snapshot().solved)goto('dunlin',journey.outside)
     }
@@ -82,7 +94,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (!stages.has(zone)) {
       const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
         mod('alder').createAlder(ctx):zone==='resonator'?mod('resonator').createResonator(ctx):
-        mod('interiors').createInterior(ctx,zone)
+        zone==='latch'?mod('latch').createLatch(ctx):mod('interiors').createInterior(ctx,zone)
       const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
       if (zone==='dunlin') duellists=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
       stages.set(zone,{stage,people})
@@ -91,6 +103,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     travel=mod('dunlinTravel').createTravel(stage,{spawn:pos})
     journey.zone=zone
     if(zone==='alder')kilns??=ctx.sfx.bank('alder')
+    knockAt=-Infinity
+    if(zone==='latch')bells??=ctx.sfx.bank('haven')
     journey.pos=travel.player
     lastPacket=-Infinity
   }
@@ -232,10 +246,10 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   }
   function sound(player,sky,dt,playing) {
     const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
-    const wild=journey.zone==='alder',outdoors=journey.zone==='dunlin'||wild
+    const wild=journey.zone==='alder',port=journey.zone==='latch',outdoors=journey.zone==='dunlin'||wild||port
     music.loop('theme','canal',{gain:playing||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
-    const bank=wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
+    const bank=port?.65+.35*clamp(-player.z/10):wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
     foley.loop('canal','surf2',{gain:gain*(.05+.28*bank),rate:.86,pan:-Math.sign(player.x)*.25})
     foley.loop('birds','birds',{gain:outdoors?gain*sky.daylight*(1-sky.rain)*.21:0,rate:.84,fade:1})
     if (sky.rain>0 && outdoors) rain??=ctx.sfx.bank('night')
@@ -243,7 +257,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     pace+=player.speed*dt/(.83+.345*clamp((player.speed-3)/2.4))
     if (pace>=1) {
       pace%=1
-      const wood=!outdoors||player.z>=12.55
+      const wood=port?stage.decks.some(d=>d.kind!=='stone'&&player.x>=d.x0&&player.x<d.x1&&player.z>=d.z0&&player.z<d.z1):
+        !outdoors||player.z>=12.55
       foley.play('step'+(step++%4),{gain:gain*.2,pan:step%2?.055:-.055,rate:(wood?.76:.92)+.04*(step%3)})
     }
   }
@@ -270,6 +285,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     send(player)
     const seconds=ensemble.worldTime/1000
     const sky=weather(seconds)
+    const tide=journey.zone==='latch'?port.tideAt(seconds):null
+    if(tide!==null)coast.updateTide(tide)
     const npcs=current().npcs(stage,seconds,player)
     near=shown?nearby(npcs):null
     const {reduceMotion,reduceFlashes}=settings
@@ -281,7 +298,8 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (spectator && near?.id==='causeway') near=null
     const acting=playing||spectator
     const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
-      signal:performance.now()-signalAt<650?signal:0,signalAt}:null
+      signal:performance.now()-signalAt<650?signal:0,signalAt}:tide!==null?
+      {tide,knockAge:(performance.now()-knockAt)/1000,...coast.visual()}:null
     const lesson=playing&&view.lesson
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
       resonance:echo.frame(dt)})
@@ -319,6 +337,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),
     interrupt:echo.interrupt,
     enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},
+    enterLatch:()=>{journey.outside={...travel.player,yaw:0};goto('latch')},
     get pans(){return stage.practice},walkToPans,
     walkToHart,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
 }

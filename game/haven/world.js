@@ -152,6 +152,7 @@ export function createHaven(ctx) {
     if (!current() || s.phase!=='town') return
     if (action==='outfit')return dress()
     if (action==='alder') return explore.enterAlder()
+    if (action==='latch') return explore.enterLatch()
     if (action==='resonator') return explore.enterVault()
     if (action==='watch') {
       const token=s.request={}

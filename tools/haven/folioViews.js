@@ -7,7 +7,7 @@ import {chromium} from 'playwright'
 const dir='output/playwright/haven/folio'
 await mkdir(dir,{recursive:true})
 const programs={}
-for(const name of ['haven.css','village.css','folio.css','dunlin.js','alder.js','folio.js']){
+for(const name of ['haven.css','village.css','folio.css','dunlin.js','alder.js','latchSurvey.js','folio.js']){
   programs['haven/'+name]=await readFile('game/haven/'+name,'utf8')
 }
 const browser=await chromium.launch({headless:true})
@@ -26,6 +26,7 @@ try {
       URL.revokeObjectURL(path)
     }
     const ctx={modules,sources,state:{settings:{haven:{reduceMotion:true}}}}
+    window.latch=modules['haven/latchSurvey.js'].createLatchTerrain()
     window.folio=modules['haven/folio.js'].createFolio(ctx,document.querySelector('.rh-root'),{
       onSave(snapshot){window.lastSave=snapshot}
     })
@@ -99,6 +100,56 @@ try {
   await capture('short')
   await page.evaluate(()=>folio.pad({1:true},{},0))
   assert(!await page.evaluate(()=>folio.isOpen))
+  await page.setViewportSize({width:1440,height:900})
+  await page.evaluate(()=>{
+    folio.visit('latch',latch.spawn.x,latch.spawn.z)
+    folio.open('latch')
+  })
+  assert.equal(await heading.innerText(),'Latch')
+  assert.equal(await page.locator('.rf-sheets button').count(),3)
+  assert.match(await page.locator('.rf-image').getAttribute('aria-label'),/Dunlin/)
+  await capture('salt-road')
+  await page.evaluate(()=>{
+    folio.close()
+    for(const line of latch.routes)for(let j=1;j<line.length;j++) {
+      const [x,z]=line[j-1],[u,v]=line[j]
+      const n=Math.ceil(Math.hypot(u-x,v-z))
+      for(let i=0;i<=n;i++) {
+        const a=x+(u-x)*i/n,b=z+(v-z)*i/n
+        if(latch.walkable(a,b))folio.visit('latch',a,b)
+      }
+    }
+    folio.visit('latch',0,-6)
+    folio.open('latch')
+  })
+  assert.doesNotMatch(await page.locator('.rf-image').getAttribute('aria-label'),/Hidden ledge/)
+  await capture('salt-piers')
+  await page.evaluate(()=>{
+    folio.close()
+    for(const [x,z] of latch.trail)folio.visit('latch',x,z)
+    folio.visit('latch',2,8)
+    folio.open('latch')
+  })
+  assert.match(await page.locator('.rf-image').getAttribute('aria-label'),/Hidden ledge/)
+  await capture('latch')
+  await page.keyboard.press('l')
+  await capture('latch-art')
+  await page.keyboard.press('l')
+  await page.getByRole('button',{name:'Latch',exact:true}).click()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await heading.innerText(),'Dunlin')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.sheet),'dunlin')
+  await page.evaluate(()=>folio.pad({4:true},{},0))
+  assert.equal(await heading.innerText(),'Latch')
+  await page.keyboard.press('Home')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.sheet),'dunlin')
+  await page.keyboard.press('End')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.sheet),'latch')
+  for(const [width,height] of [[390,844],[320,640],[844,390],[720,500],[1024,768]]){
+    await page.setViewportSize({width,height})
+    await capture('latch-'+width)
+  }
+  await page.keyboard.press('Escape')
   await page.evaluate(()=>{folio.open('alder');folio.dispose()})
   assert.equal(await page.locator('.rh-folio').count(),0)
   assert.deepEqual(errors,[])
