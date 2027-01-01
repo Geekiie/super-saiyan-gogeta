@@ -1,24 +1,12 @@
 import { chart as song } from '../game/haven/bellhart.js'
-import { arrange, weapons, algorithmVersion } from '../game/haven/quantum.js'
+import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
 
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
 const key = slot => 'haven-inputs-' + slot
 const cache = new Map()
 
-// A descriptor, never client-provided notes, selects a chart. Both
-// arrangements belong to the same recording and musical timeline.
-export function selection(chart) {
-  if (!chart || ['id','version','keys','duration'].some(k => chart[k] !== song[k]) ||
-      chart.local || chart.modifiers != null) return
-  const { weapon = song.weapon, seed = null, algorithmVersion: algorithm = null } = chart
-  if (seed === null) {
-    if (weapon !== song.weapon || algorithm !== null) return
-  } else if (!weapons.includes(weapon) || !integer(seed, 0, 0xffffffff) || algorithm !== algorithmVersion) {
-    return
-  }
-  return { weapon, seed }
-}
+export { selection } from '../game/haven/catalog.js'
 
 export function scoreFor({ weapon, seed }) {
   if (seed === null) return song

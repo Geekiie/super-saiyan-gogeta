@@ -49,6 +49,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   }
   const stages=new Map(),keys=new Set()
   const folio=mod('folio')?.createFolio?.(ctx,root,chapter('map'))
+  const echo=mod('echo').createEcho(ctx,root,town.answer)
   const camera=mod('fieldCamera')
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
   let duellists,route,returnAge=99,canWatch=false
@@ -65,12 +66,14 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   function shortcut(){onAction(canWatch?'watch':'return')}
   const release=()=>{keys.clear();padX=padY=0;run=false}
   function goto(zone,pos) {
+    echo.close()
     release()
     hud.close()
     near=null
     if (!stages.has(zone)) {
       const stage=zone==='dunlin'?mod('dunlin').createDunlin(ctx):zone==='alder'?
-        mod('alder').createAlder(ctx):mod('interiors').createInterior(ctx,zone)
+        mod('alder').createAlder(ctx):zone==='resonator'?mod('resonator').createResonator(ctx):
+        mod('interiors').createInterior(ctx,zone)
       const people=mod('dunlinPeople').createPeople(ctx,stage.scene,stage.camera)
       if (zone==='dunlin') duellists=mod('duellists').createDuellists(ctx,stage.scene,stage.camera)
       stages.set(zone,{stage,people})
@@ -115,6 +118,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (flag===shown) return
     shown=flag
     if (!flag && folio?.isOpen) folio.close()
+    if (!flag) echo.close()
     hud.visible(flag)
     release()
     if (!flag) near=null
@@ -149,6 +153,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     if (!shown || state.paused || hud.modal || !near) return
     release()
     if (near.id==='exit') return goto('dunlin',journey.outside)
+    if (near.id==='bells') return echo.open()
     if (doors.has(near.id)) {
       journey.outside={...travel.player,yaw:0}
       return goto(near.id)
@@ -168,6 +173,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     hud.drawDialog()
   }
   function keyEvent(e) {
+    if (echo.isOpen) return echo.key(e)
     const code=e.code,down=e.type==='keydown'
     if (!down) {keys.delete(code);return}
     if (code==='Escape'&&!hud.modal) return false
@@ -195,6 +201,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     return true
   }
   function pad(b,prev,dir,x,y) {
+    if (echo.isOpen) return echo.pad(b,prev)
     if (folio?.isOpen) return folio.pad(b,prev,dir)
     const fresh=i=>b[i]&&!prev[i]
     if (fresh(2)&&(!hud.modal||hud.reading)) return openMap()
@@ -213,7 +220,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   function sound(player,sky,dt,playing) {
     const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
     const wild=journey.zone==='alder',outdoors=journey.zone==='dunlin'||wild
-    music.loop('theme','canal',{gain:playing||wild?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    music.loop('theme','canal',{gain:playing||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
     const bank=wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
     foley.loop('canal','surf2',{gain:gain*(.05+.28*bank),rate:.86,pan:-Math.sign(player.x)*.25})
@@ -228,7 +235,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     }
   }
   function frame(dt,t,view,watching) {
-    if (state.paused) release()
+    if (state.paused) {release();echo.interrupt()}
     const playing=['intro','playing','results'].includes(view.phase)
     const move=(a,b)=>Number(keys.has(a)||keys.has(b))
     let auto=null
@@ -239,7 +246,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
         route=null
       } else view.distance=Math.ceil(route.path.distance)
     }
-    const player=travel.step(dt,auto??(!shown||state.paused||hud.modal||folio?.isOpen||view.blocked?{}:{
+    const player=travel.step(dt,auto??(!shown||state.paused||hud.modal||folio?.isOpen||echo.isOpen||view.blocked?{}:{
       right:padX+move('KeyD','ArrowRight')-move('KeyA','ArrowLeft'),
       down:padY+move('KeyS','ArrowDown')-move('KeyW','ArrowUp'),
       run:run||!!move('ShiftLeft','ShiftRight')}))
@@ -263,12 +270,13 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     const bell=journey.zone==='alder'?{siphon:wood.siphon,order:wood.order,served:wood.served,
       signal:performance.now()-signalAt<650?signal:0,signalAt}:null
     const lesson=playing&&view.lesson
-    stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake})
+    stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.shake,
+      resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
     people.update(dt,t,{...cast,
       partner:spectator||view.peer?null:partner,reduceMotion,ground:stage.ground,
       visitorFade:playing && partner && partner.z>=5.9 && Math.abs(partner.x-43)<3.85?.7:0,
-      ...(!doors.has(journey.zone)?sky:{})})
+      ...(!doors.has(journey.zone)&&journey.zone!=='resonator'?sky:{})})
     duellists.update(view.paused||spectator?.paused?0:dt,t,{...view,origin:camera.mark,
       phase:spectator?'watching':view.phase,visible:journey.zone==='dunlin'&&(acting||player.x>=23),
       weapon:spectator?.weapon??view.weapon,idle:!acting,spectating:!!spectator,
@@ -289,10 +297,13 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     foley?.dispose()
     rain?.dispose()
     folio?.dispose()
+    echo.dispose()
     hud.dispose()
   }
   return {show,receive,key:keyEvent,pad,release,frame,dispose,encounter:town.encounter,actors:duellists,
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:town.nextLesson,
+    interrupt:echo.interrupt,
+    enterVault:()=>{journey.outside={...travel.player,yaw:0};goto('resonator')},
     get pans(){return stage.practice},walkToPans,
     walkToHart,cancelWalk,enterAlder:()=>{journey.outside={...travel.player,yaw:0};goto('alder')}}
 }

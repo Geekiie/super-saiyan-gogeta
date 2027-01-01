@@ -3,7 +3,7 @@ const compass=`<svg viewBox="0 0 60 60" aria-hidden="true" fill="none" stroke="c
   <path d="M30 1V13M1 30H13M30 59V47M59 30H47M17 43L26 26L43 17L34 34Z"/><path fill="currentColor" d="M43 17L34 34L26 26Z"/></svg>`
 const paper=`<svg viewBox="0 0 32 30" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.6">
   <path d="M16 7C13 4 6 4 2 5V24Q12 22 16 26Q20 22 30 24V5C26 4 19 4 16 7V26M6 10L12 11M6 14L12 15M6 18L12 19M24 4V14L22 12L20 14V6"/></svg>`
-const names={tavern:'The Knotted Oar',mill:'Saffron Mill',dunlin:'Dunlin',alder:'Alder Run'}
+const names={tavern:'The Knotted Oar',mill:'Saffron Mill',dunlin:'Dunlin',alder:'Alder Run',resonator:'The sounding vault'}
 function text(el,value) {if (el.textContent!==value) el.textContent=value}
 function element(tag,value) {
   const el=document.createElement(tag)
@@ -99,7 +99,8 @@ export function createDunlinHud(ctx,root,story,actions) {
     text(district,(zone==='dunlin'?'Floor 01':'Dunlin')+'  ·  '+watch)
     text(go,invited?'Duet invitation ↗':canWatch?'Walk to watch ↗':'The Bellhart ↗')
     go.classList.toggle('rh-invite',invited)
-    text(guide,watching?'Your partner is dueling on the east causeway.':story.objective)
+    text(guide,zone==='resonator'?'Listen at the brass bench. The four bells carry a message.':
+      watching?'Your partner is dueling on the east causeway.':story.objective)
     text(hint,pad?'A':'E')
     text(journalKey,pad?'Y':'J')
     text(mapKey,pad?'X':'M')

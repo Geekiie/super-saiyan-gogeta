@@ -59,11 +59,21 @@ export function createMixer({state,sources}) {
       }
       return voice
     }
-    function play(name,{gain=1,rate=1,pan=0,delay=0}={}) {
+    // 'at' is a DOMHighResTimeStamp on the same timeline as keyboard events.
+    // Convert once per scheduled cue, including the compressor lookahead.
+    function play(name,{gain=1,rate=1,pan=0,delay=0,at}={}) {
       if(done || !ctx || closed || isMuted() || gain<=0)return
       const clip=data?.[name]
       if(!clip)return
-      const when=ctx.currentTime+delay
+      let when=ctx.currentTime+delay
+      if (Number.isFinite(at)) {
+        const clock=ctx.getOutputTimestamp?.()
+        const now=performance.now()
+        const output=clock?.contextTime>0 && Math.abs(now-clock.performanceTime)<180
+          ? clock.contextTime+(at-clock.performanceTime)/1000
+          : ctx.currentTime+(at-now)/1000-(ctx.baseLatency||0)-(ctx.outputLatency||0)
+        when=Math.max(ctx.currentTime,output-.006)
+      }
       function start(buf) {
         if(!buf || done || closed || isMuted() || voices.size>=32 || ctx.currentTime>when+.22)return
         const {src,amp,stereo}=route(buf,false)

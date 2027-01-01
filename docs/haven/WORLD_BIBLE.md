@@ -46,7 +46,11 @@ Follow the paper boats inland from the fish steps. They gather where the grate c
 | Sounding tower and shuttered lock | Orro knows to read the names under the bridge in the water. Kettle, the spaniel, hears a wheel through the stone. After the chain breaks, flour dusts the dog’s nose. |
 | Latch road and Saffron Mill | A chalk rubbing of the fare board identifies the last passenger, with or without the brass. Mile, the mill hand, knows from an old survey how two wheels can lift a boat. Latch itself is farther along the road. |
 | Ferry landing and Reedwake Causeway | Inga remembers a white hart taking salt from a boy’s hand. Cross the low bridge and follow the road east. The fight takes place on that same stretch of paving. Keep the time of day and weather continuous. Dusk is the hour of the old sailing in the story. Keepers can meet the hart at any hour. |
-| Wick End and Halfpenny orchard | Two damp spoon handles point toward the buried intake from opposite banks. Perrin can trace it under the moss and gives the keeper a whistling spoon. The kiln road at Wick End leads to a second, separate mystery. |
+| Wick End and Halfpenny orchard | Two damp spoon handles point toward the buried intake from opposite banks. Perrin can trace it under the moss and gives the keeper a whistling spoon. Hang it in the draught at the alder to find a stair down to the sounding vault. The kiln road at Wick End leads to a second, separate mystery. |
+
+### The sounding vault
+
+Perrin remembers two lunches going down the intake stair with one apprentice. At the foot of the stair an inlaid spoon points across the hearing floor. Four bronze bells rise out of the aqueduct. A keeper who gives back the first call hears a voice remark that the keeper’s end sounds louder. The wheel turns a quarter turn. The answering station on the other bank has been listening all this time.
 
 ### The first watch
 

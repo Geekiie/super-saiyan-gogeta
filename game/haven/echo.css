@@ -1,0 +1,45 @@
+.rh-echo {position:fixed;inset:0;pointer-events:none;background:linear-gradient(#061322c9,transparent 22%,transparent 52%,#09121cbd 100%);font-size:clamp(14px,min(1.22vw,2vh),26px)}
+.rh-echo .re-top,.rh-echo .re-head,.rh-echo .re-score{display:flex;justify-content:space-between;align-items:center}
+.rh-echo .re-top {position:absolute;top:4vh;left:4vw;right:4vw;text-shadow:0 1px 5px #031528}
+.rh-echo .re-top small {text-transform:uppercase;font-weight:700;letter-spacing:.16em;color:#ffda91}
+.rh-echo h2 {margin:.18em 0;font:normal 1.8em Georgia;color:#fff3d1}
+.rh-echo button{color:#e6d0a3;letter-spacing:.04em;font-size:1em;font-weight:600;cursor:pointer;padding:.45em .94em;background:#071930dc;border:1px solid #d0b2758a}
+.rh-echo button:hover,.rh-echo button[aria-pressed=true]{background:#203952}
+.rh-echo #rh-listen {background:#f0d99e;color:#112333}
+.rh-echo .re-top kbd{font:inherit;color:#bad1da;margin-left:.5em}
+.rh-echo .re-floor {position:absolute;bottom:4.5%;left:50%;transform:translateX(-50%);width:min(89vw,45em);text-align:center;padding:1.1em 1.6em .9em;background:linear-gradient(100deg,#061c2bee,#113444ed 50%,#061c2bee);border-block:1px solid #dcb477;box-shadow:0 8px 28px #060d17a8}
+.rh-echo strong {font:normal 1.46em Georgia;color:#ffe9b4}
+.rh-echo .re-head {display:grid;grid-template-columns:7.5em 1fr 7.5em;gap:.6em}
+.rh-echo .re-head button {padding-inline:.35em;white-space:nowrap}
+.rh-echo:is([data-phase=listen],[data-phase=count],[data-phase=answer]) .re-head button{visibility:hidden;pointer-events:none}
+.rh-echo .re-score {margin:.95em auto .65em;justify-content:center;gap:.4em}
+.rh-echo .re-score div {flex:1;max-width:7em;display:flex;align-items:center;justify-content:center;gap:2px}
+.rh-echo .re-score span {position:relative;flex:1;padding:.32em 0 .42em;color:#acc6c8;background:#081724;border-bottom:2px solid #6c8d8e}
+.rh-echo .re-score small{position:absolute;right:.3em;top:.05em}
+.rh-echo .re-score:has(span+span) small{display:block;position:static;height:1.1em}
+.rh-echo .re-score:has(span+span) b{font-size:1em}
+.rh-echo .re-score b{font:700 1.38em Georgia}
+.rh-echo .re-score .cue{background:#ffda88;color:#111d28;border-color:#ffedce}
+.rh-echo .re-score .now{background:#80e6fb;color:#071930;border-color:white}
+.rh-echo .re-score .hit {border-color:#a3eab5;color:#c5ffda;background:#174345}
+.rh-echo .re-score .miss{border-color:#ed8071;color:#ffc6a1;background:#592b33}
+.rh-echo p {color:#d1e1e2;font-size:1em;margin:0;line-height:1.32}
+body:has(.rh-echo:not([hidden])) :is(.rh-town,#update.in-game){visibility:hidden}
+@media(max-height:630px),(max-width:690px) {
+ .rh-echo .re-floor{bottom:2%;padding:.65em;width:95vw}
+ .rh-echo .re-score{margin:.45em 0}
+ .rh-echo strong{font-size:1.12em}
+ .rh-echo h2 {font-size:1.3em}
+ .rh-echo button{padding:.4em}
+ .rh-echo .re-head {grid-template-columns:6em 1fr 6em}
+ .rh-echo .re-head button {font-size:.88em}
+}
+@media(max-width:560px) {
+ .rh-echo .re-score{gap:3px}
+ .rh-echo .re-score b{font-size:1em}
+ .rh-echo .re-score small{display:block;position:static;height:1.15em}
+ .rh-echo .re-score div {max-width:none}
+ .rh-echo .re-score:has(span+span) div:has(span+span) {flex:1.75}
+ .rh-echo .re-score:has(span+span) b{font-size:.82em}
+ .rh-echo .re-top small{font-size:.6em}
+}

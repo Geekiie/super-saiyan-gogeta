@@ -3,11 +3,12 @@
 export function createHaven(ctx) {
   const {state,modules,sources}=ctx
   const mod=name=>modules['haven/'+name+'.js']
+  const opening=mod('catalog').campaignChart(modules)
   if (!state.settings.haven || typeof state.settings.haven!=='object' || Array.isArray(state.settings.haven))
     state.settings.haven=mod('settings').defaults()
   const settings=state.settings.haven
   const session=state.havenSession ??= {
-    tracks:[{chart:mod('bellhart').chart}], index:0, phase:'town',
+    tracks:[{chart:opening}], index:0, phase:'town',
     audio:mod('transport').createTransport(), pressed:new Set(), holds:new Map(),
     owner:null, frozen:false, selecting:false, weapon:'longsword'
   }
@@ -107,6 +108,7 @@ export function createHaven(ctx) {
   function journeyAction(action,{phrase=0}={}) {
     if (!current() || s.phase!=='town') return
     if (action==='alder') return explore.enterAlder()
+    if (action==='resonator') return explore.enterVault()
     if (action==='watch') {
       const token=s.request={}
       s.selecting=true
@@ -176,7 +178,7 @@ export function createHaven(ctx) {
     clear()
     phase('ready')
     s.plan=s.judge=s.result=s.verdict=null
-    s.tracks[0]={chart:mod('bellhart').chart}
+    s.tracks[0]={chart:opening}
     select(s.index)
   }
   function begin() {
@@ -276,7 +278,8 @@ export function createHaven(ctx) {
     const beginAt=at??performance.now()+Math.max(settings.approach+1200,2850)
     s.preRoll=beginAt-performance.now()
     audio.play(beginAt-pickup,from-pickup)
-    observer.start(plan)
+    const publicChart=!plan.duet&&mod('catalog').campaignPlan(plan,undefined,modules)
+    observer.start(publicChart?{weapon:publicChart.weapon}:null)
     claims.start(plan)
     if (plan.pans) explore.pans.reset()
     actors.reset()
@@ -458,6 +461,7 @@ export function createHaven(ctx) {
   for (const name of ['keydown','keyup']) window.addEventListener(name,key,{capture:true,signal})
   for (const name of ['pointerdown','keydown']) window.addEventListener(name,audio.unlock,{signal})
   function loseFocus() {
+    explore.interrupt()
     explore.release()
     if (active() && !state.paused && !(s.plan.duet && ensemble.active)) togglePause()
     else release()
@@ -484,7 +488,7 @@ export function createHaven(ctx) {
     s.selecting=false;s.request=null
     if (s.phase==='approach') {s.phase='town';s.plan=null}
   }
-  if (s.phase==='ready' && !ensemble.waiting) s.tracks[0]={chart:mod('bellhart').chart}
+  if (s.phase==='ready' && !ensemble.waiting) s.tracks[0]={chart:opening}
   select(s.index)
   phase(s.phase)
   if (s.phase==='results' && s.result) s.show(s.result)

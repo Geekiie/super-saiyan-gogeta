@@ -1,4 +1,10 @@
 {
+  "vault": {
+    "seconds": 5,
+    "caption": {
+      "description": "Game foley. A single finger-sized resonant brass temple bell struck once by a soft hard-felt mallet close to the microphone, right at the start of the recording. Round mellow high-mid pitched 'dong', clean definite attack and a warm lingering pitched shimmer decaying to silence, clear and isolated. Quiet studio recording, no additional hits, no music or background sound, no speech."
+    }
+  },
   "copper": {
     "seconds": 5,
     "caption": {

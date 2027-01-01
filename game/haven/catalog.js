@@ -1,0 +1,107 @@
+// Each world module loads from its own Blob URL. Keep the registry import-free
+// so room workers can use the same identity and selection rules as the player.
+export const opening=Object.freeze({
+  id:'bellhart',version:1,name:'The Bellhart',zone:'dunlin',landmark:'causeway',
+  title:'A Bell Beneath the Reeds',keys:4,weapon:'longsword',duration:66000,finalImpact:55034,
+  chartModule:'haven/bellhart.js',music:'haven/music/bellhart.json',
+  sprite:'haven/spriteBellhart.js',draw:'drawBellhart',
+  terrain:'haven/dunlin.js',survey:'createDunlinTerrain',
+  phraseStarts:Object.freeze([0,8024,12020,15959,24021,32009,35999,40003,48028,51995]),
+  heads:Object.freeze({longsword:90,hammer:142,daggers:141}),
+  releases:Object.freeze({longsword:6,hammer:0,daggers:0}),
+  arranger:'haven/quantum.js',algorithmVersion:1,chartChecksum:'c3073243',
+  // SHA-256 digests pin the score and both recording versions for the offline audit.
+  sha256Chart:'ed98423513c882cfe7d7825c98cabd97f95ca294f3e8a74c20aaa6256b6993d2',
+  sha256Wav:'369c597ddac12a27ef3452d71043abab220d28f70477c00cdf54ea526ec04ad9',
+  sha256Ogg:'124d1ae6281a75dced90b58a2c1bff3dd680b980008fa32b1b94bf5ebca5f859'
+})
+export const encounters=Object.freeze([opening])
+export function encounter(id,version) {
+  return encounters.find(entry=>entry.id===id && entry.version===version)
+}
+
+// The server uses this narrow selection to rebuild a trusted chart. It never
+// plays or judges a notes array supplied over the network.
+export function selection(chart,entry=opening) {
+  if (!entry || !chart || chart.local || chart.tutorial || chart.modifiers!=null ||
+      chart.generatorVersion!=null || chart.id!==entry.id || chart.version!==entry.version ||
+      chart.duration!==entry.duration || chart.keys!==entry.keys) return
+  const {weapon=entry.weapon,seed=null,algorithmVersion=null}=chart
+  if (typeof weapon!=='string' || !Object.hasOwn(entry.heads,weapon)) return
+  if (seed===null) {
+    if (weapon!==entry.weapon || algorithmVersion!==null || chart.practice) return
+  } else if (!entry.arranger || algorithmVersion!==entry.algorithmVersion ||
+             !Number.isInteger(seed) || seed<0 || seed>0xffffffff) return
+  return {weapon,seed}
+}
+
+// Structural check shared by authored scores and complete generated variants.
+// A section or an imported file may have the same title and a valid note list.
+export function validateChart(chart,entry=opening) {
+  const check=(ok,reason)=>{if (!ok) throw new RangeError((entry?.id??'Unknown encounter')+' · '+reason)}
+  const picked=selection(chart,entry)
+  check(picked && chart.weapon===picked.weapon && chart.title===entry.title &&
+    chart.finalImpact===entry.finalImpact && (chart.practice??false)===(picked.seed!==null),
+    'Unexpected campaign chart or version')
+  const {notes,phrases,weapon,keys}=chart
+  check(Array.isArray(notes) && notes.length===entry.heads[weapon],'Unexpected note count for '+weapon)
+  check(Array.isArray(phrases) && phrases.length===entry.phraseStarts.length,'Unexpected phrase count')
+  let index=0,last=-1,impact=0,releases=0
+  const occupied=Array(keys).fill(-1)
+  for (const [i,p] of phrases.entries()) {
+    const until=entry.phraseStarts[i+1]??entry.duration
+    check(p?.start===entry.phraseStarts[i] && p.first===index && Number.isInteger(p.count) &&
+      p.count>0 && index+p.count<=notes.length && typeof p.name==='string' && p.name.trim() &&
+      typeof p.voice==='string' && p.voice.trim(),'Invalid phrase '+(i+1))
+    let allDefense=true
+    for (const end=index+p.count;index<end;index++) {
+      const n=notes[index]
+      check(Number.isInteger(n?.lane) && n.lane>=0 && n.lane<keys && Number.isFinite(n.time) &&
+        n.time>=p.start && n.time<until && n.time>=last && typeof (n.defense??false)==='boolean' &&
+        Math.round(n.time*1000)>occupied[n.lane] &&
+        (n.end==null || Number.isFinite(n.end) && Math.round(n.end*1000)>Math.round(n.time*1000)),
+        'Invalid note '+(index+1)+' in phrase '+(i+1))
+      last=n.time
+      occupied[n.lane]=Math.round((n.end??n.time)*1000)
+      impact=Math.max(impact,n.end??n.time)
+      if (n.end!=null) releases++
+      allDefense &&= !!n.defense
+    }
+    check((p.defense??false)===allDefense,'Inconsistent defense for phrase '+(i+1))
+  }
+  check(index===notes.length && impact===entry.finalImpact && releases===entry.releases[weapon],
+    'Incomplete phrases, final impact or release count')
+  return chart
+}
+
+// A stale Blob after a content update must not give an authored record a
+// different timing identity. The replay checksum is only a consistency check.
+export function campaignChart(modules,entry=opening) {
+  const chart=validateChart(modules[entry.chartModule]?.chart,entry)
+  if (chart.seed!=null || modules['haven/timing.js'].chartInfo(chart).chartChecksum!==entry.chartChecksum)
+    throw new RangeError(entry.id+' · The installed score does not match its chart version')
+  return chart
+}
+
+// A seeded weapon carries chart.practice to exclude it from the standard
+// leaderboard. The enclosing plan distinguishes an actual rehearsal.
+// Pass modules at the client boundary to also check the exact installed score.
+export function campaignPlan(plan,entry=opening,modules) {
+  if (!plan || plan.practice || plan.pans || plan.replay || plan.local || plan.lesson ||
+      plan.start || plan.end || plan.loop) return
+  try {
+    const chart=validateChart(plan.chart,entry)
+    const {id,version,keys,duration,weapon,seed,algorithmVersion}=chart
+    if (modules) {
+      const base=campaignChart(modules,entry)
+      const expected=seed==null ? base : modules[entry.arranger].arrange(base,{weapon,seed})
+      if (expected.algorithmVersion!==algorithmVersion || expected.staminaRatio!==chart.staminaRatio) return
+      if (expected!==chart) {
+        const differs=(a,b,keys)=>a.some((row,i)=>keys.some(key=>row[key]!==b[i]?.[key]))
+        if (differs(chart.notes,expected.notes,['lane','time','end','defense']) ||
+            differs(chart.phrases,expected.phrases,['name','voice','variant'])) return
+      }
+    }
+    return {id,version,keys,duration,weapon,seed,algorithmVersion}
+  } catch { return }
+}

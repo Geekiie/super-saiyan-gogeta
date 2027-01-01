@@ -3,15 +3,17 @@ import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdic
 import { createDunlinTerrain } from '../game/haven/dunlin.js'
 import { createInteriorTerrain } from '../game/haven/interiors.js'
 import { createAlderTerrain } from '../game/haven/alder.js'
+import { createResonatorTerrain } from '../game/haven/resonator.js'
 import { performanceEvent } from './haven-presence.js'
 
-const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),alder:createAlderTerrain()}
+const districts={dunlin:createDunlinTerrain(),tavern:createInteriorTerrain('tavern'),mill:createInteriorTerrain('mill'),
+  alder:createAlderTerrain(),resonator:createResonatorTerrain()}
 const travelWeapons=new Set(['longsword','hammer','daggers'])
 // Presence only. Never use poses for rewards, story decisions or scoring.
 function travel(socket,p,peer,msg,now,send) {
   if (p.world!=='haven' || p.travelAt>now+120 || peer?.deserializeAttachment()?.world!=='haven') return
   const {zone,x,z,yaw,speed,weapon}=msg
-  if (!['dunlin','tavern','mill','alder','away'].includes(zone)) return
+  if (zone!=='away' && !Object.hasOwn(districts,zone)) return
   const data={type:'haven',op:'travel',zone}
   if (zone!=='away') {
     if (![x,z,yaw,speed].every(Number.isFinite) || Math.abs(yaw)>Math.PI+.001 ||

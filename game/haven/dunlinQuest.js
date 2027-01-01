@@ -126,7 +126,7 @@ function createSchedule() {
 // dialogue cursors, other players, positions and result packets are transient.
 const flags=['manifest','fareboard','lock','drowned','link','braced','assisted',
   'freed','crossing','letters','shared','crew','signed','paid','spoons','wet','solved','dog',
-  'tower','mill','rumor','learned','enlisted']
+  'tower','mill','rumor','learned','enlisted','answered']
 function restore(saved) {
   const state={version:1,fare:null,news:null,lessons:0}
   for (const flag of flags) state[flag]=false
@@ -145,6 +145,7 @@ function restore(saved) {
   state.signed&&=state.crew
   state.paid&&=state.signed
   state.solved&&=state.spoons&&state.wet
+  state.answered&&=state.solved
   return state
 }
 
@@ -175,7 +176,7 @@ function objective(s) {
   return 'Speak to Tavi at the fish steps, or follow the paper boats.'
 }
 function spoonHint(s) {
-  return s.solved?'Perrin can hear the old intake again.':
+  return s.solved?'The spoon whistles at the foot of the Wick End alder. A stair leads down.':
     s.wet?'Tell Perrin in Wick End what the wet handle means.':
     'Compare the spoons at the orchard across the canal.'
 }
@@ -197,6 +198,9 @@ function journal(s) {
     'Four pans, four hooks. Hob has put my place at the Low Table.':
     'Practice with Hob inside the Knotted Oar. '+lessons.filter((_,i)=>s.lessons&(1<<i)).length+' of 4 phrases mastered.',s.lessons===15)
   if (s.spoons||s.wet) add('spoons','The spoons at Wick End',spoonHint(s),s.solved)
+  if (s.solved) add('echo','A reply in brass',s.answered?
+    'The drowned wheel turned once. A voice said, “Your end is louder.” Someone on the other bank is still listening.':
+    'At Wick End, follow the whistling spoon down the old intake. Listen at the sounding bench and play the bells back.',s.answered)
   if (s.dog||s.tower||s.mill||s.rumor) add('customs','Things worth remembering',[
     s.dog&&'Kettle can hear the mill through the lock.',
     s.tower&&'Arrivals write their names under bridges.',
@@ -359,18 +363,21 @@ function conversation(id,s) {
   }
 
   if (id==='potter') return {
-    hello:()=>s.solved?page('A little water comes through each night now. That spoon I gave you whistles in the draught. Hold it to your ear when the mill starts.',go):
+    hello:()=>s.solved?page(s.answered?'A voice? I only heard one. But we used to send the apprentice down there with two lunches.':
+      'Hold the spoon by its string at the foot of that alder. See it turn? The old stair’s under the moss. Mind the third step.',go):
       s.wet?page('The orchard pear, you say? Our alder has a damp spoon too. Look. Both wet handles point toward the same spot.',
         opt('solve','Trace the old intake.','solved',{spoons:true,solved:true}),wait):
         page('I’ve taken down every spoon but three. Even when the leaves are still I hear a knock. Can you try the ones across the canal?',
           opt('accept','Which tree?','tree',{spoons:true}),leave),
     tree:()=>page('The pear in Halfpenny orchard. Follow the high bridge east and head south past the mill. Compare the handles, even if you hear nothing.',go),
-    solved:()=>page('Here’s the stone lip, under a hand of moss. I can feel the water. Keep the little spoon, will you? We can make the next pots with local clay.',go)
+    solved:()=>page('Here’s the stone lip, under a hand of moss. And there’s a stair! Keep the little spoon. Hang it by the alder and follow the whistle down.',go)
   }
   if (id==='wick') return {
-    hello:()=>page('Spoons hang from a low alder branch. Two pale handles, one dark. The dark one taps its neighbour. The leaves are still.',
+    hello:()=>page(s.solved?'The spoon whistles in a cold draught. Under the alder roots, the old intake rings with four different voices.':
+      'Spoons hang from a low alder branch. Two pale handles, one dark. The dark one taps its neighbour. The leaves are still.',
       opt('alder','Take the kiln road',null,null,['alder']),
-      opt('spoons','Compare with the orchard.','tree',{spoons:true}),go),
+      s.solved?opt('resonator','Follow the whistle downstairs.',null,null,['resonator']):
+        opt('spoons','Compare with the orchard.','tree',{spoons:true}),go),
     tree:()=>page(s.wet?'The dark spoon here points east. The one in the orchard points back. Perrin will want to see this.':
       'A pear tree is scratched on the back. Cross the northern bridge and turn south at the mill for Halfpenny orchard.',go)
   }
@@ -548,6 +555,7 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
       return room?room(current?.id,player):schedule(stage,timeSeconds,player,current?.id,state)
     },
     talk:id=>open(id),choose,close,encounter,snapshot,
+    answer:()=>state.solved && apply({answered:true},{type:'answer',id:'bells'}),
     nextLesson(){
       const index=lessons.findIndex((_,i)=>!(state.lessons & (1<<i)))
       return index<0?null:{index,name:lessons[index][1]}

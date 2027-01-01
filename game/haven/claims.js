@@ -9,22 +9,6 @@ const messages = {
   unavailable:'Couldn’t confirm this duel. Check your codex after reconnecting.'
 }
 
-function official(plan) {
-  if (!plan || plan.local || plan.practice || plan.replay || plan.lesson ||
-      plan.loop || plan.start || plan.end) return
-  const chart = plan.chart
-  if (!chart || chart.local || chart.tutorial || chart.modifiers != null ||
-      chart.id !== 'bellhart' || chart.version !== 1 || chart.keys !== 4 ||
-      chart.duration !== 66000 || chart.finalImpact !== 55034 || chart.phrases?.length !== 10) return
-  const {id,version,keys,duration,weapon,seed,algorithmVersion} = chart
-  const heads = weapon === 'longsword' ? 90 : weapon === 'hammer' ? 142 : weapon === 'daggers' ? 141 : 0
-  // A seeded campaign arrangement is unranked (chart.practice). The
-  // enclosing plan distinguishes campaign play from a rehearsal.
-  if (!heads || chart.notes?.length !== heads || (seed == null ?
-    chart.practice || weapon !== 'longsword' || algorithmVersion != null :
-    !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || algorithmVersion !== 1)) return
-  return {id,version,keys,duration,weapon,seed,algorithmVersion}
-}
 
 async function submit(action,body) {
   const timeout = new AbortController()
@@ -62,6 +46,8 @@ function loadGuest(name,mastery) {
 
 export function createClaims(ctx,session,passport,{notice}={}) {
   const mastery = ctx.modules['haven/mastery.js']
+  const catalog=ctx.modules['haven/catalog.js']
+  const official=plan=>catalog.campaignPlan(plan,catalog.opening,ctx.modules)
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
   if (shared.guest?.name !== name) shared.guest = loadGuest(name,mastery)

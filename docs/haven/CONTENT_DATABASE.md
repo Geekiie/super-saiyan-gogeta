@@ -14,6 +14,7 @@ Count an enemy once across all encounters, charts, seeds, rehearsals and weapons
 | `dunlin/canal`, `alder/kilns` | *Paper Boats at Dunlin* and *The Kilns at Wick End* play as 87 s and 94 s exploration loops. | [District walkthrough](../../tools/haven/questWalk.js) checks playback and the return to Dunlin. [Provenance and master archive](MUSIC_AND_BEATMAPPING.md). |
 | `haven/shipbell` | One bell effect serves the finisher and the three pitches of the siphon. | [Playback](../../game/haven/explore.js) uses rates 0.68, 1 and 1.4. The puzzle also presents each strike in text. |
 | `haven/copper` | One pot strike with four pitches, one per lane in Hob’s lessons. | [Source and edit](MUSIC_AND_BEATMAPPING.md), [swing and cues](../../game/haven/panLesson.js). |
+| `haven/vault` | One brass bell supports four call and response exercises at two speeds. | [Sounding bench](../../game/haven/echo.js). The exercises do not count toward enemy music. |
 
 ## Places and cast
 
@@ -23,6 +24,7 @@ Count an enemy once across all encounters, charts, seeds, rehearsals and weapons
 | [The Knotted Oar](../../game/haven/insideOar.js) | 5, including Hob, the copper pans, the name slab, the Hunter board and the exit. | [Interior plans](../../game/haven/interiors.js), [lessons and routes](../../server/haven-story.test.js) |
 | [Saffron Mill](../../game/haven/insideMill.js) | 3, including Mile, the Saffron wheel and the exit. | [Interior plans](../../game/haven/interiors.js), [tour](../../tools/haven/explore.js) |
 | [Alder Run](../../game/haven/alder.js) | 7, including the road back to Dunlin, Eda, the cold kiln, listening alder, chalk seam, bell siphon and Vey lookout. | [Road and collision tests](../../server/haven-alder.test.js), [quest walk](../../tools/haven/questWalk.js) |
+| [The sounding vault](../../game/haven/resonator.js) | Under the Wick End alder. A sounding bench and a stair back to the road. | [Two-keeper walk](../../tools/haven/vaultWalk.js), [training tests](../../server/haven-echo.test.js) |
 
 Eleven human NPCs have dialogue. Tavi, Dessa, Inga, Bram, Sella, Linn, Perrin and Orro follow outdoor routes. Hob works in the tavern, Mile in the mill and Eda in the kiln yard. Kettle, the [spaniel](../../game/haven/citizenSpaniel.js), follows a ninth outdoor route in Dunlin. Nera, Iven and the children at the watch appear in the story without additional walkable NPCs.
 
@@ -40,6 +42,7 @@ The [indexed sheets](../../art/haven/heads) contain 106 head cels. Eleven townsf
 | `ledger` | The widow’s ledger | Sella or Bram pledges wages. Inga signs. Dessa awards the first watch seal. Sailing still requires consent. |
 | `hooks` | Supper on four hooks | Survive each of four standard practice phrases at 70% accuracy or better for the Low Table cup. |
 | `spoons` | The spoons at Wick End | Inspect the orchard handles and trace the intake with Perrin to receive a whistling spoon. |
+| `echo` | A reply in brass | Use Perrin’s spoon to find the hidden stair and return one complete bell call. The wheel turns. A voice answers. |
 | `ash-yard` | A place at the fire | Send one supper order from Vey and return to Eda for a kiln token. The token records one of three dishes. |
 | `burners`, `chalk-gong`, `customs` | The burners’ call, Half a loaf, Things worth remembering | The siphon puzzle, the optional blue letter unlocking salt bread, and local discoveries. These supporting entries add no separate quests. |
 
@@ -49,4 +52,4 @@ The [Bellhart codex](../../game/haven/codex.js) has a hidden silhouette and eigh
 
 ## Planned
 
-Latch beyond the fare board, the hidden practice chamber, the Dry Bell dungeon, the Dredger boss, the voyage to the second shore and later terraces remain [design work](WORLD_BIBLE.md). No unique-hour estimate or production concurrency claim follows from this inventory.
+Latch beyond the fare board, the Dry Bell dungeon, the Dredger boss, the voyage to the second shore and later terraces remain [design work](WORLD_BIBLE.md). No unique-hour estimate or production concurrency claim follows from this inventory.

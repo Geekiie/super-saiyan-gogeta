@@ -8,7 +8,7 @@ At dusk a white hart comes down to the abandoned landing. Its antlers carry the 
 
 This is the visual premise of Reedwake. Give each region a different relationship between its landscape, its livelihood and its music. Let the player recognize the sound of a place from a single still frame.
 
-**Current scope.** The market, bridges, two building interiors, western kiln road and causeway are explorable. The distant skyline beyond Vey remains scenery. Walk under different conditions including night, rain and late afternoon.
+**Current scope.** The market, bridges, two building interiors, the sounding vault, western kiln road and causeway are explorable. The distant skyline beyond Vey remains scenery. Walk under different conditions including night, rain and late afternoon.
 
 ## Shape, color and light
 

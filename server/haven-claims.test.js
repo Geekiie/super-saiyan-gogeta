@@ -5,6 +5,10 @@ import * as mastery from '../game/haven/mastery.js'
 import { chart } from '../game/haven/bellhart.js'
 import { arrange } from '../game/haven/quantum.js'
 import { createJudge } from '../game/haven/timing.js'
+import {chartInfo} from '../game/haven/timing.js'
+import * as catalog from '../game/haven/catalog.js'
+const modules={'haven/mastery.js':mastery,'haven/catalog.js':catalog,'haven/quantum.js':{arrange},
+  'haven/bellhart.js':{chart},'haven/timing.js':{chartInfo}}
 
 function perform(chart, failed=false) {
   const judge = createJudge(chart)
@@ -50,7 +54,7 @@ function game(t) {
     return Response.json(response,{status:response.error ? 409 : 200})
   })
   const mount = (session={},passport=null,name='Perrin',notice=message=>notices.push(message))=>
-    createClaims({state:{self:{name}},modules:{'haven/mastery.js':mastery}},session,passport,{notice})
+    createClaims({state:{self:{name}},modules},session,passport,{notice})
   return {mount,portal,api,saved,calls,notices,store,localStorage}
 }
 
@@ -214,7 +218,11 @@ test('Chrome remount during a timed performance, then reload from the keeper ser
   import {createJudge} from './game/haven/timing.js'
   import {chart} from './game/haven/bellhart.js'
   import {arrange} from './game/haven/quantum.js'
-  const ctx = {localRooms:true,modules:{'haven/mastery.js':mastery},sources:{'haven/passport.css':''},state:{name:'Guest'}}
+  import {chartInfo} from './game/haven/timing.js'
+  import * as catalog from './game/haven/catalog.js'
+  const modules={'haven/mastery.js':mastery,'haven/catalog.js':catalog,'haven/quantum.js':{arrange},
+    'haven/bellhart.js':{chart},'haven/timing.js':{chartInfo}}
+  const ctx = {localRooms:true,modules,sources:{'haven/passport.css':''},state:{name:'Guest'}}
   const session = {}
   window.messages=[]
   window.changes=[]
