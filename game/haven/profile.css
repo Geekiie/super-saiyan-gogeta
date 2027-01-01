@@ -34,12 +34,7 @@
   outline:1px solid #ac9d6f;outline-offset:.19em;border:2px solid var(--gilt);
 }
 .hp-plate canvas {display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:inherit}
-.hp-plate:before,.hp-plate:after {
-  position:absolute;content:"";width:2.2em;height:6.1em;border-top:1px solid var(--gilt);
-  border-radius:50% 0;pointer-events:none;z-index:-1;top:.21em;
-}
-.hp-plate:before {left:0;border-left:2px solid var(--gilt);transform:skewY(-18deg)}
-.hp-plate:after {right:0;border-left:2px solid var(--gilt);transform:scaleX(-1) skewY(-18deg)}
+.hp-plate .hp-fronds {position:absolute;inset:0 0 auto;width:100%;height:auto;overflow:visible;pointer-events:none}
 .hp-card {min-width:0}
 .hp-name {font:normal 1.65em/1.15 Georgia,serif;overflow-wrap:anywhere;display:block}
 .hp-owner,.hp-line,.hp-best small {color:var(--gilt);text-transform:uppercase;font-size:.75em;letter-spacing:.15em}
@@ -60,6 +55,7 @@
   min-width:0;display:flex;flex-direction:column;padding:1.18em 1.35em 1em;
   background:radial-gradient(ellipse at 50% 47%,#1b4048,#0c2230 63%,#0a1c29);
 }
+.hp-practice:has(.hp-best[hidden]) {padding-bottom:3.95em}
 .hp-tabs {gap:.25em;justify-content:space-between;border-bottom:1px solid var(--faint)}
 .hp-tabs button {gap:.42em;color:#aec4c5;padding:.42em .55em .73em;position:relative}
 .hp-tabs svg {color:#c8b17f}
@@ -96,6 +92,13 @@
   .hp-records>div {grid-template-columns:2em 1fr auto;gap:.3em}
   .hp-rose button {padding-inline:.16em}
 }
+@media(min-width:721px) and (max-height:700px) {
+  .rh-profile {width:min(52em,96vw)}
+  .hp-head {min-height:2.85em}
+  .hp-ledger {padding:1em}
+  .hp-practice {padding-block:.7em}
+  .hp-practice:has(.hp-best[hidden]) {padding-bottom:3.65em}
+}
 @media(max-width:720px) {
   .rh-profile {width:min(35em,96vw);font-size:clamp(14px,3.72vw,17px);padding:.24em}
   .hp-head {padding:0 .6em;gap:.3em}
@@ -107,7 +110,6 @@
   .hp-ledger {display:grid;grid-template-columns:39% minmax(0,1fr);align-items:center;gap:1em;
     padding:1em;border-right:0;border-bottom:1px solid var(--wire)}
   .hp-plate {margin:0}
-  .hp-plate:before,.hp-plate:after {height:2.6em;width:1em}
   .hp-name {font-size:1.28em}
   .hp-owner {font-size:.72em;margin-top:.3em;letter-spacing:.09em}
   .hp-stats {margin:.6em auto}
@@ -117,7 +119,7 @@
   .hp-records p {margin-top:.42em;font-size:.84em}
   .hp-guide {font-size:.82em}
   .hp-controls {display:none}
-  .hp-practice {padding:.72em .7em}
+  .hp-practice,.hp-practice:has(.hp-best[hidden]) {padding:.72em .7em}
   .hp-tabs button {flex-direction:column;gap:.22em;flex:1;padding-inline:.18em}
   .hp-rose {margin:.5em 0}
   .hp-rose button {font-size:.92em;gap:.09em;padding:.24em .16em}

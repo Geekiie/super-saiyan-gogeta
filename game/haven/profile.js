@@ -23,6 +23,18 @@ const glyphs={
 const icon=key=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${glyphs[key]}"/></svg>`
 const count=(n,word)=>n+' '+word+(n===1?'':'s')
 const score=n=>n.toLocaleString('en-US')
+// Two engraved fronds curl around the top of the portrait.
+const border=`<svg class="hp-fronds" viewBox="0 0 140 62" aria-hidden="true" fill="none">
+  ${['','translate(140) scale(-1 1)'].map(t=>`<g transform="${t}" stroke="#c5ac73" stroke-width=".65">
+    <path d="M-2 53C-1 27 19 18 34 8Q43 1 53 0C38-4 24 5 19 10C11 18 3 13 6 8C8 4 14 7 11 10Q9 11 9 9"/>
+    <path d="M0 42Q-3 23 13 17Q26 12 27 8M4 31Q8 22 15 20Q24 17 26 13"/>
+    <path d="M3 34Q6 24 17 19Q7 19 3 34M0 29Q-2 19 4 13Q6 18 0 29M25 14Q28 6 41 3Q36 8 25 14" fill="#8d8c6a" stroke="none"/>
+    <path d="M19 1L20 5 24 6 20 7 19 11 18 7 14 6 18 5Z" stroke="none" fill="#f2d299"/>
+    <circle cx="44" cy="3" r=".85" fill="#f2d299" stroke="none"/>
+  </g>`).join('')}
+  <path d="M69 -6L71 -6 73 -1 78 0 73 1 70 7 67 1 62 0 67 -1Z" fill="#112a32" stroke="#debd7d" stroke-width=".7"/>
+  <path d="M70 -4L72 0 70 4 68 0Z" fill="#82d9ba"/>
+</svg>`
 
 // A new pixel plate at the lamp on the outer breakwater. Use the actual
 // sprite artist so the portrait shares the outfit, silhouette and palette.
@@ -156,7 +168,7 @@ export function createProfile(ctx,root,{self,peer}){
   <div class="hp-scroll" tabindex="-1">
     <div class="hp-page">
       <div class="hp-ledger">
-        <div class="hp-plate"><canvas width="140" height="112" aria-label="Keeper on the breakwater"></canvas></div>
+        <div class="hp-plate"><canvas width="140" height="112" aria-label="Keeper on the breakwater"></canvas>${border}</div>
         <div class="hp-card">
           <bdi class="hp-name"></bdi><div class="hp-owner"></div>
           <div class="hp-stats">
@@ -218,8 +230,12 @@ export function createProfile(ctx,root,{self,peer}){
     const a=sheet.axes[axis]
     $('.hp-reading strong').textContent=axis===-1?(sheet.marks?'Best run per song and weapon':'No marks yet'):
       skills[axis][0]+' · '+(a?count(a.samples,'sample')+' in '+count(a.songs,'song'):'Not measured')
-    $('.hp-reading span').textContent=axis===-1?(sheet.marks?'Select a skill for details. A dash means too few samples.':
-      'Finish an encounter to trace a mark on the chart.'):skills[axis][1]+(a?'':' Needs three examples in one run.')
+    const note=$('.hp-reading span')
+    if(axis===-1)note.textContent=sheet.marks?'Select a skill for details. A dash means too few samples.':
+      'Finish an encounter to trace a mark on the chart.'
+    else if(axis===7&&!a&&section>1)note.textContent='Try the longsword to practise sustained notes and releases.'
+    else if(axis===6&&!a&&section===3)note.textContent='Try the hammer for chords. Daggers have too few per song.'
+    else note.textContent=skills[axis][1]+(a?'':' Needs three examples in one run.')
   }
   function select(i){
     section=(i+tabs.length)%tabs.length
@@ -276,7 +292,7 @@ export function createProfile(ctx,root,{self,peer}){
     tabs[section].scrollIntoView({block:'nearest'})
   }
   function nextSkill(){
-    inspect((axis+1)%labels.length)
+    inspect(axis===labels.length-1?-1:axis+1)
     $('.hp-reading').scrollIntoView({block:'nearest'})
   }
   function controls(controller){
