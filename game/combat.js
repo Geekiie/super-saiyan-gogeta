@@ -171,7 +171,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       case 'race': state.racePacket={...m,received:performance.now()}; break
       case 'kart': state.kartPacket={...m.data,received:performance.now()}; break
       case 'kartExtras': state.kartExtras={...m,received:performance.now()}; break
-      case 'kartUse': state.kartUse=m.start; break
+      case 'kartUse': state.kartUse=m.start; state.kartBack=m.back===true; break
       case 'rtc': state.share.receive(m.data); break
       case 'health': health(m.hp,m.respawn,m); break
       case 'empty':

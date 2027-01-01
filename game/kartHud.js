@@ -252,8 +252,8 @@ export function createKartHud(state,curve) {
       ui.slot.style.setProperty('--accent',pickups[item][0])
       ui.slot.classList.toggle('empty',item==='empty')
       set(ui.itemName,item)
-      set(ui.useText,item==='empty'?'Use item':'Use')
     }
+    set(ui.useText,item==='empty'?'Use item':item==='shell'?(pad?'Front · B Back':'Front · F Back'):'Use')
     show(ui.shieldTime,d.shield>0)
     if(d.shield>0) set(ui.shieldTime,'Shield · '+(Math.ceil(d.shield*10)/10).toFixed(1)+'s')
     if(d.finished) {

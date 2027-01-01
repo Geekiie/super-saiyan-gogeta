@@ -24,13 +24,18 @@ function circuit(curve,sample) {
       z:a.z+(b.z-a.z)*k+side*(a.dz+(b.dz-a.dz)*k),
       yaw,pitch:a.pitch+(b.pitch-a.pitch)*k,roll:a.roll+(b.roll-a.roll)*k}
   }
-  // Road-relative grip shared with the CPU drivers. The tyres wash wide
-  // under load. A settled drift can hold a fast bend with steering in reserve.
-  function handling(bend,speed,slide) {
+  // Reserve is the steering left after holding the curve. The long sweeps
+  // sit near .014 rad/m, while the hairpins reach .03–.04 rad/m.
+  function handling(bend,speed,slide,ahead=bend) {
     const load=bend*speed
     const grip=clamp((speed-25)/38,0,1)
-    const steering=(.246-.046*grip)*(1-slide)+.317*slide
-    const wash=clamp(load*(.226-.066*slide),-.32+.068*slide,.32-.068*slide)
+    const normal=.246-.046*grip
+    const tight=clamp((Math.abs(ahead)-.014)/.016,0,1)
+    const reserve=Math.max(normal-10*Math.abs(bend),.078+.112*tight*tight*(3-2*tight))
+    const driftWash=clamp(load*.146,-.21,.21)
+    const driftSteer=Math.abs(driftWash)+reserve*Math.min(1,49/Math.max(1,speed))
+    const steering=normal+(driftSteer-normal)*slide
+    const wash=clamp(load*.226,-.32,.32)*(1-slide)+driftWash*slide
     return {steering,wash}
   }
   return {length,at,handling}
@@ -49,12 +54,13 @@ function drive(car,keys,track,pads,racers,dt,time) {
       k.air=Math.max(0,k.air+h*(k.vy-12*h))
       k.vy=k.air>0?k.vy-24*h:0
     }
-    const bend=wrap(at(old-2).yaw-at(old+4).yaw)/6
+    const startYaw=at(old-2).yaw
+    const bend=wrap(startYaw-at(old+4).yaw)/6
     const turn=keys.steer
     k.steer+=(turn-k.steer)*(1-Math.exp(-h*(turn*k.steer<=0?32:20)))
     const sliding=!!keys.drift && k.speed>13 && Math.abs(k.steer)>.15
     k.slide??=0
-    k.slide+=(Number(sliding)-k.slide)*(1-Math.exp(-h*(sliding?8:14)))
+    k.slide+=(Number(sliding)-k.slide)*(1-Math.exp(-h*(sliding?15:20)))
     // Changing steering direction crosses the dead zone even on a continuous drift.
     // Only cash in the charge on an actual release, once per button press.
     if(!keys.drift || k.speed<=13) {
@@ -76,12 +82,17 @@ function drive(car,keys,track,pads,racers,dt,time) {
     // Track-relative heading and rear slip. Running straight through a bend
     // washes out toward its outside, while a drift lets the nose rotate faster.
     const speed=k.speed
-    const {steering,wash}=track.handling(bend,speed,k.slide)
+    // Preview the next tenth of a second for steering only. The actual
+    // curve still determines tyre load and distance travelled.
+    const lead=.1*speed
+    const ahead=sliding?wrap(startYaw-at(old+4+lead).yaw)/(6+lead):bend
+    const {steering,wash}=track.handling(bend,speed,k.slide,ahead)
     const desired=k.steer*steering*Math.min(1,speed/7)-wash
-    // Countersteering catches the rear before it swings to the opposite side.
-    const catching=k.steer*k.slip<0
-    k.angle+=(clamp(desired,-.44,.44)-k.angle)*(1-Math.exp(-h*(catching?21:16-5*k.slide)))
-    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(catching?23:29-18*k.slide)))
+    // Catch the rear on release or reversal before feeding in opposite lock.
+    const catching=turn*k.slip<=0 || desired*k.slip<0 || (!keys.drift && k.slide>.05)
+    const limit=.44+(.25*Math.min(1,49/Math.max(1,speed))-.44)*k.slide
+    k.angle+=(clamp(desired,-limit,limit)-k.angle)*(1-Math.exp(-h*(catching?32:16)))
+    k.slip+=(k.angle-k.slip)*(1-Math.exp(-h*(catching?39:29-10*k.slide)))
     k.side+=Math.sin(k.slip)*speed*h
     for(const rival of nearby) if(Math.abs(k.air-rival.air)<1.25 && Math.abs(rival.dist-old)<2.25 && Math.abs(k.side-rival.side)<1.85) {
       const dir=k.side<rival.side?-1:1
@@ -159,6 +170,7 @@ export function createRace(ctx) {
     if (!playing()) return
     audio.enable()
     if (action==='use') pack.use()
+    if (action==='back') pack.use(true)
     if (action==='jump' && r.start && r.winner==null && r.time>0 && !r.finishSent &&
         !r.me.jumpWait && !r.me.air && !r.me.stun) {
       r.me.vy=8.4
@@ -175,6 +187,7 @@ export function createRace(ctx) {
     audio.enable()
     keys.add(e.code)
     if(e.code==='KeyE') state.kartInput('use')
+    if(e.code==='KeyF') state.kartInput('back')
     if(e.code==='KeyQ') state.kartInput('jump')
     if(e.code==='KeyR') state.kartInput('reset')
     if(e.code==='Enter') state.kartInput('rematch')

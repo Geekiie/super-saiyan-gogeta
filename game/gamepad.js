@@ -130,6 +130,7 @@ export function createGamepad(state) {
       pad.nitro=!!buttons[2]
       if (pressed(4)) state.kartInput?.('jump')
       if (pressed(5)) state.kartInput?.('use')
+      if (pressed(1)) state.kartInput?.('back')
       if (pressed(3)) state.kartInput?.('reset')
       if (pressed(0)) state.kartInput?.('rematch')
       return
