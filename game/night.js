@@ -1,26 +1,23 @@
 const jobs=[
-  [2.5,4.5,'Arrivals','Clock in for the night shift','Punch time card'],
-  [10.5,4.5,'Security','Review the alarm in Security','Rewind camera 09'],
-  [10.5,-3.5,'Archive','Find a spare fuse in Archive','Take ceramic fuse'],
-  [-5.5,-11.5,'Switchgear','Restore power at Switchgear','Fit the fuse'],
-  [10.5,-11.5,'Pumps','Release the pressure in Pumps','Open relief valve'],
-  [2.5,-11.5,'Discharge','Meet at the Discharge airlock','Open airlock']
+  [2.5,6.45,'Reception','Clock in at Reception','Punch time card'],
+  [10.6,6.45,'Security','Review the alarm in Security','Rewind CCTV'],
+  [10,-11.5,'Open office','Find the server key in the open office','Search workstation'],
+  [-10.5,6.45,'IT','Restart the server in IT','Turn server key'],
+  [-9.5,-11.5,'Manager’s office','Get the override card from the manager’s office','Take override card'],
+  [0,-11.5,'Elevator','Meet at the elevator','Swipe card and escape']
 ].map(([x,z,name,objective,use])=>({x,z,name,objective,use}))
 const notices=[
-  'Relay 09   /   23:40     •     The day crew left without signing out.',
-  'Motion alert. Camera 09 has been looping the same eleven seconds.',
-  'Emergency power. Keep your steps quiet. Break its line of sight.',
-  'Fuse recovered. The footprints stop here.',
-  'Power restored. Discharge lock is still under pressure.',
-  'Pressure equalized. Get everyone to the airlock.',
+  'Wren & Co.   /   23:40     •     Nobody clocked out today.',
+  'Motion alert. The camera in Sales keeps losing signal.',
+  'Look up. Keep still.',
+  'Server key found. Take it to IT.',
+  'Access restored. The elevator needs an override card.',
+  'Bring everyone to the elevator at the end of the hall.',
   ''
 ]
-const names=['Switchgear','Discharge','Pumps','Turbines','Exchange','Archive','Lockers','Arrivals','Security']
-const cell=n=>Math.max(0,Math.min(2,Math.floor((n+12)/8)))
-const room=p=>names[cell(p.x)+cell(p.z)*3]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 function initial(round=0) {
-  return {round,stage:0,elapsed:0,down:[0,0],returns:[0,0],catches:0,mind:{},spider:null,map:false,light:true}
+  return {officeVersion:1,round,stage:0,elapsed:0,down:[0,0],returns:[0,0],catches:0,mind:{},spider:null,map:false,light:true}
 }
 function disposeScene(scene) {
   const resources=new Set()
@@ -41,17 +38,26 @@ export function createNight(ctx,movement,firstPerson) {
   const {self,channel}=state, slot=self.slot, other=1-slot
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(state.settings.fov,innerWidth/innerHeight,.035,55)
   scene.add(camera)
-  const map=modules['nightMap.js'].createNightMap(T,scene)
-  const stations=modules['stations.js'].createStations(T,scene)
-  const boxes=state.nightBoxes=[...map.boxes,...stations.boxes]
+  const map=modules['office.js'].createOffice(T,scene)
+  const furnishings=modules['furnishings.js'].createFurnishings(T,scene)
+  const stations=modules['officeStations.js'].createOfficeStations(T,scene)
+  const boxes=state.nightBoxes=[...map.boxes,...furnishings.boxes,...stations.boxes]
   const ai=modules['stalker.js'].createStalker(boxes)
   const animal=modules['arachnid.js'].createArachnid(T,scene)
+  const scare=modules['arachnid.js'].createScare(T,scene,camera)
   const workers=modules['workerModel.js'].createWorkers(T,scene,camera)
   const screens=modules['hologram.js'].createHolograms(T,scene)
   const light=modules['nightLight.js'].createNightLight(T,scene,camera,renderer)
   const audio=modules['nightAudio.js'].createNightAudio(state)
-  const hud=modules['nightHud.js'].createNightHud(state)
+  const {createNightHud,room}=modules['nightHud.js']
+  const hud=createNightHud(state)
   const s=state.shift ??= initial()
+  // During the live map swap, carry progress forward but clear obsolete paths.
+  if(s.officeVersion!==1) {
+    Object.assign(s,{officeVersion:1,mind:{},spider:null,light:true})
+    respawn()
+  }
+  let scareAge=Infinity,previousDown=s.down[slot]>0
   const events=new AbortController()
   for (const name of ['mousedown','keydown','pointerdown']) {
     window.addEventListener(name,audio.enable,{signal:events.signal})
@@ -77,7 +83,7 @@ export function createNight(ctx,movement,firstPerson) {
     } else if (canRescue(p,q)) {
       s.down[q.slot]=0
     } else if (near(p,jobs[s.stage])) {
-      if (s.stage===5 && q && (room(q)!=='Discharge'||s.down[q.slot]>0)) return
+      if (s.stage===5 && q && (room(q)!=='Elevator'||s.down[q.slot]>0)) return
       s.stage++
     }
     lastSent=-Infinity
@@ -93,8 +99,8 @@ export function createNight(ctx,movement,firstPerson) {
       say(goal.objective+'   ·   '+(state.gamepad?'Y':'M')+' for map',2.2)
       return
     }
-    if (s.stage===5 && partner && !canRescue(self,partner) && (room(partner)!=='Discharge'||partner.down)) {
-      say('Both crew members must reach Discharge.',2.5)
+    if (s.stage===5 && partner && !canRescue(self,partner) && (room(partner)!=='Elevator'||partner.down)) {
+      say('Both players must reach the elevator.',2.5)
       return
     }
     if (host()) interact(self,partner)
@@ -117,6 +123,7 @@ export function createNight(ctx,movement,firstPerson) {
   }
   function frame(dt,t,peer) {
     if (!channel.peer) lastPeer=0
+    self.light=s.light && !s.down[slot]
     partner=peer && lastPeer && channel.peer ? {...peer,slot:other,light:remoteLight,down:s.down[other]>0} : null
     if (host()) {
       if (s.stage<6) s.elapsed+=dt
@@ -147,6 +154,9 @@ export function createNight(ctx,movement,firstPerson) {
     const down=s.down[slot]
     self.down=down>0
     self.light=s.light && !down
+    scareAge=self.down ? (previousDown ? scareAge+dt : 0) : Infinity
+    previousDown=self.down
+    const scaring=scareAge<1.22
     state.frozen=self.down || s.stage===6
     const monster=s.spider
     if (!monster) drawSpider=null
@@ -162,7 +172,7 @@ export function createNight(ctx,movement,firstPerson) {
     // Use the same eye and aim as the arena. Only the held lamp sways.
     camera.position.copy(firstPerson.position)
     camera.quaternion.copy(firstPerson.quaternion)
-    if (down) camera.position.y=.54
+    if (down && !scaring) camera.position.y=.54
     const aspect=innerWidth/innerHeight
     if (camera.aspect!==aspect || camera.fov!==firstPerson.fov) {
       camera.aspect=aspect
@@ -171,14 +181,16 @@ export function createNight(ctx,movement,firstPerson) {
     }
     stations.update(dt,t,s.stage)
     map.update(dt,t,s.stage)
-    animal.update(dt,t,drawSpider)
+    furnishings.update(dt,t,s.stage)
+    animal.update(dt,t,scaring?null:drawSpider)
+    scare.update(dt,t,scareAge)
     workers.update(dt,t,self,partner)
     screens.update(dt,t,state.share.screens)
     audio.update(dt,t,s.stage,self,drawSpider,threat)
     light.render(dt,t,s.stage,self.light,partner,threat)
     const goal=jobs[s.stage], revive=canRescue(self,partner)
     if (state.locked||state.gamepad) noticeTime-=dt
-    hud.update({stage:s.stage,elapsed:s.elapsed,room:room(self),map:s.map,peer:partner,
+    hud.update({stage:s.stage,elapsed:s.elapsed,room:room(self),map:s.map,peer:partner,scaring,
       prompt:revive?'Revive partner':near(self,goal)?goal.use:'',down,threat,revive,
       notice:noticeTime>0?notice:'',objective:goal?.objective,goal,catches:s.catches})
   }

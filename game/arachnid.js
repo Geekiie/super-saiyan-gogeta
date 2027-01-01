@@ -1,6 +1,11 @@
 // The animal's local XZ plane is the surface underneath it. The same gait
 // works on concrete, the wall and the underside of the service ducts.
 export function createArachnid(T, scene) {
+  const {update}=buildAnimal(T,scene)
+  return {update}
+}
+
+function buildAnimal(T, scene) {
   const { PI, sin, cos, abs, max, min, sqrt, exp } = Math
   const tau = PI*2
   const v = (x,y,z) => new T.Vector3(x,y,z)
@@ -269,50 +274,53 @@ export function createArachnid(T, scene) {
 
   const delta=v(), target=v(), hip=v(), knee=v(), ankle=v(), heel=v(), toe=v()
   const outward=v(), span=v(), bend=v(), lead=v(), inv=new T.Quaternion()
-  let gait=0, speed=0, yaw=0, tilt=0
+  let gait=0, speed=0, yaw=0, tilt=0, feint=0, attack=0
   function update(dt,t,spider) {
     if (!spider) { root.visible=false; return }
     const {x,y,z,mode} = spider
-    const attack=clamp(spider.attack||0)
     const turn=spider.yaw||0, pitch=spider.tilt||0
     const dyaw=Math.atan2(sin(turn-yaw),cos(turn-yaw))
     delta.set(x,y,z).sub(root.position)
-    const travelled=delta.length()+abs(dyaw)*.83+abs(pitch-tilt)*.45
-    const reset=!root.visible||travelled>1.45||dt<=0
-    root.position.set(x,y,z)
-    root.rotation.set(pitch,turn,0,'YXZ')
+    // Smooth packet corrections and abrupt AI heading changes before deriving
+    // the gait. Keep the short, telegraphed strike responsive.
+    const reset=!root.visible||delta.lengthSq()>6.25||dt<=0
+    const rapid=mode==='lunge'||mode==='reveal'||mode==='catch'
+    const blend=reset?1:1-exp(-dt*(rapid?36:16))
+    const swivel=reset?1:1-exp(-dt*(rapid?22:8))
+    delta.multiplyScalar(blend)
+    const travelled=delta.length()+abs(dyaw)*swivel*.57+abs(pitch-tilt)*blend*.38
+    root.position.add(delta)
+    yaw+=dyaw*swivel
+    tilt+=(pitch-tilt)*blend
+    attack+=(clamp(spider.attack||0)-attack)*(mode==='catch'?1:blend)
+    feint+=((mode==='feint'?.06:0)-feint)*swivel
+    root.rotation.set(tilt,yaw,0,'YXZ')
     inv.copy(root.quaternion).invert()
     root.visible=true
-    yaw=turn
-    tilt=pitch
-    const rush=mode==='hunt'||mode==='lunge'
-    const still=mode==='freeze'
     const distance = reset?0:travelled
-    speed=reset?0:speed+(min(9,distance/dt)-speed)*(1-exp(-dt*18))
-    const run=clamp(speed*.29)
+    speed=reset?0:speed+(min(8,distance/dt)-speed)*(1-exp(-dt*9))
+    const run=clamp(speed*.25)
     const old=gait
-    gait+=min(.46,distance*(1.09+.09*sin(13*t)))
+    gait+=min(.36,distance*.81)
     const stride=tau*gait
-    const tremor=still?.08:.42+.5*run+(rush?.35:0)
-    const twitch=sin(41.7*t)*sin(8.13*t)*max(0,sin(t*3.2))**7
+    const breath=sin(t*1.83)
     const rear=ease(clamp(attack*2.4))
     const strike=ease(clamp((attack-.36)*2.15))
-    const feint=mode==='feint'?.095:0
-    thorax.position.set(.034*sin(stride)*run,
-      .702+.016*sin(t*3.2)+.037*run*sin(2*stride)+.021*twitch*tremor-.066*run+rear*.52+feint,
-      .018*cos(stride)*run+.125*rear-.45*strike)
-    thorax.rotation.set(.044+.036*sin(t*3.65)+.043*run*cos(2*stride)+.395*rear-.235*strike,
-      tremor*.058*sin(stride)+.04*twitch,.056*sin(stride)*run+.032*twitch)
-    abdomen.rotation.set(.074+.073*sin(t*3.23)-rear*.26,.072*sin(stride-.9)*run,0)
-    abdomen.scale.set(1+.021*sin(3.23*t),1+.036*sin(3.23*t),1)
-    head.rotation.set(.066+.075*sin(2.27*t)+.041*twitch+.23*rear-.13*strike,
-      .114*sin(t*2.05)*(1-strike)+.034*twitch,.054*sin(t*4.9))
+    thorax.position.set(.014*sin(stride)*run,
+      .702+.009*breath+.012*run*sin(stride)-.052*run+rear*.52+feint,
+      .01*cos(stride)*run+.125*rear-.45*strike)
+    thorax.rotation.set(.044+.014*breath+.014*run*cos(stride)+.395*rear-.235*strike,
+      .025*run*sin(stride),.019*sin(stride)*run)
+    abdomen.rotation.set(.074+.027*breath-rear*.26,.03*sin(stride-.9)*run,0)
+    abdomen.scale.set(1+.015*breath,1+.025*breath,1)
+    head.rotation.set(.066+.032*sin(1.07*t)+.23*rear-.13*strike,
+      .058*sin(t*.94)*(1-strike),.032*sin(t*.78))
     for(let i=0;i<2;i++) {
       const s=sides[i]
-      jaws[i].rotation.set(.13+.073*sin(12*t+i)+.24*rear+.62*strike,
-        -.13*s*rear,s*(.09+.43*rear-.3*strike+.076*sin(t*24)))
-      palps[i].rotation.set(.12+.18*sin(13*t+2.3*i)+.4*rear,
-        s*(.075*sin(19*t)+.17*twitch-.5*rear),s*.16*sin(t*7))
+      jaws[i].rotation.set(.13+.038*sin(2.4*t+i)+.24*rear+.62*strike,
+        -.13*s*rear,s*(.09+.43*rear-.3*strike+.022*sin(t*3)))
+      palps[i].rotation.set(.12+.07*sin(2.2*t+2.3*i)+.4*rear,
+        s*(.03*sin(1.2*t)-.5*rear),s*.06*sin(t*1.8))
     }
     thorax.updateMatrix()
     lead.copy(delta).applyQuaternion(inv)
@@ -334,20 +342,20 @@ export function createArachnid(T, scene) {
         if(leg.step>=1 && (advance || miss>.235 || (speed<.25 && miss>.032))) {
           from.copy(foot)
           to.copy(home).add(lead)
-          to.x+=.058*sin(t*11+index)
-          to.z+=.049*sin(t*7+i)
+          to.x+=.03*sin(t*1.3+index)
+          to.z+=.024*sin(t*.91+i)
           to.applyQuaternion(root.quaternion).add(root.position)
           leg.step=0
         }
         if (leg.step<1) {
-          leg.step=min(1,leg.step+dt*max(5.4,speed*2.69))
+          leg.step=min(1,leg.step+dt*max(3.4,speed*2.14))
           foot.lerpVectors(from,to,ease(leg.step))
         }
       }
       toe.copy(foot).sub(root.position).applyQuaternion(inv)
-      toe.y=max(.012,toe.y)+sin(leg.step*PI)*(.116+.095*run)
+      toe.y=max(.012,toe.y)+sin(ease(leg.step)*PI)*(.095+.072*run)
       if (i===0) {
-        toe.y+=rear*(1.35+.15*sin(20*t))
+        toe.y+=rear*(1.35+.04*sin(3*t))
         toe.x+=s*(.43*rear-.79*strike)
         toe.z+=.41*rear-.85*strike
       } else if(i===1) toe.y+=.31*rear
@@ -368,13 +376,95 @@ export function createArachnid(T, scene) {
       const a=min(leg.femur,max(0,(d*d+leg.femur**2-leg.shin**2)/(2*d)))
       const h=sqrt(max(.005,leg.femur**2-a*a))
       knee.copy(hip).addScaledVector(span,a).addScaledVector(bend,h)
-      knee.y+=.024*tremor*sin(t*34+index*1.7)
       connect(0,index,hip,knee)
       connect(1,index,knee,ankle)
       connect(2,index,ankle,heel)
       connect(3,index,heel,toe)
     }
     for (const b of bones) b.instanceMatrix.needsUpdate=true
+  }
+  return {update,root,thorax,head,jaws,palps,glass,shadow}
+}
+
+// A separate physical rig lets a caught player see the jaws close while
+// the same animal keeps moving through the level on their partner's screen.
+export function createScare(T,scene,camera) {
+  const {sin,PI,max,min}=Math
+  const rig=new T.Group()
+  camera.add(rig)
+  rig.visible=false
+  const animal=buildAnimal(T,rig)
+  const {root,head,jaws,palps,thorax,shadow,glass}=animal
+  shadow.visible=false
+  root.traverse(node=>{node.castShadow=node.receiveShadow=false})
+  glass.emissive.setHex(0x491303)
+  glass.shininess=46
+  const wet=new T.MeshPhongMaterial({
+    color:0x87bab4,emissive:0x142022,specular:0xf5ffff,shininess:85,
+    transparent:true,opacity:.76,depthWrite:false
+  })
+  const filament=new T.CylinderGeometry(.002,.0011,1,7)
+  const bead=new T.SphereGeometry(1,10,8)
+  const drips=jaws.map((jaw,i)=>{
+    const thread=new T.Mesh(filament,wet)
+    const drop=new T.Mesh(bead,wet)
+    head.add(thread,drop)
+    drop.scale.set(.005,.009,.005)
+    return {thread,drop,tip:new T.Vector3(i?-.048:.048,-.36,-.188)}
+  })
+  // Keep both light entries resident at zero intensity so the first
+  // attack does not trigger a lighting shader rebuild in the entire room.
+  const key=new T.PointLight(0xabeeff,0,.78,2)
+  const edge=new T.PointLight(0xff431d,0,.83,2)
+  camera.add(key,edge)
+  key.position.set(-.17,.151,-.03)
+  edge.position.set(.232,-.062,-.28)
+  const anchor=new T.Vector3(), mark=new T.Vector3()
+  const pose={x:0,y:0,z:0,mode:'catch',yaw:PI,tilt:0,attack:0}
+  function update(dt,t,age) {
+    if (!(age>=0 && age<1.22)) {
+      rig.visible=false
+      key.intensity=edge.intensity=0
+      return
+    }
+    rig.visible=true
+    const ramp=(lo,hi)=>T.MathUtils.smoothstep(age,lo,hi)
+    const pounce=ramp(0,.18), recoil=ramp(.18,.36)
+    const seize=ramp(.39,.57), fall=ramp(.89,1.21)
+    const bite=ramp(.12,.215)-ramp(.235,.42)+ramp(.44,.6)
+    const light=ramp(.012,.172)*(1-ramp(.87,1.16))
+    key.intensity=.39*light
+    edge.intensity=.51*light
+    pose.attack=.28+.72*pounce-.16*recoil+.16*seize
+    animal.update(dt,t,pose)
+    // Track the face rather than the feet. The impact comes entirely from
+    // the animal's motion, leaving the player's view and aim untouched.
+    head.rotation.set(.095-thorax.rotation.x+.036*sin(age*6),
+      .14*(1-pounce)+.05*sin(age*8),-.2+.28*pounce-.21*seize+.29*fall,'YXZ')
+    for(let i=0;i<2;i++){
+      const side=i?1:-1
+      const jaw=jaws[i]
+      jaw.rotation.set(.46+.403*bite,-side*.033,side*(.48-.38*bite))
+      palps[i].rotation.set(.21+.44*pounce-.21*seize,side*(-.54+.31*bite),side*.18)
+      jaw.updateMatrix()
+      const {thread,drop,tip}=drips[i]
+      const length=.018+(.091+.047*i)*ramp(.16+i*.086,.89)
+      thread.position.copy(tip).applyMatrix4(jaw.matrix)
+      drop.position.copy(thread.position)
+      drop.position.y-=length
+      thread.position.y-=length*.5
+      thread.scale.y=length
+    }
+    root.updateMatrix()
+    anchor.copy(head.position).applyMatrix4(thorax.matrix).applyMatrix4(root.matrix)
+    const scale=.47
+    const lens=max(.85,min(1.31,.7265/Math.tan(camera.fov*PI/360)))
+    const depth=.706+.062*recoil-.047*seize+max(-.022,(lens-1)*.29)
+    mark.set(.26*(1-pounce)+.023*sin(age*7),
+      -.52*(1-pounce)+.027+.016*sin(age*8)-2.43*fall,
+      -depth-3.3*(1-pounce)-.6*fall)
+    rig.scale.setScalar(scale)
+    rig.position.subVectors(mark,anchor).multiplyScalar(scale)
   }
   return {update}
 }
