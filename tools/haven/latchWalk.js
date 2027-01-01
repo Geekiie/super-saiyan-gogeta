@@ -54,9 +54,11 @@ async function open(name,code) {
       }
       return upload.apply(this,args)
     }
+    window.themes=[]
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args){
       const result=start.apply(this,args)
+      if(this.loop&&this.buffer?.duration>70)window.themes.push(Math.round(this.buffer.duration))
       // Ignore the shorter dialogue button click that precedes the copper.
       if(window.knocks&&!this.loop&&Math.abs(this.buffer?.duration-.747)<.01)
         window.knocks.push({time:Math.max(this.context.currentTime,args[0]||0),rate:this.playbackRate.value})
@@ -273,6 +275,7 @@ try {
   await both(p=>zone(p,'latch',true))
   await walk(b,'x',-24.7)
   await both(together)
+  await both(p=>p.waitForFunction(()=>window.themes.includes(100)))
   console.log('Salt road, west exit and shared keeper sprites passed')
   await both(bridge)
   await both(listen)
@@ -291,7 +294,9 @@ try {
     assert.ok(travel.some(t=>t.speed>0&&t.z<-7&&t.x>17),'No moving keeper reached the signal deck')
     for(const msg of travel)for(const k of Object.keys(msg))
       assert.ok(['type','op','zone','x','z','yaw','speed','weapon','look'].includes(k),'Unexpected travel field '+k)
-    Object.assign(evidence[i],{name,packets:travel.length,viewport:page.viewportSize()})
+    const themes=await page.evaluate(()=>window.themes)
+    assert.deepEqual(themes,i?[87,100,87]:[87,100,87,100,87])
+    Object.assign(evidence[i],{name,themes,packets:travel.length,viewport:page.viewportSize()})
   }
   await restored(a)
   assert.deepEqual(faults,[])

@@ -33,7 +33,7 @@ async function usePatch(page) {
   const game=snapshot(true),file='haven/spriteKeeper.js'
   const next=game.sources[file]+'\n/* test mount */\n'
   const hash=digest(next)
-  const media=new Set(['audio/dunlin.json','audio/alder.json','haven/music/bellhart.json']
+  const media=new Set(['audio/dunlin.json','audio/latch.json','audio/alder.json','haven/music/bellhart.json']
     .map(name=>'/files/'+game.manifest.files[name]))
   await page.route('**/manifest.json*',route=>route.fulfill({json:patched??game.manifest}))
   await page.route('**/files/*',route=>{

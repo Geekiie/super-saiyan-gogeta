@@ -1,4 +1,27 @@
 {
+  "latch": {
+    "seconds": 103,
+    "caption": {
+      "description": "A quietly joyful original instrumental chamber fantasy score for wandering the piers of a fishing village at first light. A curling, distinctly sung-by-the-wood melody on a low wooden whistle begins over the gentle alternating thumb of a plucked cittern. A soft pair of close pizzicato notes, then an isolated third note, the recurring signal of a boat arriving home. Loping 6/8, D mixolydian with passing minor colors. The whistle trades phrases with a warm, intimate, beautifully expressive fiddle. Deep bowed cello and muted hand drum enter on the second strain. A high distant fiddle harmony blossoms, then the ensemble gradually thins to the opening texture, light and suspended for a seamless return. Unhurried swells, believable sensitive human players, intimate natural stereo with the air of a small timber hall. Music only, no speech, no vocals, no ambient effects.",
+      "genres": [
+        "fantasy game score",
+        "folk chamber music"
+      ],
+      "instruments": [
+        "wooden whistle",
+        "cittern",
+        "fiddle",
+        "cello",
+        "frame drum"
+      ],
+      "keywords": [
+        "pastoral",
+        "lilting",
+        "bright",
+        "tender"
+      ]
+    }
+  },
   "vault": {
     "seconds": 5,
     "caption": {

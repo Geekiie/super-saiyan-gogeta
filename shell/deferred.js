@@ -1,6 +1,6 @@
 // Only consumers with an asynchronous loading path may be omitted at boot.
 export function isRecording(name) {
-  return name === 'audio/alder.json' || name === 'audio/dunlin.json' ||
+  return name === 'audio/latch.json' || name === 'audio/alder.json' || name === 'audio/dunlin.json' ||
     /^haven\/music\/[\w-]+\.json$/.test(name)
 }
 

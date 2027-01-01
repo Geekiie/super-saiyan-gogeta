@@ -57,12 +57,12 @@ async function bundle(t, recordings, dev = true) {
 
 test('only dev pages omit supported recording bodies and keep the complete manifest', async t => {
   const game = await bundle(t, {
-    [song]: 'song', [area]: 'area', 'audio/dunlin.json': 'road',
+    [song]: 'song', [area]: 'area', 'audio/dunlin.json': 'road', 'audio/latch.json': 'jetty',
     'audio/haven.json': 'effects', 'haven/art/hero.json': 'art', 'haven/music/charts/intro.json': 'chart'
   })
   const page = initialGame(game)
   assert.equal(page.manifest, game.manifest)
-  assert.deepEqual(Object.keys(game.sources).filter(name => !(name in page.sources)), [song, area, 'audio/dunlin.json'])
+  assert.deepEqual(Object.keys(game.sources).filter(name => !(name in page.sources)), [song, area, 'audio/dunlin.json', 'audio/latch.json'])
   const portable = { ...game, dev: false }
   assert.equal(initialGame(portable), portable)
   for (const initial of [portable, game]) {

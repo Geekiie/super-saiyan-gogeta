@@ -22,7 +22,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   const {chapter}=books
   const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction})
   let town=openTown()
-  let signal=0,signalAt=-Infinity,kilns,bells
+  let signal=0,signalAt=-Infinity,kilns,bells,harbor
   const openWood=()=>mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){
     signal=n
     signalAt=Math.max(signalAt+1,performance.now())
@@ -104,7 +104,10 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     journey.zone=zone
     if(zone==='alder')kilns??=ctx.sfx.bank('alder')
     knockAt=-Infinity
-    if(zone==='latch')bells??=ctx.sfx.bank('haven')
+    if(zone==='latch'){
+      bells??=ctx.sfx.bank('haven')
+      harbor??=ctx.sfx.bank('latch')
+    }
     journey.pos=travel.player
     lastPacket=-Infinity
   }
@@ -246,10 +249,12 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
   }
   function sound(player,sky,dt,playing) {
     const level=state.paused?.24:hud.modal?.63:1, gain=level*settings.effects*(playing?.23:1)
-    const wild=journey.zone==='alder',port=journey.zone==='latch',outdoors=journey.zone==='dunlin'||wild||port
-    music.loop('theme','canal',{gain:playing||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
+    const wild=journey.zone==='alder',coastal=journey.zone==='latch',outdoors=journey.zone==='dunlin'||wild||coastal
+    music.loop('theme','canal',{gain:playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
-    const bank=port?.65+.35*clamp(-player.z/10):wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
+    const listening=performance.now()-knockAt<1810
+    harbor?.loop('harbor','thimble',{gain:coastal?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
+    const bank=coastal?.65+.35*clamp(-player.z/10):wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075
     foley.loop('canal','surf2',{gain:gain*(.05+.28*bank),rate:.86,pan:-Math.sign(player.x)*.25})
     foley.loop('birds','birds',{gain:outdoors?gain*sky.daylight*(1-sky.rain)*.21:0,rate:.84,fade:1})
     if (sky.rain>0 && outdoors) rain??=ctx.sfx.bank('night')
@@ -257,7 +262,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     pace+=player.speed*dt/(.83+.345*clamp((player.speed-3)/2.4))
     if (pace>=1) {
       pace%=1
-      const wood=port?stage.decks.some(d=>d.kind!=='stone'&&player.x>=d.x0&&player.x<d.x1&&player.z>=d.z0&&player.z<d.z1):
+      const wood=coastal?stage.decks.some(d=>d.kind!=='stone'&&player.x>=d.x0&&player.x<d.x1&&player.z>=d.z0&&player.z<d.z1):
         !outdoors||player.z>=12.55
       foley.play('step'+(step++%4),{gain:gain*.2,pan:step%2?.055:-.055,rate:(wood?.76:.92)+.04*(step%3)})
     }
@@ -325,6 +330,7 @@ export function createExplore(ctx,root,s,ensemble,onAction) {
     for (const {people,stage} of stages.values()) {people.dispose();stage.dispose()}
     music?.dispose()
     kilns?.dispose()
+    harbor?.dispose()
     bells?.dispose()
     foley?.dispose()
     rain?.dispose()
