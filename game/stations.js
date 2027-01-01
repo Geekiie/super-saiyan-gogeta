@@ -6,7 +6,21 @@ export function createStations(T,scene) {
     [10.5,-3.5,'FUSE RACK'],[-5.5,-11.5,'SWITCHGEAR'],
     [10.5,-11.5,'RELIEF VALVE'],[2.5,-11.5,'AIRLOCK']
   ]
-  const boxes = [], pilots = [], parts = []
+  const boxes = [], pilots = [], parts = [], cabinets=[]
+  const camera=scene.children.find(child=>child.isPerspectiveCamera)
+  const view=new T.Frustum(),projection=new T.Matrix4()
+  // A cabinet occupies less than one bay. Skip it when its whole footprint
+  // is hidden behind the solid portion of an intervening partition.
+  function obscured(a,b,x,z,dx,dz) {
+    for(let wall=-4;wall<=4;wall+=8) {
+      if((a-wall)*(x-wall)>=0||Math.abs(x-wall)<=dx)continue
+      const u=(wall-a)/(x-a)
+      const cross=b+(z-b)*u
+      const spread=u*(dz+Math.abs(z-b)*dx/Math.abs(x-a))/(1-dx/Math.abs(x-a))
+      if(Math.abs(cross-8*Math.round(cross/8))>1.88+spread)return true
+    }
+    return false
+  }
   const {PI,sin,cos} = Math
   let seed=990405
   const rand = () => (seed=(1664525*seed+1013904223)>>>0)/4294967296
@@ -21,7 +35,7 @@ export function createStations(T,scene) {
   function map(c) {
     const m=new T.CanvasTexture(c)
     m.colorSpace=T.SRGBColorSpace
-    m.anisotropy=4
+    m.anisotropy=2
     return m
   }
   function text(c,s,x,y,size,color,limit=999) {
@@ -50,8 +64,8 @@ export function createStations(T,scene) {
     }
   }))
   const metal=new T.MeshStandardMaterial({map:patina,roughness:.68,metalness:.24})
-  const cube=new T.BoxGeometry(), tube=new T.CylinderGeometry(1,1,1,16)
-  const circle=new T.CylinderGeometry(1,1,1,32)
+  const cube=new T.BoxGeometry(), tube=new T.CylinderGeometry(1,1,1,10)
+  const circle=new T.CylinderGeometry(1,1,1,24)
   const transform=new T.Object3D()
   // Batch the hardware, including fasteners, grilles and the keyboard.
   function kit(parent,x=0,y=0,z=0) {
@@ -69,7 +83,7 @@ export function createStations(T,scene) {
       for(const [geo,data] of sets) {
         const mesh=new T.InstancedMesh(geo,metal,data.length)
         data.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m); mesh.setColorAt(i,c)})
-        mesh.receiveShadow=true
+        mesh.computeBoundingSphere()
         g.add(mesh)
       }
     })
@@ -134,6 +148,7 @@ export function createStations(T,scene) {
   let card,fuse,installed,wheel,door,monitor,feed,video
   sites.forEach(([x,z,title],i)=>{
     const k=kit(scene,x,0,z), {box,disk,pipe,panel}=k
+    cabinets.push({g:k.g,x,z,bound:new T.Sphere(new T.Vector3(x,1.4,z),1.78)})
     const depth=[.54,.76,.55,.59,.76,.59][i]
     boxes.push({x,z:z-.38+depth/2,w:1.54,d:depth})
     box(black,0,2.36,-.329,1.49,.322,.102)
@@ -244,6 +259,11 @@ export function createStations(T,scene) {
   })
   parts.forEach(build=>build())
   parts.length=0
+  for(const {g} of cabinets)g.traverse(item=>{
+    if(item===door.g||item===card.g||item===wheel.g)return
+    item.updateMatrix()
+    item.matrixAutoUpdate=false
+  })
 
   // One fixed camera looking down a partially submerged pump gallery.
   // Refract the lower part of the frame scanline by scanline for the water.
@@ -314,7 +334,16 @@ export function createStations(T,scene) {
   let last=-1,nextScan=0,punched=0,angle=0,opening=0
   function update(dt,t,stage) {
     const changed=last!==stage
-    if(changed||t>=nextScan){
+    if(camera) {
+      camera.updateMatrixWorld()
+      view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      const {x:a,z:b}=camera.position
+      for(const {g,x,z,bound} of cabinets) {
+        g.visible=view.intersectsSphere(bound)&&b>=z-.59&&
+          !obscured(a,b,x,z,.8,.4)&&!obscured(b,a,z,x,.4,.8)
+      }
+    }
+    if(changed||(cabinets[1].g.visible&&t>=nextScan)){
       scan(t,stage>=2)
       nextScan=t+(stage>=2?.28:.105)
     }

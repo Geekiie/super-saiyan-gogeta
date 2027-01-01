@@ -16,6 +16,7 @@ export function createNightMap(T, scene) {
   const tube=lamp('tube',0xbceaff,1.4), emergency=lamp('emergency',0xff5a19,1.1)
   const led=new T.MeshBasicMaterial()
   const block = new T.BoxGeometry(), pipe = new T.CylinderGeometry(1,1,1,12)
+  const cable = new T.CylinderGeometry(1,1,1,5,1,true)
   const round = new T.TorusGeometry(1,.12,6,18)
   const dummy = new T.Object3D(), up=new T.Vector3(0,1,0)
   let ox=0,oz=0,a=0,ca=1,sa=0
@@ -25,9 +26,16 @@ export function createNightMap(T, scene) {
     const p=pos(x,0,z)
     boxes.push({x:p.x,z:p.z,w:abs(w*ca)+abs(d*sa),d:abs(d*ca)+abs(w*sa)})
   }
+  const bay = n => n < -4 ? -1 : n > 4 ? 1 : 0
   function instance(shape,material,color) {
-    const key=shape.uuid+material.uuid
-    if (!batches.has(key)) batches.set(key,{shape,material,items:[]})
+    // Keep structural shapes in the torch's shadow pass. Group the thousands
+    // of small parts by bay, so looking away culls their entire batch.
+    const {x,y,z}=dummy.scale
+    const large=material===paint && y>.27 && x>.105 && z>.105
+    const detail=material===paint && !large && shape!==round
+    const cell=detail ? bay(dummy.position.x)+3*bay(dummy.position.z) : 'all'
+    const key=shape.uuid+material.uuid+cell
+    if (!batches.has(key)) batches.set(key,{shape,material,large,items:[]})
     dummy.updateMatrix()
     batches.get(key).items.push([dummy.matrix.clone(),color])
   }
@@ -42,7 +50,7 @@ export function createNightMap(T, scene) {
     dummy.position.copy(start).lerp(end,.5)
     dummy.scale.set(r,start.distanceTo(end),r)
     dummy.quaternion.setFromUnitVectors(up,end.sub(start).normalize())
-    instance(pipe,paint,color)
+    instance(r<=.033?cable:pipe,paint,color)
   }
   function wheel(x,y,z,r) {
     box(red,x,y,z,r,r,r,paint,0,round)
@@ -56,7 +64,7 @@ export function createNightMap(T, scene) {
     draw(el.getContext('2d'),w,h)
     const t = new T.CanvasTexture(el)
     t.colorSpace=T.SRGBColorSpace
-    t.anisotropy=4
+    t.anisotropy=2
     return t
   }
   // Several scales of concrete grain plus spalled paint, casting seams, and
@@ -351,17 +359,18 @@ export function createNightMap(T, scene) {
     box(0x131b1c,0,2.28,.29,1.097,1.097,.55,paint,0,round)
     rod(0x111a1b,0,2.28,.251,0,2.28,.292,1.08)
     rod(alloy,0,2.28,.292,0,2.28,.455,.19)
-    const spin=new T.Group()
+    const spin=new T.InstancedMesh(vane,vaneMat,6)
     const mount=new T.Group()
     mount.position.copy(pos(0,2.28,.353)); mount.rotation.y=a
     mount.add(spin)
     scene.add(mount)
     for(let i=0;i<6;i++) {
       const k=i*PI/3
-      const blade=new T.Mesh(vane,vaneMat)
-      blade.position.set(-sin(k)*.615,cos(k)*.615,0)
-      blade.rotation.set(0,.332,k-.264,'ZYX')
-      spin.add(blade)
+      dummy.position.set(-sin(k)*.615,cos(k)*.615,0)
+      dummy.rotation.set(0,.332,k-.264,'ZYX')
+      dummy.scale.set(1,1,1)
+      dummy.updateMatrix()
+      spin.setMatrixAt(i,dummy.matrix)
     }
     rotors.push({spin,rate:rnd(.33,2.14)*s})
     for(let i=-6;i<=6;i++) box(iron,0,2.28+i*.2,.464,2.65,.043,.064)
@@ -589,14 +598,17 @@ export function createNightMap(T, scene) {
   ceiling.rotation.x=PI/2;ceiling.position.y=4.2
   scene.add(ceiling)
 
-  for (const {shape,material,items} of batches.values()) {
+  for (const {shape,material,large,items} of batches.values()) {
     const mesh=new T.InstancedMesh(shape,material,items.length)
     const color=new T.Color()
     items.forEach(([m,c],index)=>{
       mesh.setMatrixAt(index,m)
       mesh.setColorAt(index,color.setHex(c))
     })
-    mesh.receiveShadow=mesh.castShadow=material===paint || material===wallPaint
+    mesh.castShadow=large || material===wallPaint
+    mesh.receiveShadow=material===paint || material===wallPaint
+    mesh.computeBoundingSphere()
+    mesh.matrixAutoUpdate=false
     scene.add(mesh)
   }
   batches.clear()
