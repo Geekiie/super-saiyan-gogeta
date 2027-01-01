@@ -64,7 +64,8 @@ export function createControls(ctx, movement, combat, sound) {
     refresh()
   }
   state.controls = { gamepad, pause, menu, equip, target, view, flight:movement.flight, jump:movement.jump,
-    mash:combat.mash, cancel:combat.cancel, attack: pressed => combat.attack(pressed && playing()) }
+    mash:combat.mash, cancel:combat.cancel, guard: pressed => combat.guard(pressed && playing()),
+    attack: pressed => combat.attack(pressed && playing()) }
   const pad = modules['gamepad.js'].createGamepad(state)
 
   // Only claim gameplay shortcuts in an active session. Leave Esc available.
@@ -81,6 +82,7 @@ export function createControls(ctx, movement, combat, sound) {
     if (state.inRoom) { e.preventDefault(); e.returnValue = true }
   }, { signal })
   window.addEventListener('keydown', e => {
+    if (e.altKey && e.code === 'Enter') return
     // Old downloadable shells have a global U shortcut. Keep installation explicit.
     if (e.code === 'KeyU' && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation()
     if (!state.inRoom || e.target?.tagName === 'INPUT') return
@@ -109,12 +111,18 @@ export function createControls(ctx, movement, combat, sound) {
     if (e.code === 'KeyQ' && state.picker && !state.gamepad) menu(false)
   }, { signal })
   window.addEventListener('mousedown', e => {
+    if (e.button === 2 && locked() && playing()) {
+      if (state.gamepad) gamepad(false)
+      combat.guard(true)
+      return
+    }
     if (e.button !== 0) return
     sound.enable()
     if (state.gamepad && !state.picker) gamepad(false)
     if (playing() && locked()) combat.attack(true)
   }, { signal })
   window.addEventListener('mouseup', e => {
+    if (e.button === 2 && !state.gamepad) combat.guard(false)
     if (e.button === 0 && !state.gamepad && locked()) combat.attack(false)
   }, { signal })
   window.addEventListener('blur', () => {

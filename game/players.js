@@ -260,13 +260,14 @@ export function createPlayers(T, scene, camera) {
     remote.visible = false;
     const farCast = { weight: 0 }, target = vector(0, 0, 0);
     let remoteStride = 0, remoteRun = 0, remoteLift = 0, remoteFly = 0;
-    let look = 0, strafe = 0, forward = 1;
-    function animate(dt,t,other,action,impact) {
+    let look = 0, strafe = 0, forward = 1, block = 0;
+    function animate(dt,t,other,action,impact,blocking) {
       const ease = 1 - Math.exp(-14*dt);
       team(remote,other.slot);
       if (!local) nameplate(other.name, other.slot);
       target.set(other.x,other.y,other.z);
       const snap = !remote.visible || remote.position.distanceToSquared(target) > 9;
+      block = lerp(block, Number(!!blocking), snap ? 1 : 1 - Math.exp(-26*dt));
       remote.visible = true;
       const dx = target.x - remote.position.x, dz = target.z - remote.position.z;
       const distance = Math.hypot(dx,dz);
@@ -293,7 +294,7 @@ export function createPlayers(T, scene, camera) {
       remoteLift += ((other.grounded ? 0 : 1)-remoteLift)*ease;
       remoteStride += dt*(6+remoteRun*7);
       const swing = Math.sin(remoteStride)*remoteRun*(1-remoteLift);
-      const glide = remoteFly*(1-Math.max(attack.guard,farCast.weight));
+      const glide = remoteFly*(1-Math.max(attack.guard,farCast.weight,block));
       const tilt = glide*(.12+.56*remoteRun);
       head.rotation.x += tilt*.88;
       hips.rotation.x = -tilt;
@@ -321,7 +322,7 @@ export function createPlayers(T, scene, camera) {
         arm.rotation.x = lerp(arm.rotation.x,.14-remoteRun*.85,glide);
         forearm.rotation.x = lerp(forearm.rotation.x,.38,glide);
         const w = farCast.side && farCast.side !== s ? 0 : farCast.weight;
-        wrist.userData.cast(w);
+        wrist.userData.cast(w*(1-block));
         if (w) {
           const f = farCast.fire;
           const high = farCast.kind === 'masenko', cross = farCast.kind === 'galick';
@@ -333,6 +334,13 @@ export function createPlayers(T, scene, camera) {
           forearm.rotation.z = lerp(forearm.rotation.z,-s*lerp(.92,.065,f),w);
           wrist.rotation.y = lerp(wrist.rotation.y,s*lerp(high ? 1.32 : -.80,-1.32,f),w);
         }
+        // Cross the forearms in front of the chin, one slightly farther out.
+        arm.rotation.x = lerp(arm.rotation.x,1.58+.14*remoteRun+.08*flinch,block);
+        arm.rotation.y = lerp(arm.rotation.y,0,block);
+        arm.rotation.z = lerp(arm.rotation.z,-s*.71,block);
+        forearm.rotation.x = lerp(forearm.rotation.x,2.11+s*.29,block);
+        forearm.rotation.z = lerp(forearm.rotation.z,-s*.55,block);
+        wrist.rotation.y = lerp(wrist.rotation.y,s*.82,block);
       }
     }
     return { root:remote, animate };
@@ -430,17 +438,17 @@ export function createPlayers(T, scene, camera) {
     blend(fire,s*(.189+tremor),-.126+tremor,-.546,-1.03,-1.04,.71);
   }
   let stride = 0, run = 0, lift = 0;
-  let fly = 0;
+  let fly = 0, block = 0;
   hands.visible = false;
   function update(dt, t, self, other, menu, combat) {
     const third = !!combat?.thirdPerson;
     hands.visible = !menu && !combat?.dead && !third;
     if (!menu && third && !combat?.dead) {
-      avatar.animate(dt,t,self,combat.local,combat.hurt);
+      avatar.animate(dt,t,self,combat.local,combat.hurt,combat.guard);
     } else avatar.root.visible = false;
     if (menu) {
       opponent.root.visible = false;
-      nearCast.weight = fly = 0;
+      nearCast.weight = fly = block = 0;
       return;
     }
     team(hands,self.slot);
@@ -457,6 +465,7 @@ export function createPlayers(T, scene, camera) {
     const hurt = recoil(combat?.hurt);
     cast(nearCast,combat?.local,dt);
     fly += (Number(!!self.flying) - fly)*ease;
+    block = lerp(block,Number(!!combat?.guard),1 - Math.exp(-26*dt));
     for (let i=0; i<2; i++) {
       const s = sides[i], wrist = fists[i];
       const swing = run * Math.sin(stride) * s * (1-lift);
@@ -478,13 +487,23 @@ export function createPlayers(T, scene, camera) {
         s*lerp(.74 + .13*swing + .03*breath - .18*guard, .76, reach), 'ZXY'
       );
       viewCast(wrist,s,nearCast,fly*(1-local.guard),t);
+      if (block > .001) {
+        const p = wrist.position, r = wrist.rotation;
+        p.x = lerp(p.x,-s*.118,block);
+        p.y = lerp(p.y,-.081+.006*breath+.018*hurt,block);
+        p.z = lerp(p.z,-.48+s*.044+.03*hurt,block);
+        r.x = lerp(r.x,-.17,block);
+        r.y = lerp(r.y,-s*.78,block);
+        r.z = lerp(r.z,s*.83,block);
+        if (block > .4) wrist.userData.cast(0);
+      }
     }
     // Don't fill the whole screen with the inside of a head when crossing paths.
     if (!other || Math.hypot(camera.position.x-other.x, camera.position.y-other.y-1.65, camera.position.z-other.z) < .52) {
       opponent.root.visible = false;
       return;
     }
-    opponent.animate(dt,t,other,combat?.remote,combat?.landed);
+    opponent.animate(dt,t,other,combat?.remote,combat?.landed,combat?.remoteGuard);
   }
   return { update };
 }

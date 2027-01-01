@@ -49,15 +49,20 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   const v = state.battle ??= {self,other:null,local:null,remote:null,balls:[],hurt:Infinity,
     landed:Infinity,held:false,queued:0,side:-1,cooldown:0}
   const send = msg => channel.send(msg)
+  v.guard ??= false
+  v.remoteGuard ??= false
   state.health ??= {hp:[100,100],respawn:[0,0]}
   if (channel.online) send({type:'syncHealth'})
-  function health(hp,remaining) {
+  function health(hp,remaining,m={}) {
     const wasDead = state.dead
     const knockedOut = state.health.hp[1-self.slot] > 0 && hp[1-self.slot] === 0
     state.health = {hp,respawn:remaining.map(ms=>ms ? performance.now()+ms : 0)}
+    state.health.guard = m.guard ?? [false,false]
+    v.remoteGuard = !!state.health.guard[1-self.slot]
     state.dead = v.dead = hp[self.slot] === 0
     state.frozen = state.dead || !!state.clash
     if (state.dead && !wasDead) {
+      v.guard = v.wantGuard = false
       v.held = state.picker = false
       v.local = null
       v.queued = 0
@@ -77,7 +82,17 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     document.dispatchEvent(new Event('healthui'))
     refresh()
   }
+  function guard(held) {
+    v.wantGuard = !!held && state.selected === 'punch' && state.inRoom && !state.frozen &&
+      !state.picker && !state.paused && !state.settingsOpen && !state.dead
+    if (v.wantGuard) { v.held = false; v.queued = 0 }
+    const active = v.wantGuard && !v.local
+    if (v.guard === active) return
+    v.guard = active
+    send({type:'guard',active})
+  }
   function attack(held) {
+    if (held && (v.guard || v.wantGuard)) return
     if (!held && v.held && beam(v.local?.kind) && !v.local.firing) {
       v.local.release = performance.now()
     }
@@ -85,6 +100,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     if (v.held) { v.queued = .12; sound.enable() }
   }
   function cancel() {
+    guard(false)
     v.held = false
     v.queued = 0
     if (beam(v.local?.kind) && !v.local.firing && !state.clash) {
@@ -117,9 +133,12 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   function receive(m) {
     switch (m.type) {
       case 'rtc': state.share.receive(m.data); break
-      case 'health': health(m.hp,m.respawn); break
+      case 'health': health(m.hp,m.respawn,m); break
       case 'ready':
       case 'peer':
+        guard(false)
+        v.remoteGuard = false
+        state.health.guard = [false,false]
         if (m.online === false) state.share.stop()
         v.peer = v.remote = null
         if (state.clash) stopClash()
@@ -142,11 +161,13 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
       case 'stop': v.remote = null; break
       case 'hit':
         if (!net.other || state.clash) return
-        movement.shove(m.dx,m.dz,profiles[m.kind].force,m.dy)
+        movement.shove(m.dx,m.dz,profiles[m.kind].force*(m.blocked ? .2 : 1),m.dy)
         v.hurt=0
         sound.play('hurt')
         break
       case 'clash':
+        guard(false)
+        v.remoteGuard = false
         state.picker = false
         state.frozen = true
         state.clash = v.clash = {score:0,until:performance.now()+m.duration,next:null}
@@ -244,6 +265,8 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
   function update(dt) {
     channel.sync(net,state,receive)
     if (!state.inRoom) {
+      guard(false)
+      v.remoteGuard = false
       if (v.room) {
         stopClash()
         health([100,100],[0,0])
@@ -268,6 +291,7 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     }
     v.cooldown-=dt
     v.local=tickAction(v.local,self,v.other,false,dt)
+    if (v.wantGuard || v.guard) guard(v.wantGuard)
     v.remote=tickAction(v.remote,v.other,self,true,dt)
     if (!state.dead && !v.local && v.cooldown<=0 && (v.held || v.queued>0) && !state.picker && !state.paused) {
       const kind=state.selected || 'punch'
@@ -299,5 +323,5 @@ export function createCombat(ctx,movement,obstacles,energy,sound) {
     showing = charging
     return view
   }
-  return {attack,cancel,mash,update:frame}
+  return {attack,guard,cancel,mash,update:frame}
 }

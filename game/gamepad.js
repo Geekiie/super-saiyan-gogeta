@@ -32,6 +32,10 @@ export function createGamepad(state) {
     }
   }
   function release(fire = false) {
+    if (!fire && memory.guard) {
+      controls().guard(false)
+      memory.guard = false
+    }
     if (memory.trigger) {
       if (!fire && controls().cancel) controls().cancel()
       else controls().attack(false)
@@ -130,6 +134,13 @@ export function createGamepad(state) {
     self.pitch = Math.max(-1.53, Math.min(1.53, self.pitch - ry * turn))
     if (pressed(1)) controls().flight()
     if (pressed(0) && self.grounded && !self.flying) controls().jump()
+    if (pressed(4)) {
+      controls().guard(true)
+      memory.guard = true
+    } else if (!buttons[4] && memory.guard) {
+      controls().guard(false)
+      memory.guard = false
+    }
     if (pressed(7)) {
       controls().attack(true)
       memory.trigger = true
