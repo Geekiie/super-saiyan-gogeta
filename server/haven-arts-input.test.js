@@ -37,6 +37,38 @@ test('arts reserve lane keys in all four layouts, keep remaps through settings m
   }
 })
 
+test('Resetting 5K restores its own defaults and preserves the four-lane book',()=>{
+  const settings=controls.defaults()
+  const four=bindArts(settings,controls,()=>{})
+  const five=bindArts(settings,controls,()=>{},()=>5)
+  four.remap(0,'ShiftRight')
+  four.remap(3,'KeyB')
+  assert.deepEqual(five.keys(),['ShiftLeft','KeyZ','KeyX','Period','Slash'])
+  assert.equal(five.remap(0,'Space'),false)
+  assert.equal(five.remap(3,'Comma'),true)
+  assert.equal(four.keys()[3],'KeyB')
+  five.resetKeys()
+  assert.equal(five.keys()[3],'Period')
+  assert.equal(four.keys()[0],'ShiftRight')
+})
+
+test('Every default keyboard chord casts its own art, including the period key',()=>{
+  for(const [slot,code] of ['KeyZ','KeyX','Period','Slash'].entries()){
+    const settings=controls.defaults()
+    const ctx={state:{settings:{haven:settings}},modules:{
+      'haven/settings.js':controls,
+      'haven/artsBook.js':{createArtsBook:()=>({})},
+      'haven/artsHud.js':{createArtsHud:()=>({draw:()=>{}})}
+    }}
+    const s={phase:'playing',plan:{chart,arts:1<<slot},judge:createJudge(chart,{arts:1<<slot}),
+      impact:chart.finalImpact,until:chart.duration,audio:{position:()=>1100}}
+    const input=createArts(ctx,null,s,{}, {play:()=>{}})
+    input.key({code:'Space'},true)
+    input.key({code},true)
+    assert.equal(s.judge.casts[0].slot,slot)
+  }
+})
+
 test('hold through count-in, calibrated cast, controller cadence, pause, reset and playback all use one clock',()=>{
   const settings={...controls.defaults(),inputOffset:40,audioOffset:50}
   const ctx={state:{settings:{haven:settings}},modules:{

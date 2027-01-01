@@ -11,7 +11,7 @@ export function bindArts(settings,controls,save,countForBook=()=>4){
   const lanes=()=>settings.bindings[countForBook()]
   const allowed=(code,index=0)=>(controls.assignable(code)||(index===0&&shift(code)))&&!lanes().includes(code)
   function keys(count=countForBook()){
-    const src=settings.artsByWidth?.[count]??settings.artsKeys
+    const src=count===4?settings.artsKeys:settings.artsByWidth?.[count]
     const taken=new Set(settings.bindings[count])
     const out=base.map((code,i)=>{
       const key=Array.isArray(src)&&(controls.assignable(src[i])||(i===0&&shift(src[i])))?src[i]:code

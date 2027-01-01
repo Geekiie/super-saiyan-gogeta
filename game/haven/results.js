@@ -323,6 +323,7 @@ const template = `<article role="dialog" aria-modal="true" aria-labelledby="titl
   <div class="impact">${impact.map(([id,name]) => `<div><label>${name}</label><b id="${id}"></b></div>`).join('')}</div>
   <div class="haul">
     <aside id="relic-report" role="status" hidden><canvas aria-hidden="true"></canvas><b></b></aside>
+    <span id="point-report" hidden>+1 skill point · Equip in Dunlin with K</span>
     <aside id="art-report" hidden></aside>
   </div>
   <aside id="trial" hidden>
@@ -475,6 +476,7 @@ tr[aria-hidden=true] td { border-color:transparent }
 .haul { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; column-gap:1.4em }
 #relic-report:not([hidden]) { display:flex; align-items:center; gap:.55em; font-size:.96em; margin-top:.25em }
 #relic-report canvas { width:2.2em; height:2.2em; image-rendering:pixelated }
+#point-report { color:var(--pale); font-size:.92em; margin-top:.25em }
 #art-report { color:var(--aqua); text-align:center; font-size:.93em; padding:.54em 0 0 }
 @media(max-height:605px) and (min-width:641px) {
   #relic-report:not([hidden]) { margin-top:.12em }
@@ -791,6 +793,8 @@ export function createResults(ctx, parent, actions) {
     const art=ctx.modules?.['haven/relics.js'],id=loot||relic
     const item=art?.relics[id]
     badge.hidden=!item
+    get('point-report').hidden=!loot
+    if(loot)set('point-report',ctx.state?.gamepad?'+1 skill point · Journal › Arts':'+1 skill point · Press K in Dunlin')
     if(!item)return
     art.drawRelic(badge.querySelector('canvas'),id)
     badge.querySelector('b').textContent=(loot?'Found ':'Equipped ')+item.name

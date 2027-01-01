@@ -77,12 +77,12 @@ await guestDuet({name:'relics',guests,required:['relics']},async({round,both,sho
     const badge=page.locator('.rh-root #relic-report')
     if(!repeat||wearing){
       await badge.waitFor()
-      assert.equal((await badge.textContent()).trim(),(repeat?'Equipped':'Found')+' Felt Clapper')
+      assert.match(await badge.textContent(),repeat?/Equipped Felt Clapper/:/Found Felt Clapper/)
       assert.ok(await badge.locator('canvas').evaluate(c=>c.width===32&&c.height===32&&
         c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)))
     }else assert.ok(await badge.isHidden(),'Repeated rescue granted a duplicate relic')
     await shot(seat,repeat?'repeat':'reward')
-    const {judge,inputs}=await verifiedReplay(seat,wearing?2:undefined,wearing?1:undefined,repeat?.90:.95)
+    const {judge,inputs}=await verifiedReplay(seat,wearing?2:undefined,wearing?1:undefined,repeat ? .90 : .95)
     const {stats,events,work}=judge
     assert.equal(await page.textContent('.rh-root #damageTaken'),String(stats.damageTaken))
     assert.equal(inputs.filter(([,lane])=>lane<0).length,wearing?1:0)

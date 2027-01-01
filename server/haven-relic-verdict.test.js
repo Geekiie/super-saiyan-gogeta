@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {chart} from '../game/haven/bellhart.js'
+import {chart as windray} from '../game/haven/windray.js'
 import {chart as dredger} from '../game/haven/dredger.js'
 import {arrange} from '../game/haven/quantum.js'
 import {arrangeFive} from '../game/haven/bellhartFive.js'
@@ -120,6 +121,27 @@ test('Independent guard gear can turn a close Dredger duet while preserving both
     for(const [seat,judge] of [[a,first],[b,second]]){
       for(const key of ['hp','stamina','accuracy','score'])assert.equal(seat.result.personal[key],judge.stats[key])
       assert.equal(seat.result.personal.contribution,judge.work/judge.staminaTarget)
+    }
+  }
+})
+
+test('A fully equipped 2048-input journal fits every current weapon, encounter and width',()=>{
+  for(const song of [chart,windray,dredger])for(const weapon of ['longsword','hammer','daggers']){
+    const variant=arrange(song,{weapon,seed:0xffffffff})
+    for(const part of song===chart?[variant,arrangeFive(variant)]:[variant]){
+      const {a,begin}=duet()
+      begin([part,14,3],[song])
+      const judge=createJudge(part,{arts:14,relic:3})
+      // Exercise maximum upload sizes with key edges in the empty count-in.
+      for(let i=0;i<1024;i++){
+        judge.press(0,-5000+2*i)
+        judge.release(0,-4999+2*i)
+      }
+      judge.finish()
+      assert.ok(a.app.submit(judge.replay()))
+      assert.equal(a.sent.find(m=>m.op==='submit').total,2048)
+      assert.equal(a.sent.filter(m=>m.op==='edges').length,64)
+      assert.equal(a.data.haven.complete,true)
     }
   }
 })

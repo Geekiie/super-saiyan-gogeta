@@ -193,7 +193,6 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       catch { shared.owner?.notice?.('Guest codex updated for this visit. Device storage is unavailable.') }
       if(!prior?.clears&&next.clears){
         result.loot=enemyIds.indexOf(entry.id)
-        shared.owner?.notice?.('1 skill point earned · Press K in Dunlin to equip arts and relics')
       }
       if(skills && run.scores){
         const mark=skills.measure(run.chart,result.stats,result.events)
@@ -225,7 +224,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
         if (entry && !run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
             data.character.enemies?.[entry.id]?.clears === 1) {
           result.loot=enemyIds.indexOf(entry.id)
-          shared.owner.notice?.(entry.name.replace(/^The /,'')+' entered in your codex · 1 skill point earned')
+          if(session.result!==result)shared.owner.notice?.(entry.name.replace(/^The /,'')+' entered in your codex · 1 skill point earned')
         }
       }
       // Updating the optional register must not defer the next song's start.
