@@ -11,6 +11,28 @@ function element(tag,value) {
   return el
 }
 
+// Freeze a three-quarter view of the actual speaker. Use the figure's eye
+// anchor to keep shorter residents level with the rest of the cast.
+const residents=new Set(['tavi','dessa','cook','pilot','trader','fishmonger','passenger','potter','orro','villager','eda','finch','dyer','dog'])
+function showSpeaker(ctx,canvas,id) {
+  const role=id==='hooks'?'cook':id==='miller'?'villager':id
+  canvas.hidden=!residents.has(role)
+  if(canvas.hidden||canvas.dataset.sitter===role)return
+  const mod=name=>ctx.modules['haven/'+name+'.js']
+  const portrait=mod('citizenPortrait'),dog=role==='dog'
+  const palette=portrait.colors(mod('spriteKeeper').keeperColors,role)
+  const raster=mod('spriteRaster').createRaster(ctx.THREE,112,96,56,86,palette)
+  try {
+    const pose={heads:mod('headAtlas').createHeads(ctx),role,artist:mod('citizenProps'),portrait,
+      act:dog?'listen':'idle',time:.52,phase:.1,effort:0,run:0,side:Math.SQRT1_2,front:Math.SQRT1_2}
+    raster.draw(dog?mod('citizenSpaniel').drawSpaniel:mod('citizenFigure').drawFigure,pose)
+    const pixels=new Uint8ClampedArray(raster.texture.image.data.buffer)
+    const x=dog?56:raster.pivotX+pose.hx,y=dog?65:raster.pivotY+pose.hy
+    canvas.getContext('2d').putImageData(new ImageData(pixels,112,96),20-x,23-y)
+    canvas.dataset.sitter=role
+  }finally{raster.texture.dispose()}
+}
+
 export function createDunlinHud(ctx,root,story,actions) {
   const style=document.createElement('style')
   style.textContent=ctx.sources['haven/village.css']
@@ -23,6 +45,7 @@ export function createDunlinHud(ctx,root,story,actions) {
       <span class="rh-walk"></span></footer>
     <div class="rh-speech" role="dialog" aria-label="Conversation" hidden>
       <button type="button" class="rh-close" aria-label="End conversation">×</button>
+      <canvas class="rh-speaker" width="40" height="40" aria-hidden="true" hidden></canvas>
       <div class="rh-byline"><h2></h2><span></span></div>
       <p aria-live="polite"></p><div class="rh-choices"></div>
     </div>
@@ -48,6 +71,7 @@ export function createDunlinHud(ctx,root,story,actions) {
     speech.hidden=!dialog
     ui.classList.toggle('rh-reading',!!dialog||!book.hidden)
     if (!dialog) return
+    showSpeaker(ctx,$('.rh-speaker'),dialog.id)
     $('.rh-byline h2').textContent=dialog.speaker
     $('.rh-byline span').textContent=dialog.role
     $('p').textContent=dialog.text
