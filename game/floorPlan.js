@@ -1,8 +1,8 @@
 // Coordinates in metres. Every doorway is shared by the walls, plan and spider.
 export const width=72,depth=48
 export const rooms=[], walls=[]
-export const doors=[[5,9,1],[9,6],[4.5,1.5],[4.5,-1.5],[1.65,-6.5,1],
-  [-1.65,-6.5,1],[-4.5,-1.5],[-4.5,1.5],[-5,9,1],[-9.5,-6],[-9,6],[-3.4,6]]
+export const doors=[[5,9,1],[8.1,6],[4.9,2.25],[4.9,-2.25],[2.35,-6.5,1],
+  [-2.35,-6.5,1],[-4.9,-2.25],[-4.9,2.25],[-5,9,1],[-9.5,-6],[-9,6],[-4,6]]
   .map(([x,z,v])=>({x,z,vertical:!!v}))
 function wall(vertical,fixed,lo,hi,openings=[],glass=false){
   walls.push([vertical,fixed,lo,hi,openings,glass])
@@ -21,41 +21,41 @@ export function heightAt(x,z) {
   return 3.15
 }
 // Two cross passages link the original reception and office to the long galleries.
-wall(true,-12,-24,12,[[-13.5,'NORTH HALL','WAREHOUSE'],[0,'RECEPTION','WEST WING']])
-wall(true,12,-24,12,[[-13.5,'ATRIUM','NORTH HALL'],[0,'EAST WING','RECEPTION']])
+wall(true,-12,-24,12,[[-14.25,'NORTH HALL','WAREHOUSE'],[0,'RECEPTION','WEST WING']])
+wall(true,12,-24,12,[[-14.25,'ATRIUM','NORTH HALL'],[0,'EAST WING','RECEPTION']])
 wall(false,-12,-12,12,[[-9,'NORTH HALL','MANAGER'],[9,'NORTH HALL','OPEN OFFICE']])
 wall(false,12,-12,12,[[-9,'IT','SOUTH HALL'],[9,'SECURITY','SOUTH HALL']])
 wall(false,-1.5,-36,-12,[[-30,'WAREHOUSE','WEST HALL'],[-18,'WAREHOUSE','WEST HALL']])
-wall(true,0,-24,-15,[],true)
-const director=add('Director’s Office','executive',-12,0,-24,-15,true)
-add('Boardroom','meeting',0,12,-24,-15)
-wall(false,-15,-12,12,[[-6,'DIRECTOR','NORTH HALL'],[6,'BOARDROOM','NORTH HALL']],true)
-const sales=add('Sales','desks',25.65,36,-12,-1.5,true)
-add('Support','desks',12,22.35,-12,-1.5)
+wall(true,0,-24,-16.5,[],true)
+const director=add('Director’s Office','executive',-12,0,-24,-16.5,true)
+add('Boardroom','meeting',0,12,-24,-16.5)
+wall(false,-16.5,-12,12,[[-6,'DIRECTOR','NORTH HALL'],[6,'BOARDROOM','NORTH HALL']],true)
+const sales=add('Sales','desks',26.35,36,-12,-2.25,true)
+add('Support','desks',12,21.65,-12,-2.25)
 wall(false,-12,12,36,[[17.175,'ATRIUM','SUPPORT'],[24,'ATRIUM','EAST HALL'],[33.8,'ATRIUM','SALES']])
-wall(false,-1.5,12,36,[[17.175,'SUPPORT','EAST HALL'],[30.825,'SALES','EAST HALL']],true)
-for(const x of [22.35,25.65])wall(true,x,-12,-1.5,[[-6.75,x<24?'SUPPORT':'EAST HALL',x<24?'EAST HALL':'SALES']])
+wall(false,-2.25,12,36,[[17.175,'SUPPORT','EAST HALL'],[30.825,'SALES','EAST HALL']],true)
+for(const x of [21.65,26.35])wall(true,x,-12,-2.25,[[-7.125,x<24?'SUPPORT':'EAST HALL',x<24?'EAST HALL':'SALES']])
 for(const side of [-1,1]){
   const l=side<0?-36:12,mid=l+12,r=l+24
   const one=side<0?'Records':'Studio',two=side<0?'Mailroom':'Personnel'
-  add(one,side<0?'files':'training',l,mid-1.65,1.5,12)
-  add(two,side<0?'print':'desks',mid+1.65,r,1.5,12)
-  wall(true,mid-1.65,1.5,12,[[6.75,one.toUpperCase(),'SOUTH HALL']])
-  wall(true,mid+1.65,1.5,12,[[6.75,'SOUTH HALL',two.toUpperCase()]])
-  for(const z of [1.5,12]) {
-    const entry=name=>z===1.5?['MAIN HALL',name.toUpperCase()]:[name.toUpperCase(),'SOUTH HALL']
-    wall(false,z,l,mid-1.65,[[l+5.175,...entry(one)]],z===1.5)
-    wall(false,z,mid+1.65,r,[[r-5.175,...entry(two)]],z===1.5)
+  add(one,side<0?'files':'training',l,mid-2.35,2.25,12)
+  add(two,side<0?'print':'desks',mid+2.35,r,2.25,12)
+  wall(true,mid-2.35,2.25,12,[[7.125,one.toUpperCase(),'SOUTH HALL']])
+  wall(true,mid+2.35,2.25,12,[[7.125,'SOUTH HALL',two.toUpperCase()]])
+  for(const z of [2.25,12]) {
+    const entry=name=>z===2.25?['MAIN HALL',name.toUpperCase()]:[name.toUpperCase(),'SOUTH HALL']
+    wall(false,z,l,mid-2.35,[[l+5.175,...entry(one)]],z===2.25)
+    wall(false,z,mid+2.35,r,[[r-5.175,...entry(two)]],z===2.25)
   }
 }
 const departments=[['Server Room','servers'],['Archive','files'],['Facilities','print'],
   ['Staff Lounge','lounge'],['Training','training'],['Design','desks']]
 const south=departments.map(([name,layout],i)=>{
   const x=-36+i*12
-  if(i)wall(true,x,15,24,[[19.5,departments[i-1][0].toUpperCase(),name.toUpperCase()]])
-  return add(name,layout,x,x+12,15,24,i===0)
+  if(i)wall(true,x,16.5,24,[[20.25,departments[i-1][0].toUpperCase(),name.toUpperCase()]])
+  return add(name,layout,x,x+12,16.5,24,i===0)
 })
-wall(false,15,-36,36,south.map(r=>[r.station?r.x+3.7:r.x,'SOUTH HALL',r.name.toUpperCase()]),true)
+wall(false,16.5,-36,36,south.map(r=>[r.station?r.x+3.7:r.x,'SOUTH HALL',r.name.toUpperCase()]),true)
 export const offices=rooms.filter(r=>r.layout!=='atrium' && r.layout!=='warehouse')
 export function room(p,core){
   if(Math.abs(p.x)<12 && Math.abs(p.z)<12) return core(p)

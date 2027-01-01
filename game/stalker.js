@@ -30,7 +30,7 @@ export function createStalker(boxes,options={}) {
   // Block every navigation sweep through Security, including direct paths
   // across an open door, without blocking rescues or sight in the room.
   const inSecurity=p=>p.x>5 && p.x<12 && p.z>6 && p.z<12
-  const lintels=doors.map(({x,z,vertical})=>({x,z,w:vertical?.16:2.2,d:vertical?2.2:.16,lintel:true}))
+  const lintels=doors.map(({x,z,vertical})=>({x,z,w:vertical?.16:3,d:vertical?3:.16,lintel:true}))
   for (const {x,z,w,d,safe,lintel} of [...boxes,...lintels,{x:8.5,z:9,w:7,d:6,safe:true}]) {
     const b={l:x-w/2,r:x+w/2,b:z-d/2,f:z+d/2,stamp:0,safe,lintel,
       high:safe || lintel || min(w,d)<.31 || max(w,d)>4.5}

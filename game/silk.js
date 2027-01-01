@@ -58,6 +58,7 @@ export function createSilk(T,scene) {
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
     const mesh=new T.Mesh(geometry,new T.MeshPhongMaterial(silk))
+    mesh.scale.x=1.36
     mesh.rotation.y=vertical?-Math.PI/2:0
     mesh.position.set(x,0,z)
     mesh.receiveShadow=true

@@ -57,8 +57,12 @@ export function createNight(ctx,movement,firstPerson) {
   }
   s.webs??=[]
   s.snared??=[0,0]
-  if(!s.expanded && s.spider) {s.mind={};s.spider=null}
-  s.expanded=true
+  if(!s.wideHalls) {
+    s.mind={}
+    s.spider=null
+    s.webs=[]
+    s.wideHalls=true
+  }
   let scareAge=Infinity,previousDown=s.down[slot]>0
   const events=new AbortController()
   for (const name of ['mousedown','keydown','pointerdown']) {
@@ -148,7 +152,7 @@ export function createNight(ctx,movement,firstPerson) {
       for(let i=s.webs.length-1;i>=0;i--) {
         const w=s.webs[i]
         w.age+=dt
-        const p=players.find(p=>Math.abs(p.x-w.x)<(w.vertical?.45:1.1) && Math.abs(p.z-w.z)<(w.vertical?1.1:.45))
+        const p=players.find(p=>Math.abs(p.x-w.x)<(w.vertical?.45:1.5) && Math.abs(p.z-w.z)<(w.vertical?1.5:.45))
         if(!p || w.age<.8)continue
         s.webs.splice(i,1)
         s.snared[p.slot]=1.75

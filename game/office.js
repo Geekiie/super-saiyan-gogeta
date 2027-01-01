@@ -1,7 +1,7 @@
 // Floor 9. The same partition schedule defines the visible architecture,
 // pedestrian collisions and the occlusion tests used by the creature.
 export function createOffice(T,scene,walls=[]) {
-  const boxes=[], batches=new Map(), {PI}=Math
+  const boxes=[], surfaces=[], batches=new Map(), {PI}=Math
   const camera=scene.children.find(child=>child.isPerspectiveCamera), localMeshes=[]
   const cube=new T.BoxGeometry(), tmp=new T.Object3D()
   let seed=75304
@@ -181,7 +181,15 @@ export function createOffice(T,scene,walls=[]) {
     const rot=vertical?-PI/2:0
     const w=b-a
     function part(mat,col,u,y,f,l,h,d,tilt=0) {
-      put(mat,vertical?x-f:x+u,y,vertical?z+u:z+f,l,h,d,col,rot,mat===plaster||mat===veneer,tilt)
+      const px=vertical?x-f:x+u,pz=vertical?z+u:z+f
+      const structural=mat===plaster||mat===veneer
+      put(mat,px,y,pz,l,h,d,col,rot,structural,tilt)
+      // Use the rendered component dimensions, including the real depth of
+      // glass, lintels and open leaves. Decorative slats aren't footholds.
+      if(structural || mat===windowGlass || (mat===city && f===0) ||
+        (mat===metal && (h>.5 || (l>1 && h>.04)))) {
+        surfaces.push({x:px,z:pz,w:vertical?d:l,d:vertical?l:d,bottom:y-h/2,top:y+h/2})
+      }
     }
     function solid(){boxes.push({x,z,w:vertical?.16:w,d:vertical?w:.16})}
     return {part,solid,w}
@@ -266,8 +274,10 @@ export function createOffice(T,scene,walls=[]) {
     legends.push({x:a,y,z:b,angle,label,width,height})
     put(plain,a-Math.sin(angle)*.017,y,b-Math.cos(angle)*.017,width+.044,height+.04,.028,dark,angle)
   }
+  const plaqueWalls=[]
   function wall(v,w,a,b,window=false) {
     if(b-a<.005)return
+    plaqueWalls.push({v,w,a,b})
     const {solid,part,w:len}=span(v,w,a,b)
     solid()
     const glass=window && len>1.25
@@ -293,41 +303,44 @@ export function createOffice(T,scene,walls=[]) {
   }
   function partition(v,w,a,b,doors,windowed=false){
     let lo=a
-    for(const [mid,name,back] of doors) {
-      wall(v,w,lo,mid-1.1,windowed)
-      const {part}=span(v,w,mid-1.1,mid+1.1)
-      part(plaster,0xffffff,0,2.792,0,2.2,.716,.16)
-      part(veneer,frame,0,2.434,0,2.28,.097,.224)
-      part(metal,0x8e908a,0,.006,0,2.2,.012,.212)
+    for(let i=0;i<doors.length;i++) {
+      const [mid,name,back]=doors[i]
+      const next=doors[i+1]?.[0]??Infinity
+      const half=Math.min(1.5,mid-lo,b-mid,(next-mid)/2)
+      if(half<.2)continue
+      wall(v,w,lo,mid-half,windowed)
+      const {part}=span(v,w,mid-half,mid+half)
+      part(plaster,0xffffff,0,2.792,0,half*2,.716,.16)
+      part(veneer,frame,0,2.434,0,half*2,.097,.224)
+      part(metal,0x8e908a,0,.006,0,half*2,.012,.212)
       for(const s of [-1,1]){
-        part(veneer,0x98836d,s*1.08,1.215,0,.088,2.43,.221)
-        part(metal,brass,s*1.044,1.21,.001,.017,2.421,.208)
-        for(const y of [.23,1.13,2.11])part(metal,dark,s*1.026,y,0,.03,.13,.134)
+        part(veneer,0x98836d,s*(half-.044),1.215,0,.088,2.43,.221)
+        part(metal,brass,s*(half-.08),1.21,.001,.017,2.421,.208)
+        for(const y of [.23,1.13,2.11])part(metal,dark,s*(half-.098),y,0,.03,.13,.134)
       }
-      // One fixed half panel, slightly cracked. A narrow glass slit lets
-      // passing torchlight catch the silhouette on the other side.
-      const u=1.003
+      const u=half-.119
       part(veneer,0xb5a293,u,1.165,0,.056,2.319,.61)
       part(metal,brass,u,1.013,.293,.104,.23,.078)
       part(metal,brass,u,1.051,.241,.19,.028,.154)
       part(plain,trim,u,.143,0,.063,.24,.571)
-      if(name)sign(v,w,mid,2.77,1,name)
-      if(back)sign(v,w,mid,2.77,-1,back)
-      lo=mid+1.1
+      const width=Math.min(1.84,2*half-.08)
+      if(name)sign(v,w,mid,2.77,1,name,width)
+      if(back)sign(v,w,mid,2.77,-1,back,width)
+      lo=mid+half
     }
     wall(v,w,lo,b,windowed)
   }
   for(const args of walls)partition(...args)
-  partition(false,-1.5,-12,-1.65,[[-4.5,'ACCOUNTING','MAIN HALL']],true)
-  partition(false,-1.5,1.65,12,[[4.5,'OPEN OFFICE','MAIN HALL']],true)
-  partition(false,1.5,-12,-1.65,[[-4.5,'MAIN HALL','BREAK ROOM']])
-  partition(false,1.5,1.65,12,[[4.5,'MAIN HALL','CONFERENCE']],true)
-  partition(true,-1.65,-12,-1.5,[[-6.5,'ELEVATORS','ACCOUNTING']])
-  partition(true,1.65,-12,-1.5,[[-6.5,'OPEN OFFICE','ELEVATORS']],true)
-  wall(true,-1.65,1.5,6)
-  wall(true,1.65,1.5,6)
-  partition(false,6,-12,-1.65,[[-9,'BREAK ROOM','IT SERVICES'],[-3.4,'BREAK ROOM','RECEPTION']])
-  partition(false,6,1.65,12,[[9,'CONFERENCE','SECURITY']])
+  partition(false,-2.25,-12,-2.35,[[-4.9,'ACCOUNTING','MAIN HALL']],true)
+  partition(false,-2.25,2.35,12,[[4.9,'OPEN OFFICE','MAIN HALL']],true)
+  partition(false,2.25,-12,-2.35,[[-4.9,'MAIN HALL','BREAK ROOM']])
+  partition(false,2.25,2.35,12,[[4.9,'MAIN HALL','CONFERENCE']],true)
+  partition(true,-2.35,-12,-2.25,[[-6.5,'ELEVATORS','ACCOUNTING']])
+  partition(true,2.35,-12,-2.25,[[-6.5,'OPEN OFFICE','ELEVATORS']],true)
+  wall(true,-2.35,2.25,6)
+  wall(true,2.35,2.25,6)
+  partition(false,6,-12,-2.35,[[-9,'BREAK ROOM','IT SERVICES'],[-4,'BREAK ROOM','RECEPTION']])
+  partition(false,6,2.35,12,[[8.1,'CONFERENCE','SECURITY']])
   partition(true,-5,6,12,[[9,'RECEPTION','IT SERVICES']])
   partition(true,5,6,12,[[9,'SECURITY','RECEPTION']])
   wall(true,-7,-12,-6,true)
@@ -340,6 +353,12 @@ export function createOffice(T,scene,walls=[]) {
   // The arrow is relative to the reader facing the plaque. On the opposite
   // side of a corridor the same destination points the other way.
   function plaque(vertical,wall,along,side,rows,width=1.92) {
+    // Fit every plaque to one continuous wall span, clear of nearby jambs.
+    const support=plaqueWalls.find(({v,w,a,b})=>v===vertical && w===wall && along>=a && along<=b)
+    if(!support)return
+    width=Math.min(width,support.b-support.a-.2)
+    if(width<.5)return
+    along=Math.max(support.a+.1+width/2,Math.min(support.b-.1-width/2,along))
     rows.forEach((row,i)=>sign(vertical,wall,along,1.66+(rows.length-1-2*i)*.16,
       side,row,width,.30,.164))
   }
@@ -349,53 +368,53 @@ export function createOffice(T,scene,walls=[]) {
   const west=(x,z,...rows)=>plaque(true,x,z,-1,rows)
   // From Reception, either the main corridor or the south gallery leads to Sales.
   east(5,7,'SECURITY  →','←  TIME CLOCK')
-  sign(false,6,3.29,2.52,1,'SECURITY  →',1.85,.31)
-  east(1.65,3.65,'←  ELEVATOR','←  SALES','SECURITY  →')
-  west(-1.65,3.65,'ELEVATOR  →','SERVER ROOM  →','←  RECEPTION')
+  sign(false,6,3.65,2.52,1,'SECURITY  →',1.85,.31)
+  east(2.35,3.65,'←  ELEVATOR','←  SALES','SECURITY  →')
+  west(-2.35,3.65,'ELEVATOR  →','SERVER ROOM  →','←  RECEPTION')
   south(12,2.6,'←  SECURITY','IT SERVICES  →')
   south(12,10.93,'←  SALES','SERVER ROOM  →')
-  north(6,6.94,'←  RECEPTION','←  MAIN HALL')
-  north(1.5,7.45,'←  MAIN HALL','←  SALES')
+  plaque(false,6,5.8,1,['←  RECEPTION','←  MAIN HALL'],1.34)
+  north(2.25,7.65,'←  MAIN HALL','←  SALES')
   // Crosshalls, including the two routes back from the east wing.
   for(const x of [-8,8,14.1,20.15,27.8]) {
-    north(-1.5,x,'←  SERVER ROOM','SALES  →',x>0?'←  ELEVATOR':'ELEVATOR  →')
-    south(1.5,x,'←  SALES','SERVER ROOM  →',x>0?'ELEVATOR  →':'←  ELEVATOR')
+    north(-2.25,x,'←  SERVER ROOM','SALES  →',x>0?'←  ELEVATOR':'ELEVATOR  →')
+    south(2.25,x,'←  SALES','SERVER ROOM  →',x>0?'ELEVATOR  →':'←  ELEVATOR')
   }
   north(-1.5,-14.45,'←  WAREHOUSE','←  SERVER ROOM','ELEVATOR  →')
   north(-1.5,-24,'←  WAREHOUSE','DIRECTOR  →')
-  south(1.5,-20.13,'←  ELEVATOR','SERVER ROOM  →')
-  west(25.65,4.15,'SALES  →','←  SOUTH HALL')
-  east(22.35,4.15,'←  SALES','SERVER ROOM  →')
-  east(22.35,-3.46,'←  ATRIUM','MAIN HALL  →')
-  west(25.65,-3.46,'SALES  →','←  SERVER ROOM')
-  east(-22.35,3.84,'←  WAREHOUSE','SERVER ROOM  →')
-  west(-25.65,3.84,'←  SERVER ROOM','DIRECTOR  →')
+  south(2.25,-20.13,'←  ELEVATOR','SERVER ROOM  →')
+  west(26.35,4.15,'SALES  →','←  SOUTH HALL')
+  east(21.65,4.15,'←  SALES','SERVER ROOM  →')
+  east(21.65,-3.46,'←  ATRIUM','MAIN HALL  →')
+  west(26.35,-3.46,'SALES  →','←  SERVER ROOM')
+  east(-21.65,3.84,'←  WAREHOUSE','SERVER ROOM  →')
+  west(-26.35,3.84,'←  SERVER ROOM','DIRECTOR  →')
   for(const x of [-21,-13,-3,3,13,21,27]) {
-    south(15,x,'←  SALES','SERVER ROOM  →')
+    south(16.5,x,'←  SALES','SERVER ROOM  →')
     north(12,x,'←  SERVER ROOM','SALES  →',x>9?'←  SECURITY':'SECURITY  →')
   }
   // West service route to the director and the centre elevator.
-  north(12,-29,'WAREHOUSE  →','DIRECTOR  →')
-  south(15,-29,'←  WAREHOUSE','←  DIRECTOR')
-  east(-22.35,9.36,'←  DIRECTOR','←  WAREHOUSE')
-  south(-1.5,-20.1,'←  DIRECTOR','←  NORTH HALL')
-  east(-12,-11.2,'←  DIRECTOR','←  NORTH HALL')
-  east(-12,-16,'NORTH HALL  →','DIRECTOR  →')
-  north(-15,-10,'DIRECTOR  →','BOARDROOM  →')
-  north(-15,0,'←  DIRECTOR','ATRIUM  →')
-  north(-15,9.5,'←  DIRECTOR','ATRIUM  →')
+  north(12,-28,'WAREHOUSE  →','DIRECTOR  →')
+  south(16.5,-29,'←  WAREHOUSE','←  DIRECTOR')
+  east(-21.65,9.36,'←  DIRECTOR','←  WAREHOUSE')
+  south(-1.5,-20.8,'←  DIRECTOR','←  NORTH HALL')
+  east(-12,-10.6,'←  DIRECTOR','←  NORTH HALL')
+  east(-12,-17.6,'NORTH HALL  →','DIRECTOR  →')
+  north(-16.5,-10,'DIRECTOR  →','BOARDROOM  →')
+  north(-16.5,0,'←  DIRECTOR','ATRIUM  →')
+  north(-16.5,9.5,'←  DIRECTOR','ATRIUM  →')
   south(-12,-6,'ELEVATOR  →','MANAGER  →')
   south(-12,5.5,'←  ELEVATOR','←  OPEN OFFICE')
   south(-6,-7.98,'←  ELEVATOR')
-  east(-1.65,-4.02,'←  ELEVATOR','MAIN HALL  →')
-  west(1.65,-4.02,'ELEVATOR  →','←  MAIN HALL')
+  east(-2.35,-4.02,'←  ELEVATOR','MAIN HALL  →')
+  west(2.35,-4.02,'ELEVATOR  →','←  MAIN HALL')
   north(-12,7,'←  ELEVATOR','NORTH HALL  →')
   south(-12,20.43,'←  SALES','DIRECTOR  →')
   south(-12,30.2,'←  SALES','DIRECTOR  →')
-  south(-1.5,27.88,'←  MAIN HALL','SERVER ROOM  →')
-  west(25.65,-9.51,'←  MAIN HALL','←  SERVER ROOM')
-  north(15,-33.4,'SOUTH HALL  →','DIRECTOR  →')
-  south(-15,-2.95,'NORTH HALL  →','ELEVATOR  →')
+  south(-2.25,27.88,'←  MAIN HALL','SERVER ROOM  →')
+  west(26.35,-9.51,'←  MAIN HALL','←  SERVER ROOM')
+  north(16.5,-33.4,'SOUTH HALL  →','DIRECTOR  →')
+  south(-16.5,-2.95,'NORTH HALL  →','ELEVATOR  →')
   const cols=Math.ceil(Math.sqrt(legends.length*96/512))
   const atlasWidth=cols*512, atlasHeight=Math.ceil(legends.length/cols)*96
   const scale=Math.min(1,4096/Math.max(atlasWidth,atlasHeight))
@@ -436,7 +455,7 @@ export function createOffice(T,scene,walls=[]) {
     scene.add(mesh)
   }
   batches.clear()
-  return {boxes,update(dt,t,stage) {
+  return {boxes,surfaces,update(dt,t,stage) {
     if(camera)for(const mesh of localMeshes){
       const {center,radius}=mesh.boundingSphere
       mesh.visible=center.distanceToSquared(camera.position)<(radius+20)**2

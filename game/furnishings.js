@@ -272,15 +272,15 @@ export function createFurnishings(T,scene,rooms=[]) {
   }
   area({x:0,z:9,w:10,d:6})
   couch(-2.625,11.394,PI)
-  table(-2.633,10.212,1.312,.535,.41)
+  table(-2.633,10.574,1.312,.49,.41)
   papers(-.293,.411,.013,3)
   mug(.21,.414,.016)
   plant(-4.37,11.279,1.33)
   plant(4.352,6.843,1.184)
   poster(-2.6,11.822,PI)
   // A waist-high reception counter with a thin pencil ledge.
-  desk(-1.292,6.71)
-  frame(-1.292,6.71)
+  desk(3.552,11.273,PI)
+  frame(3.552,11.273,PI)
   box(walnut,0,.48,.419,1.698,.944,.075)
   box(edge,0,.972,.416,1.749,.061,.231)
   box(silver,0,.787,.46,1.69,.022,.025)
@@ -288,9 +288,9 @@ export function createFurnishings(T,scene,rooms=[]) {
   for(let i=0;i<8;i++)print(0,rand(-.5,1.7),.004+i*.0012,rand(7.54,9.31),.218,.306,-quarter,rand(-PI,PI))
 
   area({x:8.5,z:9,w:7,d:6})
-  desk(6.8,11.2,PI)
-  chair(6.8,10.4,.19,ink)
-  files(6.1,6.6,0,3)
+  desk(6.28,11.36,PI)
+  chair(6.38,10.66,.19,ink)
+  files(5.907,6.6,0,2)
   plant(11.3,11.4,.84)
   frame(11.69,9.5,-quarter)
   box(edge,0,1.667,0,1.54,.944,.037)
@@ -300,21 +300,13 @@ export function createFurnishings(T,scene,rooms=[]) {
   print(1,.49,1.54,.039,.168,.168)
 
   area({x:-8.5,z:9,w:7,d:6})
-  files(-6.208,6.573,0,3)
-  desk(-7.25,11.269,PI)
-  chair(-7.179,10.27,.81)
-  copier(-10.744,11.342,PI)
-  frame(-5.834,11.23)
-  solid(0,0,1.1,.55)
-  for(let i=-1;i<=1;i++){
-    const h=rand(.459,.587)
-    box(beige,i*.329,h/2,0,.301,h,.487)
-    for(let j=0;j<4;j++)box(steel,i*.329,h*.78-j*.041,-.252,.246,.019,.021)
-    if(i===0)crt(0,0,h)
-  }
+  files(-6.49,6.573,0,2)
+  desk(-6.3,11.36,PI)
+  chair(-6.32,10.63,.31)
+  copier(-11.403,10.36,quarter)
 
-  area({x:-6.825,z:3.75,w:10.35,d:4.5})
-  frame(-11.22,3.031,quarter)
+  area({x:-7.175,z:4.125,w:9.65,d:3.75})
+  frame(-11.3,3.665,quarter)
   solid(0,0,1.249,.915)
   box(ink,0,1,0,1.215,1.985,.892)
   box(0x375765,-.188,1.202,.447,.771,1.368,.035)
@@ -330,7 +322,7 @@ export function createFurnishings(T,scene,rooms=[]) {
   box(rubber,-.159,.37,.478,.638,.155,.021)
   box(silver,.404,1.428,.453,.242,.462,.039)
   for(let j=0;j<4;j++)for(let i=0;i<3;i++)box(ink,.349+i*.058,1.395+j*.054,.483,.044,.041,.026)
-  frame(-7.906,1.99)
+  frame(-8.37,2.802)
   solid(0,0,3.01,.626)
   box(0x926d4a,0,.44,0,2.991,.858,.582)
   box(beige,0,.884,0,3.011,.065,.657)
@@ -346,64 +338,48 @@ export function createFurnishings(T,scene,rooms=[]) {
   stick(steel,.154,1.205,-.168,.154,1.205,.014,.032)
   mug(.711,.917,.109)
   mug(1.065,.917,-.094)
-  table(-6.458,4.82,1.397,.807)
+  table(-6.51,5.52,1.236,.493)
   mug(.152,.76,.079)
-  chair(-6.471,4,PI*.9,0x6c3c33)
+  papers(-.253,.76,.012,2)
 
-  area({x:6.825,z:3.75,w:10.35,d:4.5})
-  table(6.762,3.786,4.004,1.335)
-  phone(.101,.764,.172)
-  for(let i=0;i<3;i++)for(const s of [-1,1]){
-    const dx=-1.169+i*1.185
-    papers(dx,.761,.361*s,2)
-    mug(dx+.406,.763,.371*s)
+  area({x:7.175,z:4.125,w:9.65,d:3.75})
+  table(4.81,5.406,3.68,.756)
+  phone(.101,.764,.072)
+  for(const s of [-1,1]){
+    papers(1.25*s,.761,.018,2)
+    mug(.874*s,.763,.116)
   }
-  for(let i=0;i<3;i++)for(const s of [-1,1]) {
-    if(i===0&&s===-1||i===2&&s===1)continue
-    chair(5.61+i*1.15,3.805+s*.931,(s>0?0:PI)+rand(-.22,.22),ink)
-  }
-  plant(11.245,5.36,1.2)
-  frame(11.762,3.493,-quarter)
+  chair(3.25,4.721,PI*.94,ink)
+  chair(6.264,4.721,PI*1.04,ink)
+  plant(11.343,5.36,1.2)
+  frame(11.762,4.023,-quarter)
   box(steel,0,1.55,0,2.621,1.324,.065)
   box(0xd9dfcb,0,1.55,.04,2.562,1.253,.026)
   print(2,-.5,1.55,.057,1.39,1.153)
   for(let i=0;i<7;i++) print(1,.401+(i%3)*.195,1.19+Math.floor(i/3)*.223,.058,.161,.164)
 
-  area({x:6.825,z:-6.75,w:10.35,d:10.5})
-  // Two service aisles and a clear path to the workstation at the back.
-  for(const z of [-9.92,-5.081]){
-    const shift=z<-8?-.76:0
-    for(const x of [5.86+shift,7.559+shift]){
-      desk(x,z,0,true)
-      chair(x+rand(-.1,.1),z+.86,rand(-.4,.4),teal)
-    }
-    for(const x of [5.003+shift,6.71+shift,8.412+shift]){
-      frame(x,z+.251)
-      box(0x5a6769,0,.82,0,.068,1.603,1.407)
-      box(steel,0,1.636,0,.079,.036,1.431)
-      solid(0,0,.068,1.407)
-    }
+  area({x:7.175,z:-7.125,w:9.65,d:9.75})
+  // Keep both crossing paths open. Desks face the two outside walls.
+  for(const x of [3.757,6.1]){
+    desk(x,-11.32,0,true)
+    chair(x+rand(-.1,.1),-10.51,rand(-.4,.4),teal)
   }
-  files(2.285,-9.839,quarter,5)
-  copier(11.383,-4.153,-quarter)
-  plant(11.224,-2.133,1.34)
-  plant(2.308,-2.209,.762)
+  desk(11.33,-7.83,-quarter,true)
+  chair(10.558,-7.93,-quarter-.17)
+  copier(11.383,-4.02,-quarter)
+  plant(2.984,-2.985,.762)
   frame(0,0)
   for(let j=0;j<10;j++) print(0,rand(8.956,10.64),.004+j*.0008,rand(-7.65,-5.54),.215,.287,-quarter,rand(-2,2))
 
-  area({x:-6.825,z:-6.75,w:10.35,d:10.5})
-  files(-2.187,-9.568,-quarter,5)
-  desk(-4.674,-10.893,0,true)
-  chair(-4.984,-9.733,-.797)
-  desk(-6.167,-3.331,PI,true)
-  chair(-6.461,-4.104,2.777)
-  copier(-2.474,-3.362,-quarter)
-  files(-11.434,-3.791,quarter,5)
-  plant(-8.169,-2.213,1.214)
-  // The manager's chair has been pushed into a corner.
-  chair(-7.651,-9.857,1.85,ink)
-  files(-11.415,-8.727,quarter,3)
-  desk(-7.69,-8.183,-quarter)
+  area({x:-7.175,z:-7.125,w:9.65,d:9.75})
+  files(-2.925,-9.568,-quarter,3)
+  desk(-5.326,-11.32,0,true)
+  chair(-5.431,-10.527,-.441)
+  copier(-2.964,-3.87,-quarter)
+  files(-11.434,-4.115,quarter,3)
+  plant(-7.201,-2.992,1.214)
+  files(-11.415,-9.117,quarter,3)
+  desk(-7.69,-7.891,-quarter)
   frame(-9.674,-8.386)
   for(let j=0;j<12;j++) print(j%3===0?1:0,rand(-.601,.535),.004+j*.0008,rand(-.946,1.702),.196,.263,-quarter,rand(-2,2))
 
@@ -472,37 +448,41 @@ export function createFurnishings(T,scene,rooms=[]) {
     mug(.451,.945,-.107)
   }
 
-  // Place islands between a perimeter walk and the two through aisles.
-  // The north doors of objective rooms have a wider approach for two players.
+  // Tuck the working areas against the walls. Every room has wide, straight
+  // paths on both centerlines, with extra space for the off-center entries.
   for(const room of rooms){
     area(room)
     const {x,z,w,d,layout}=room
-    const gap=room.station?1.62:.91,span=w/2-1.63-gap,depth=d/2-1.63-.85
+    const span=Math.min(2.71,w/2-2.58),depth=d/2-2.13
     const mirror=pick([-1,1]),reverse=pick([-1,1])
     const style=pick([teal,0x705048,0x414461,pine])
     const design={
-      desks:['cube','cube','desk','cube'],
-      lounge:['sofa','cafe','coffee','sofa'],
+      desks:['cube','desk','cube','plant'],
+      lounge:['sofa','plant','coffee','sofa'],
       files:['shelf','files','files','shelf'],
-      meeting:['meet','meet','meet','meet'],
-      print:['copy','shelf','sort','copy'],
-      servers:['rack','rack','desk','rack'],
+      meeting:['meet','meet','plant','meet'],
+      print:['copy','shelf','sort','plant'],
+      servers:['rack','rack','rack','rack'],
       executive:['desk','files','sofa','plant'],
-      training:['class','class','class','class']
+      training:['class','class','class','plant']
     }[layout]||['desk','files','copy','plant']
-    const col=gap+span/2,row=.85+depth/2
+    const col=w/2-.565-span/2
     for(let i=0;i<4;i++){
       const sx=i%2?mirror:-mirror,sz=i<2?reverse:-reverse
-      const px=x+sx*col,pz=z+sz*row
-      const side=layout==='training'?reverse:sz,a=side<0?0:PI
-      const item=design[i],width=Math.min(span,2.31)
+      // The north-east corners of Sales and Servers open onto galleries.
+      if(room.station && layout!=='executive' && sx>0 && sz<0)continue
+      const item=layout==='desks' && room.station?'desk':design[i]
+      const inset=['rack','shelf','files','copy','coffee','plant'].includes(item) ? .756 : 1.09
+      const px=x+sx*col,pz=z+sz*(d/2-inset)
+      const side=sz,a=side<0?0:PI
+      const width=Math.min(span,2.31)
       if(span<.51||depth<.51)continue
       if(item==='rack'&&depth>=.96&&span>.68){
-        rack(px,pz,a,Math.min(3,Math.floor(span/.68)))
+        rack(px,pz,a,Math.min(2,Math.floor(span/.68)))
       }else if(item==='shelf'&&span>.58){
-        archive(px,pz,a,Math.min(5,Math.floor((span-.09)/.49)))
+        archive(px,pz,a,Math.min(4,Math.floor((span-.09)/.49)))
       }else if(item==='files'&&span>.52&&depth>.62){
-        files(px,pz,a,Math.min(5,Math.floor(span/.52)))
+        files(px,pz,a,Math.min(4,Math.floor(span/.52)))
       }else if((item==='desk'||item==='cube')&&span>=1.69&&depth>=1.58){
         desk(px,pz+side*.347,a,item==='cube')
         chair(px+rand(-.172,.172),pz-side*.465,a+rand(-.45,.45),style)
@@ -518,7 +498,7 @@ export function createFurnishings(T,scene,rooms=[]) {
       }else if(item!=='plant'&&span>=1.18&&depth>=1.36){
         const deskZ=pz-side*.312
         table(px,deskZ,width,.674)
-        const seats=width>1.57?2:1
+        const seats=item==='sort'?1:2
         for(let j=0;j<seats;j++){
           const u=(j-(seats-1)*.5)*width/seats
           frame(px+u,deskZ,a+PI)
@@ -530,10 +510,10 @@ export function createFurnishings(T,scene,rooms=[]) {
       }else plant(px,pz,rand(.84,1.41))
     }
     frame(x,z)
-    if(rand()<.65){
-      const count=Math.floor(rand(2,8))
+    if(rand()<.55){
+      const count=Math.floor(rand(2,5))
       for(let i=0;i<count;i++)
-        print(i===2?2:0,mirror*rand(.25,col),.006+i*.001,rand(-.78,.78),.216,.28,-quarter,rand(-PI,PI))
+        print(i===2?2:0,mirror*rand(col-1,col),.006+i*.001,reverse*rand(.78,1.713),.216,.28,-quarter,rand(-PI,PI))
     }
   }
 

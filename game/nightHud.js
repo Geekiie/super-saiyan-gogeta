@@ -1,9 +1,9 @@
 // Core office room names are also used by the objective checks.
 export function room({x,z}) {
-  if (Math.abs(x)<=1.65 && z<-7.6) return 'Elevator'
+  if (Math.abs(x)<=2.35 && z<-7.6) return 'Elevator'
   if (z>=6) return x<-5?'IT':x>5?'Security':'Reception'
-  if (Math.abs(x)<=1.65 || Math.abs(z)<=1.5) return 'Main hallway'
-  if (z>1.5) return x<0?'Break room':'Conference'
+  if (Math.abs(x)<=2.35 || Math.abs(z)<=2.25) return 'Main hallway'
+  if (z>2.25) return x<0?'Break room':'Conference'
   if (x<=-7 && z<=-6) return 'Manager’s office'
   return x<0?'Accounting':'Open office'
 }
