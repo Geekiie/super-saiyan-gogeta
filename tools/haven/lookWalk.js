@@ -206,6 +206,14 @@ async function stancePad(p){
     await press(11)
     assert.equal(await width(),112)
     assert.equal(await p.innerText('#rh-pace'),'Walk')
+    // Keep the pad present. A keyboard event should switch prompts even
+    // while the Outfitter is modal, without requiring a physical unplug.
+    await p.keyboard.press('z')
+    await p.waitForSelector('#rh-portrait[data-key="Z"]',{timeout:3000})
+    assert.equal(await width(),41)
+    await p.keyboard.press('z')
+    assert.equal(await width(),112)
+    assert.equal(await p.getAttribute('#rh-stance','data-key'),'F')
     check('Simulated controller toggled battle, grip, zoom and returned to town view')
   }finally{await p.evaluate(()=>delete navigator.getGamepads)}
 }

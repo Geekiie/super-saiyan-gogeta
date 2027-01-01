@@ -101,3 +101,7 @@ Still required under [`7](../../RHYTHM_HAVEN_MASTER_SPEC.md#L458) and [`22](../.
 ## Rehearsing a passage
 
 [Pattern selection](../../game/haven/drills.js) reads the resolved arrangement. The drill keeps its original absolute timestamps, complete chord groups and release edges. The previous two seconds of audio provide the pickup when available. A phrase includes notes by head time even when a release extends beyond its boundary. Both playback and the preview allow the tail to finish. Each repetition creates a new judge on the same arrangement. Completed takes contribute to a local best accuracy for this loop only. Choose **Finish take** to reach results, or **Return** to leave immediately. Replaying the last take leaves the comparison alone. [Browser checks](DEVELOPMENT_LOG.md#pattern-practice).
+
+## Keyboard and controller handoff
+
+The active input prompts and the sources of held lanes have separate lifetimes. [The runtime](../../game/haven/world.js) stores a map from keyboard code or numeric controller button to lane. A released source ends the note only if it was the final source for that lane. On controller disconnect, release only numeric entries. A keyboard event or pointer press can return to desktop prompts when no controller button remains down. Changing input mode in Haven keeps the pause state. During a paused solo sustain, resume audio only after the player has retaken every required lane. Check with `node tools/haven/play.js --holds --hot` and `node tools/haven/lookWalk.js`.

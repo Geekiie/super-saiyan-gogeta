@@ -297,9 +297,20 @@ try {
     assert.match(await p.locator('.rh-foot').textContent(),/Brass on the wind/)
     await p.waitForFunction(()=>window.elapsed()>24010)
     await p.keyboard.down('f')
+    // Use the stick during a keyboard hold, then remove it while paused.
+    // Neither transition should create a release in the scoring journal.
+    await p.evaluate(()=>{
+      const pad={connected:true,mapping:'standard',axes:[0,0,.7,0],
+        buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+    })
     await p.waitForTimeout(100)
     await p.keyboard.press('Escape')
     await p.keyboard.up('f')
+    await p.waitForSelector('#resume')
+    await p.evaluate(()=>delete navigator.getGamepads)
+    await p.waitForTimeout(170)
+    assert.ok(await p.isVisible('#resume'),'Disconnect dismissed the pause menu')
     if (hot) {
       const root=await p.locator('.rh-root').elementHandle()
       publish()
