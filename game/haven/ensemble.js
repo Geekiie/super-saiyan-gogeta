@@ -75,6 +75,7 @@ export function createEnsemble(state, callbacks = {}) {
     if (!a || a.sent || s.samples.length < 3) return
     a.sent = true
     const selection = a.local ? { practice: 1 } : { chart: a.chart }
+    if (a.arts) selection.arts = a.arts
     if (!send({ op: 'ready', token: a.token, offer: a.offer, ...selection })) interrupted(rejected.offline)
     else if (!a.active) status('Waiting for your partner…')
   }
@@ -126,12 +127,15 @@ export function createEnsemble(state, callbacks = {}) {
     consent()
   }
 
-  function ready(chart) {
+  function ready(chart, arts = 0) {
     if (!current() || !paired() || s.attempt || !chart) return false
     const { id, version, keys, duration } = chart
     if (typeof id !== 'string' || id.length > 48 || !Number.isInteger(version) ||
         !Number.isInteger(keys) || !Number.isInteger(duration) || duration <= 0) return false
     const local = chart.local ? chart : null
+    // Four technique slots, up to three first-clear points in this region.
+    // A private rehearsal carries no equipped skills or activation inputs.
+    if (!Number.isInteger(arts) || arts < 0 || arts >= 15 || (local && arts)) return false
     // Never accidentally offer a local fingerprint as a built-in ID.
     if (!local && id.startsWith('local-')) return false
     const count = local?.notes?.length
@@ -143,7 +147,7 @@ export function createEnsemble(state, callbacks = {}) {
     s.invite = null
     const { weapon, seed, algorithmVersion } = chart
     const shape = local ? { keys, duration, count } : { id, version, keys, duration, weapon, seed, algorithmVersion }
-    s.attempt = { token, offer, local, chart: shape, until: now() + 8000 }
+    s.attempt = { token, offer, local, chart: shape, ...(arts && {arts}), until: now() + 8000 }
     status('Synchronizing…')
     update()
     return !!s.attempt
@@ -207,7 +211,7 @@ export function createEnsemble(state, callbacks = {}) {
     }
     if (m.op !== 'start' || (a.local && !a.proved)) return
     const song = a.local ? null : identity(m)
-    if (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version)) {
+    if (m.arts !== a.arts || (!a.local && (song?.id !== a.chart.id || song.version !== a.chart.version))) {
       send({ op: 'cancel', token: a.token })
       return interrupted(rejected.encounter)
     }
@@ -236,17 +240,25 @@ export function createEnsemble(state, callbacks = {}) {
     if (!current() || !a?.active || a.local || a.verifying || !paired() || now() >= a.until) return false
     const { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished, inputs } = record ?? {}
-    if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version ||
+    if (!finished || chartId !== a.chart.id || chartVersion !== a.chart.version || record.arts !== a.arts ||
         !Array.isArray(inputs) || inputs.length > 2048) return false
     const meta = { version, windows, commitMs, graceMs, chartId, chartVersion, keys, staminaRatio,
       chartChecksum, weapon, practice, seed, generatorVersion, modifiers, time, finished }
+    if (a.arts) meta.arts = a.arts
     const edges = []
     for (const sample of inputs) {
       if (!Array.isArray(sample) || sample.length !== 3) return false
       const [ms, lane, down] = sample
       if (!Number.isFinite(ms) || ms < -6000 || ms > a.chart.duration || !Number.isInteger(lane) ||
-          lane < 0 || lane >= 4 || (down !== 0 && down !== 1)) return false
-      edges.push((Math.round(ms * 1000) + 6000000) * 8 + lane * 2 + down)
+          lane < -4 || lane >= 4 || (down !== 0 && down !== 1)) return false
+      const us = Math.round(ms * 1000)
+      const slot = lane < 0 ? -lane-1 : lane
+      if (lane < 0 && (!(a.arts & (1 << slot)) || !down || ms < 0 || ms !== us/1000)) return false
+      // Bit 31 distinguishes a technique from a physical edge. Keep
+      // pre-roll keys, signed replay lanes and all original packets intact.
+      const edge = (us + 6000000) * 8 + slot * 2 + down
+      if (edge >= 0x80000000) return false
+      edges.push(lane < 0 ? edge + 0x80000000 : edge)
     }
     const header = { type:'haven', op:'submit', token:a.token, meta, total:edges.length }
     if (JSON.stringify(header).length > 512) return false

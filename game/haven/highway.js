@@ -747,13 +747,85 @@ function lowerBound(notes,indices,t) {
   return lo
 }
 
+// All lanes, including the beat ticks, share one increasing distance map.
+// A red arrival slows its lead-in. Mixed chords and simultaneous releases
+// share that spacing so a blue head cannot pass a red one on the way down.
+function guardRows(notes) {
+  const rows=[]
+  for(const {time,end,defense} of notes) {
+    rows.push({at:time,head:time,guard:!!defense})
+    if(end!=null)rows.push({at:end,head:time,guard:!!defense})
+  }
+  return rows.sort((a,b)=>a.at-b.at)
+}
+const ease=x=>(x=clamp(x,0,1),x*x*(3-2*x))
+const normal=ms=>ms
+
+// Return distance in ordinary song milliseconds, measured from the line.
+// Never move the judgement line or change the timestamps given to the judge.
+export function createScroll(notes) {
+  let rows
+  return (judge,time,approach,artTime=time)=>{
+    const cast=judge?.casts?.findLast(c=>c.time<=artTime)
+    if(!cast||artTime>=cast.until||(cast.slot!==1&&cast.slot!==2))return normal
+    const age=artTime-cast.time, remaining=cast.until-artTime
+    // Blend the near field over the combat wind-up. Propagate the change
+    // more slowly to far notes on long approaches so none move backwards.
+    if(cast.slot===2)return d=>d<=0?d:
+      d+.25*Math.min(d,remaining)*ease(age/Math.max(700,.5*d))
+
+    rows??=guardRows(notes)
+    const changes=judge.changesMs
+    const cold=.25*ease(age/460)
+    // The judge exposes a changed initiative 700 ms before commitment.
+    // Blend the new information into the existing spacing. An alternating
+    // sum also handles a second change before the first has finished.
+    const settle=Math.max(700,approach*.9)
+    function guard({guard,head}) {
+      if(guard)return 1
+      let weight=0
+      for(let i=0;i<changes?.length && changes[i]<=head;i++)
+        weight+=(i%2?-1:1)*ease((artTime-changes[i]+700)/settle)
+      return clamp(weight,0,1)
+    }
+    let lo=0,hi=rows.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1
+      if(rows[mid].at<=time)lo=mid+1
+      else hi=mid
+    }
+    const spans=[]
+    let from=0,saved=0
+    while(lo<rows.length && from<remaining && from<approach*2){
+      const at=rows[lo].at
+      let weight=0
+      do weight=Math.max(weight,guard(rows[lo++]))
+      while(lo<rows.length && rows[lo].at===at)
+      const to=Math.min(at-time,remaining)
+      if(weight){
+        const amount=weight*cold
+        spans.push({from,to,saved,amount})
+        saved+=(to-from)*amount
+      }
+      from=to
+    }
+    if(!spans.length)return normal
+    return d=>{
+      for(const s of spans){
+        if(d<=s.to)return d-s.saved-s.amount*Math.max(0,d-s.from)
+      }
+      return d-saved
+    }
+  }
+}
+
 export function createHighway(ctx,parent) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'position:absolute;display:none;pointer-events:none'
   canvas.setAttribute('aria-label','Rhythm lanes, initiative, combo and timing')
   parent.appendChild(canvas)
   const g = canvas.getContext('2d')
-  let box, layoutID, notes, chartSize, columns, previousTime = -Infinity
+  let box, layoutID, notes, chartSize, columns, scroll, previousTime = -Infinity
   const preview = !!ctx?.preview
   const events = [], bursts = [], queued = []
   const visible = []
@@ -799,6 +871,7 @@ export function createHighway(ctx,parent) {
       notes = chart.notes
       chartSize = notes.length
       columns = indexLanes(notes, lanes)
+      scroll = createScroll(notes)
       reset()
     }
     if (time<previousTime) reset()
@@ -811,9 +884,23 @@ export function createHighway(ctx,parent) {
     queued.length = 0
     if (events.length>24) events.splice(0,events.length-24)
     const {w,h,edge,lane,top,hit:lineY,keyH,noteH,colors} = box
-    const velocity = (lineY-top)/Math.max(1,settings.approach ?? 2220)
-    const yAt = ms => lineY-(ms-time)*velocity
-    const cutoff = time+(lineY-top+noteH)/velocity
+    const approach=Math.max(1,settings.approach ?? 2220)
+    const velocity = (lineY-top)/approach
+    const distance=scroll(judge,time,approach,view.artTime)
+    const yAt = ms => lineY-distance(ms-time)*velocity
+    const extent=(lineY-top+noteH)/velocity
+    // Invert once for the visible interval. Even Cold Fingers preserves
+    // at least three quarters of every gap between consecutive targets.
+    let cutoff=time+extent
+    if(distance!==normal){
+      let a=0,b=extent/.75
+      for(let i=0;i<18;i++){
+        const mid=(a+b)/2
+        if(distance(mid)<extent)a=mid
+        else b=mid
+      }
+      cutoff=time+b
+    }
     let next, first = Infinity, change
     visible.length = 0
     for (const indices of columns) {
@@ -866,7 +953,7 @@ export function createHighway(ctx,parent) {
   function dispose() {
     reset()
     visible.length = queued.length = 0
-    notes = columns = box = layoutID = undefined
+    notes = columns = scroll = box = layoutID = undefined
     canvas.remove()
     canvas.width = canvas.height = 0
   }

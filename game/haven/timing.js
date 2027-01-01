@@ -90,10 +90,68 @@ function compile({keys, notes, duration}) {
   return {lanes, heads, total, strength, last, duration:duration == null ? last : us(duration)}
 }
 
+// SP is measured by the song time at which the pool will next be full.
+// This preserves fractional regeneration even when two casts straddle
+// a fractional millisecond. Never add a frame delta to the pool.
+const pointUs=500000, cost=40*pointUs, capacity=100*pointUs
+const span=10000000, windup=700000
+function equipped(mask) {
+  check(Number.isInteger(mask) && mask>=0 && mask<=15,'Invalid arts mask')
+  return mask
+}
+function reserve(mask,stop,previous,slot,t) {
+  if (!Number.isInteger(slot) || slot<0 || slot>3 || !(mask & (1<<slot)) ||
+      t<0 || t>=stop || previous && t<previous.t+span) return
+  const full=Math.max(t,previous?.full??0)+cost
+  if (full-t<=capacity) return {slot,t,full}
+}
+function after(rows,t) {
+  let lo=0,hi=rows.length
+  while (lo<hi) {
+    const mid=(lo+hi)>>>1
+    if (rows[mid].t<=t) lo=mid+1
+    else hi=mid
+  }
+  return lo
+}
+
 export function createJudge(chart, options={}) {
   const config=rules(options)
   const {lanes, heads, total, strength, last, duration}=compile(chart)
   const metadata=chartInfo(chart)
+  const mask=equipped(options.arts===undefined?0:options.arts)
+  const stop=mask && chart.finalImpact!=null ? us(chart.finalImpact) : last
+  const schedule=[],casts=[],gains=[]
+  function artsAt(ms) {
+    const t=us(ms),uses=after(schedule,t)
+    const art=schedule[uses-1],earned=gains[after(gains,t)-1]
+    const sp=art?100-Math.ceil(Math.max(0,art.full-t)/pointUs):100
+    const start=art?art.t/1000:0, until=art?(art.t+span)/1000:0
+    const active=art && t<art.t+span && !(art.slot===0 && earned?.spent>=art.t) ? art.slot : -1
+    return {sp,mask,active,until,start,uses,ghosts:earned?.ghosts??0,bonus:earned?.bonus??0}
+  }
+  function cast(slot,ms) {
+    if (finished || !mask || !Number.isFinite(ms) || ms<0 || ms>=1e10) return false
+    const t=us(ms),i=after(schedule,t)
+    const art=reserve(mask,stop,schedule[i-1],slot,t)
+    if (!art) return false
+    // An earlier browser event can arrive after a later one. Only accept
+    // the insertion if every already granted cast can still be honored.
+    const edits=[]
+    let previous=art
+    for (let k=i;k<schedule.length;k++) {
+      const later=schedule[k]
+      previous=reserve(mask,stop,previous,later.slot,later.t)
+      if (!previous) return false
+      if (previous.full===later.full) break
+      edits.push(previous)
+    }
+    schedule.splice(i,0,art)
+    for (let j=0;j<edits.length;j++) schedule[i+1+j]=edits[j]
+    casts.splice(i,0,Object.freeze({slot,time:t/1000,until:(t+span)/1000}))
+    journal(t,-1-slot,1)
+    return true
+  }
   const staminaTarget=Math.ceil(strength*10*Math.round(metadata.staminaRatio*1000000)/1000000)
   const commit=us(config.commitMs), grace=us(config.graceMs)
   const tap = Object.values(config.windows).map(us)
@@ -109,7 +167,7 @@ export function createJudge(chart, options={}) {
     down.fill(0)
     cursor.fill(0)
     states.fill('pending')
-    events.length=changes.length=0
+    events.length=changes.length=gains.length=0
     earned=work=recovered=0
     guarding=false
     Object.assign(stats,{
@@ -127,7 +185,7 @@ export function createJudge(chart, options={}) {
   function checkpoint(count) {
     if (count%128) return
     checkpoints.push({
-      count, eventCount:events.length, changeCount:changes.length,
+      count, eventCount:events.length, changeCount:changes.length, gainCount:gains.length,
       earned, work, guarding, recovered, down:down.slice(), cursor:cursor.slice(),
       stats:{...stats,counts:{...stats.counts}}
     })
@@ -148,6 +206,7 @@ export function createJudge(chart, options={}) {
     }
     if (!snap) { reset(); return 0 }
     changes.length=snap.changeCount
+    gains.length=snap.gainCount
     earned=snap.earned
     work=snap.work
     guarding=snap.guarding
@@ -191,15 +250,27 @@ export function createJudge(chart, options={}) {
     const weight=missed && phase==='head' ? 2 : 1
     const value=points[result]*weight
     const oldHp=stats.hp, oldStamina=stats.stamina
+    // Only initiative and stamina depend on arts. The original grade,
+    // accuracy, combo, HP cost and authored guard passages are inviolate.
+    const art=mask?schedule[after(schedule,time)-1]:null
+    const slot=art && time<art.t+span ? art.slot : -1
+    const lastGain=gains.at(-1)
+    const ghost=missed && slot===0 && !(lastGain?.spent>=art.t)
+    const bonus=slot===2 && !red && time>=art.t+windup ? value*1.5 :
+      slot===3 && red && result==='perfect' ? value*6 : 0
+    if (ghost || bonus) gains.push({t:time,spent:ghost?time:lastGain?.spent,
+      ghosts:(lastGain?.ghosts??0)+Number(ghost),bonus:(lastGain?.bonus??0)+bonus})
     stats.counts[result]++
     stats.judged+=weight
     if (missed) {
       stats.misses++
       stats.combo=0
       if (red) stats.hp=Math.max(0,stats.hp-damage)
-      if (!guarding) changes.push(time+commit)
-      guarding=true
-      recovered=0
+      if (!ghost) {
+        if (!guarding) changes.push(time+commit)
+        guarding=true
+        recovered=0
+      }
     } else {
       if (delta<0) stats.early++
       if (delta>0) stats.late++
@@ -213,7 +284,7 @@ export function createJudge(chart, options={}) {
       }
       // Parrying adds a smaller measure of stagger. Normalize by the
       // authored arrangement, so a defense-heavy song is still beatable.
-      work+=value*(red ? 4 : 10)
+      work+=value*(red ? 4 : 10)+bonus
       stats.stamina=work>=staminaTarget ? 0 : Math.max(.01,Math.round(10000*(1-work/staminaTarget))/100)
     }
     earned+=value
@@ -227,6 +298,8 @@ export function createJudge(chart, options={}) {
       target:target/1000, time:time/1000, delta:delta/1000, combo:stats.combo,
       weight, earned:value/10, damageTaken:oldHp-stats.hp,
       damageDealt:Math.round((oldStamina-stats.stamina)*100)/100}
+    if (ghost) event.ghost=true
+    if (bonus) event.bonus=bonus
     events.push(event)
     const old=prior?.get(index*2+Number(release))
     if (!old || old.time!==event.time || old.grade!==result || old.defense!==red)
@@ -256,6 +329,7 @@ export function createJudge(chart, options={}) {
   }
   function feed([time,lane,pressed]) {
     expire(time)
+    if (lane<0) return
     if (down[lane]===pressed) return null
     down[lane]=pressed
     const list=lanes[lane]
@@ -278,9 +352,15 @@ export function createJudge(chart, options={}) {
   function input(lane,timeMs,pressed) {
     check(Number.isInteger(lane) && lane>=0 && lane<lanes.length,'Invalid input lane')
     if (finished) return null
-    const time=us(timeMs), sample=[time,lane,pressed]
+    return journal(us(timeMs),lane,pressed)
+  }
+  function journal(time,lane,pressed) {
+    const sample=[time,lane,pressed]
     horizon=horizon===null ? time : Math.max(horizon,time)
-    const stale = inputs.at(-1)?.[0]>time || events.at(-1)?.time>time/1000
+    // At exactly the same microsecond a cast precedes lane events and
+    // timeout judgements, even if they were displayed by an earlier frame.
+    const before=lane<0?time-1:time
+    const stale = inputs.at(-1)?.[0]>before || events.at(-1)?.time>before/1000
     if (!stale) {
       inputs.push(sample)
       const event=feed(sample)
@@ -291,11 +371,11 @@ export function createJudge(chart, options={}) {
     // Keep authoritative results equivalent to chronological input delivery.
     // Avoid replaying effects for past strikes when recovering a late input.
     let index=inputs.length
-    while (index && inputs[index-1][0]>time) index--
+    while (index && inputs[index-1][0]>before) index--
     inputs.splice(index,0,sample)
     let result
     try {
-      for (let i=rewind(index,time);i<inputs.length;i++) {
+      for (let i=rewind(index,before);i<inputs.length;i++) {
         const item=inputs[i]
         const event=feed(item)
         checkpoint(i+1)
@@ -328,13 +408,14 @@ export function createJudge(chart, options={}) {
   function replay() {
     return {
       ...config, windows:{...config.windows}, ...metadata, time:horizon==null ? null : horizon/1000,
-      finished, inputs:inputs.map(([t,lane,value])=>[t/1000,lane,value])
+      ...(mask?{arts:mask}:{}),finished, inputs:inputs.map(([t,lane,value])=>[t/1000,lane,value])
     }
   }
   return {
     press:(lane,ms)=>input(lane,ms,1), release:(lane,ms)=>input(lane,ms,0),
     advance, finish, releaseAll, status:index=>states[index], defense, stats,
-    events, replay,
+    events, replay, cast, casts, artsAt,
+    get changesMs() { return changes.map(t=>t/1000) },
     // Preserve uncapped contribution for cooperative stamina scaling.
     get work() { return work },
     get staminaTarget() { return staminaTarget }
@@ -349,29 +430,41 @@ function verify(chart,record) {
     record.graceMs!=null && record.commitMs!=null &&
     typeof record.finished==='boolean' && Array.isArray(record.inputs),'Invalid replay')
   const end=record.time===null ? -Infinity : us(record.time)
-  let previous=-Infinity
+  const mask=record.arts===undefined ? 0 : equipped(record.arts)
+  check(record.arts!==0,'Empty arts mask in replay')
+  let previous=-Infinity,reservation,stop
   for (const sample of record.inputs) {
     check(Array.isArray(sample) && sample.length===3,'Invalid replay input')
     const [time,lane,value]=sample
     const t=us(time)
-    check(t>=previous && t<=end && Number.isInteger(lane) && lane>=0 && lane<chart.keys &&
+    check(t>=previous && t<=end && Number.isInteger(lane) && lane<chart.keys &&
       (value===0 || value===1),'Invalid replay sequence')
+    if (lane<0) {
+      stop??=chart.finalImpact==null ?
+        chart.notes.reduce((last,n)=>Math.max(last,us(n.end??n.time)),0) : us(chart.finalImpact)
+      reservation=reserve(mask,stop,reservation,-1-lane,t)
+      check(value===1 && t>previous && time===t/1000 && reservation,'Invalid replay cast')
+    }
     previous=t
   }
+}
+
+function playSample(judge,[time,lane,value]) {
+  if (lane<0) check(judge.cast(-1-lane,time),'Invalid replay cast')
+  else if (value) judge.press(lane,time)
+  else judge.release(lane,time)
 }
 
 // Replay from physical edges, never saved scores. Ranked verification must
 // independently compare the recorded rules with the allowed competition rules.
 export function createPlayback(chart,record,options={}) {
   verify(chart,record)
-  const judge=createJudge(chart,{...rules(record),onJudge:options.onJudge})
+  const judge=createJudge(chart,{...rules(record),arts:record.arts,onJudge:options.onJudge})
   let cursor=0
   function advance(timeMs) {
     const time=us(timeMs)
     while (cursor<record.inputs.length && us(record.inputs[cursor][0])<=time) {
-      const [at,lane,value]=record.inputs[cursor++]
-      if (value) judge.press(lane,at)
-      else judge.release(lane,at)
+      playSample(judge,record.inputs[cursor++])
     }
     return judge.advance(timeMs)
   }
@@ -380,16 +473,14 @@ export function createPlayback(chart,record,options={}) {
     return judge.finish()
   }
   return {advance,finish,status:judge.status,defense:judge.defense,stats:judge.stats,
+    casts:judge.casts,artsAt:judge.artsAt,get changesMs(){return judge.changesMs},
     events:judge.events,replay:judge.replay}
 }
 
 export function replayJudge(chart,record,options={}) {
   verify(chart,record)
-  const judge=createJudge(chart,{...rules(record),onJudge:options.onJudge})
-  for (const [time,lane,value] of record.inputs) {
-    if (value) judge.press(lane,time)
-    else judge.release(lane,time)
-  }
+  const judge=createJudge(chart,{...rules(record),arts:record.arts,onJudge:options.onJudge})
+  for (const sample of record.inputs) playSample(judge,sample)
   if (record.time!==null) judge.advance(record.time)
   if (record.finished) judge.finish()
   return judge

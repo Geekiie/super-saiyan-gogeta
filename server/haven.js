@@ -170,6 +170,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
       player.haven = { token: attempt, start, expires, seq: 0, ...(practice ? { practice } : { selection:chosen }) }
       ws.serializeAttachment(player)
       send(ws, { type: 'haven', op: 'start', token: attempt, start, partnerWeapon:partner?.weapon,
+        ...(chosen?.arts && {arts:chosen.arts}),
         ...(!practice && { id:arrangement.id, version:arrangement.version }) })
     }
   }
@@ -177,7 +178,7 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
     if (mine?.token !== token || !mine.challenge || mine.proof ||
         theirs?.challenge !== mine.challenge) return
     const shape = practiceShape(msg)
-    if (!shape || typeof msg.proof !== 'string' || !/^[0-9a-f]{64}$/.test(msg.proof)) {
+    if (!shape || msg.arts !== undefined || typeof msg.proof !== 'string' || !/^[0-9a-f]{64}$/.test(msg.proof)) {
       return clearBoth('proof')
     }
     if (!theirs.proof) {
@@ -195,9 +196,14 @@ export function handleHaven(socket, p, peer, msg, now, send, storage) {
   socket.serializeAttachment(p)
   if (mine) return reject('busy')
   const practice = msg.practice === 1
+  // Bind each guest's own build at consent. Of four available techniques
+  // at most three can be equipped. Guest unlocks confer no ranked credit.
+  const arts = msg.arts
+  if (msg.chart?.arts !== undefined || (arts !== undefined && (practice || !integer(arts,1,14))))
+    return reject('chart')
   const song = !practice && encounter(msg.chart?.id, msg.chart?.version)
   const part = song && selection(msg.chart, song)
-  const chosen = part ? { id:song.id, version:song.version, ...part } : null
+  const chosen = part ? { id:song.id, version:song.version, ...part, ...(arts && {arts}) } : null
   if (practice ? msg.chart !== undefined :
       msg.practice !== undefined || !chosen) return reject('chart')
   if (other?.world !== 'haven') return reject('offline')

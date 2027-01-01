@@ -1,0 +1,76 @@
+/* Reserve a strip under the players' feet. Even the maximum reading-lane
+   placement ends at 44vw, and the progress footer begins at 46vw. */
+.rh-arts-hud {
+  position:absolute;left:46vw;bottom:max(8.8vh,4vh + 27px);width:min(30vw,26em);
+  font:700 clamp(11px,min(1vw,1.8vh),19px)/1 Barlow,sans-serif;
+  font-variant-numeric:tabular-nums;pointer-events:none;color:#fff2ce;
+  border-block:1px solid #dcba7aab;background:#08172aec;
+  padding:.46em .95em .35em;clip-path:polygon(.52em 0,calc(100% - .52em) 0,100% .52em,
+    100% calc(100% - .52em),calc(100% - .52em) 100%,.52em 100%,0 calc(100% - .52em),0 .52em)
+}
+.rh-forming .rh-arts-hud {visibility:hidden}
+.rh-arts-hud[data-count="1"] {max-width:20em}
+.rh-arts-hud[data-count="2"] {max-width:23em}
+.rh-arts-hud .ra-meter,.rh-arts-hud .ra-chords,.rh-arts-hud [data-slot] {display:flex;align-items:center}
+.rh-arts-hud .ra-meter {height:1.2em;gap:.58em}
+.rh-arts-hud strong {font-weight:800;color:#a8f2e6;white-space:nowrap;min-width:3.1em}
+.rh-arts-hud .ra-pool {position:relative;flex:1;min-width:2em;height:.4em;background:#253c54;outline:1px solid #779692}
+.rh-arts-hud .ra-pool i,.rh-arts-hud .ra-window {display:block;transform-origin:left}
+.rh-arts-hud .ra-pool i {height:100%;background:#79e5d8;border-top:1px solid #d6fff2}
+.rh-arts-hud .ra-pool:before,.rh-arts-hud .ra-pool:after {
+  content:'';position:absolute;inset:-1px auto -1px 40%;width:2px;background:#071321;z-index:1
+}
+.rh-arts-hud .ra-pool:after {left:80%}
+.rh-arts-hud .ra-state {color:var(--ink);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;text-align:right}
+.rh-arts-hud .ra-clock {flex:none;min-width:2.3em;text-align:right}
+.rh-arts-hud .ra-clock:empty {display:none}
+.rh-arts-hud .ra-state:has(+.ra-clock:empty) {flex-basis:8.9em}
+.rh-arts-hud .ra-state:has(+.ra-clock:not(:empty)) {flex-basis:6.02em}
+.rh-arts-hud .ra-window {position:absolute;inset:auto .65em 0;height:2px;background:var(--ink)}
+.rh-arts-hud .ra-chords {gap:.6em;margin-top:.25em}
+.rh-arts-hud .ra-chords>span {color:#cfb385}
+.rh-arts-hud [data-slot] {position:relative;flex:auto;justify-content:center;gap:.22em;min-width:0}
+.rh-arts-hud [data-slot] span {display:none}
+.rh-arts-hud[data-count="1"] [data-slot] span {display:block;white-space:nowrap;color:var(--ink);font-size:1.08em}
+.rh-arts-hud [data-slot]:not([hidden])~[data-slot]:before {
+  content:'';position:absolute;left:-.3em;height:1.4em;width:1px;background:#dfbd754c
+}
+.rh-arts-hud canvas {display:block;width:28px;max-width:54%;height:auto;image-rendering:pixelated}
+.rh-arts-hud kbd {
+  display:block;font:700 1.05em/1 Barlow,sans-serif;letter-spacing:.02em;
+  min-width:1.6em;padding:.2em .32em;text-align:center;color:#fff2da;
+  background:#1b2c44;border:1px solid #9fa9af;border-top-color:#e8d5ae;border-bottom-width:2px;border-radius:3px
+}
+.rh-arts-hud .ra-chords>kbd {font-size:.93em;letter-spacing:.055em;padding:.31em .44em}
+.rh-arts-hud .ra-chords>.ra-lit kbd,.rh-arts-hud[data-modifier=true] .ra-chords>kbd {
+  color:#11192a;background:var(--ink);border-color:#fff1c6;border-bottom-color:var(--ink)
+}
+.rh-arts-hud[data-modifier=true] [data-slot] kbd {border-color:var(--ink)}
+.rh-arts-hud:is([data-low=true],[data-locked=true]) [data-slot]:not(.ra-lit) canvas {opacity:.57}
+.rh-arts-hud[data-low=true] strong {color:#ffb999}
+@media(min-width:2100px) {
+  .rh-arts-hud canvas {width:56px}
+}
+@media(max-width:1152px) {
+  .rh-arts-hud {width:31vw;padding-inline:.68em}
+  .rh-arts-hud .ra-chords {gap:.45em}
+  body:has(.rh-arts-hud:not([hidden])) #update.in-game {max-width:19vw}
+}
+@media(max-width:900px) {
+  .rh-arts-hud {width:33vw;padding-inline:.52em}
+  .rh-arts-hud canvas {width:24px}
+  body:has(.rh-arts-hud:not([hidden])) #update.in-game {max-width:17vw;padding:.3em .5em}
+  body:has(.rh-arts-hud:not([hidden])) #update.in-game svg {display:none}
+}
+@media(max-width:720px) {
+  .rh-arts-hud {bottom:calc(4vh + 42px);font-size:10px}
+  .rh-arts-hud .ra-meter {gap:.36em}
+  .rh-arts-hud .ra-chords {gap:.3em}
+  .rh-arts-hud .ra-state:has(+.ra-clock:empty) {flex-basis:8.68em}
+}
+@media(max-width:650px) {
+  .rh-arts-hud {width:51vw}
+  body:has(.rh-arts-hud:not([hidden])) #update.in-game {
+    bottom:calc(4vh + 106px);max-width:51vw
+  }
+}

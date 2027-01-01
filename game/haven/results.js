@@ -321,6 +321,7 @@ const template = `<article role="dialog" aria-modal="true" aria-labelledby="titl
     </section>
   </div>
   <div class="impact">${impact.map(([id,name]) => `<div><label>${name}</label><b id="${id}"></b></div>`).join('')}</div>
+  <aside id="art-report" hidden></aside>
   <aside id="trial" hidden>
     <div><label id="goal"></label><b id="vital"></b></div>
     <div><label>Hob</label><span id="coaching"></span></div>
@@ -468,6 +469,7 @@ tr[aria-hidden=true] td { border-color:transparent }
 .impact div:nth-child(2) { flex:1.43 }
 .impact label { font-size:.76em }
 .impact b { display:block; font-size:1.22em; margin-top:.12em }
+#art-report { color:var(--aqua); text-align:center; font-size:.93em; padding:.54em 0 0 }
 footer { display:flex; align-items:center; justify-content:flex-end; margin-top:1.3em; gap:.75em }
 button {
   font:700 1em Barlow,sans-serif; letter-spacing:.02em; color:#f8e4ba; background:#111e30;
@@ -674,7 +676,7 @@ export function createResults(ctx, parent, actions) {
       const offset = event.reason==='timeout' ? 'Timeout' : event.reason==='skipped' ? 'Skipped'
         : (event.delta>0?'+':'')+event.delta+' ms'
       const phase = event.phase==='head' ? 'Hold' : event.phase
-      const action = event.defense ? 'Defense' : 'Offense'
+      const action = event.ghost?'Ghost':event.defense?(event.bonus?'Riposte':'Defense'):(event.bonus?'Overclock':'Offense')
       for (const text of [time,event.lane+1,phase,action,event.grade,offset]) {
         const cell = tr.insertCell()
         cell.textContent = text
@@ -766,7 +768,7 @@ export function createResults(ctx, parent, actions) {
     set('credit',line)
     get('credit').title = line
   }
-  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal}) {
+  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal,arts}) {
     eventsToInspect = events
     article.classList.remove('inspected')
     read(false)
@@ -780,6 +782,16 @@ export function createResults(ctx, parent, actions) {
     article.classList.toggle('trial',!!trial)
     article.setAttribute('aria-describedby',trial?'outcome best goal vital coaching':'outcome')
     get('trial').hidden=get('token').hidden=!trial
+    get('art-report').hidden=!arts
+    if(arts){
+      const used=[...new Set(arts.names)].map(name=>{
+        const count=arts.names.filter(n=>n===name).length
+        return name+(count>1?' ×'+count:'')
+      })
+      if(arts.ghosts)used.push('Initiative saved ×'+arts.ghosts)
+      if(arts.bonus)used.push('Empowered hits ×'+events.filter(e=>e.bonus).length)
+      set('art-report',used.join('  ·  '))
+    }
     get('back').lastChild.textContent = trial ? 'To the tavern' : 'Back'
     if(report) {
       stampToken(get('token'),report.mark)

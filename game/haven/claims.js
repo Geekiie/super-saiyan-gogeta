@@ -5,6 +5,7 @@ const messages = {
   character_required:'Create a keeper in the register to record clears.',
   invalid_attempt:'This duel expired or another duel started on your account.',
   invalid_chart:'The server has a different arrangement. Check for an update.',
+  invalid_arts:'Your keeper’s arts changed. Check the register and try again.',
   invalid_replay:'The server could not verify this performance.',
   unavailable:'Couldn’t confirm this duel. Check your codex after reconnecting.'
 }
@@ -82,6 +83,12 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   }
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
+  if(shared.arts?.name!==name){
+    const key='haven.arts.1.'+name
+    let mask=0
+    try{mask=Number(localStorage.getItem(key))}catch{}
+    shared.arts={name,key,mask}
+  }
   if(shared.hunter?.name!==name)shared.hunter=guestHunter(name)
   if(skills && shared.scores?.name!==name){
     const key='haven.guest.marks.1.'+name
@@ -123,6 +130,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     shared.attempt = null
     const chart = official(plan)
     if (!chart) return
+    if(plan.arts&&!plan.trial)chart.arts=plan.arts
     // During an update, retain the previous claim binding strictly as
     // the expected account. The Worker still checks the HttpOnly session
     // on both requests. Never downgrade this attempt to a guest clear.
@@ -130,7 +138,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const accountId = passport?.account?.id ?? prior?.accountId
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
-      shared.attempt = {chart:plan.chart,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
+      shared.attempt = {chart:plan.chart,arts:chart.arts,guest:plan.trial?shared.hunter:volumes.get(chart.id),scores:shared.scores}
       return
     }
     if (!keeper?.id) return report('character_required')
@@ -153,6 +161,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     shared.attempt = null
     run.finishing = true
     if (run.guest) {
+      if(run.arts!==replay.arts)return
       const prior = run.guest.entry
       if(result.trial){
         if(!oar.assessment(result.stats).passed)return
@@ -168,6 +177,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       run.guest.entry = next
       try { localStorage.setItem(run.guest.key,JSON.stringify(next)) }
       catch { shared.owner?.notice?.('Guest codex updated for this visit. Device storage is unavailable.') }
+      if(!prior?.clears&&next.clears)shared.owner?.notice?.('1 skill point earned · Press K in Dunlin to equip an art')
       if(skills && run.scores){
         const mark=skills.measure(run.chart,result.stats,result.events)
         if(mark){
@@ -229,7 +239,38 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     if (shared.owner === owner) shared.owner = null
   }
   const privateBook=()=>!!passport?.account?.id
+  function validMask(mask,points){
+    return Number.isInteger(mask)&&mask>=0&&mask<16&&[1,2,4,8].filter(bit=>bit&mask).length<=points
+  }
+  function arts(){
+    const keeper=registered()
+    const mask=keeper?.arts??(privateBook()?0:shared.arts.mask)
+    return validMask(mask,keeper?.skillPoints??progress().skillPoints)?mask:0
+  }
+  async function equip(mask){
+    if(shared.owner!==owner||passport?.restoring)throw Error('Wait for your keeper to return.')
+    if(!validMask(mask,progress().skillPoints))throw Error('Earn a point by clearing a new creature.')
+    if(!privateBook()){
+      shared.arts.mask=mask
+      try{localStorage.setItem(shared.arts.key,String(mask))}
+      catch{notice?.('Arts equipped for this visit only. Device storage is unavailable.')}
+      return
+    }
+    const accountId=passport.account.id,id=registered()?.id
+    if(!id)throw Error('Create a keeper before assigning points.')
+    const data=await schedule(()=>submit('arts',{accountId,arts:mask}))
+    const keeper=data.character
+    if(!keeper||keeper.id!==id||passport?.account?.id!==accountId||registered()?.id!==id||
+        shared.owner!==owner||keeper.revision<registered().revision||(keeper.arts??0)!==mask){
+      passport?.refresh?.()
+      throw Error(messages[data.error]??'The keeper changed. Reopen Arts and try again.')
+    }
+    shared.confirmed=keeper
+    confirmed?.(keeper)
+    passport.refresh?.()
+  }
   return {start,finish,remember,get progress(){return progress()},dispose,
+    equip,get arts(){return arts()},
     get restoring(){return !!passport?.restoring},
     get hunter(){return passport?.restoring?null:privateBook()?registered()?.hunter:shared.hunter.entry},
     get marks(){return passport?.restoring?[]:(privateBook()?registered()?.marks:shared.scores?.marks)??[]}}

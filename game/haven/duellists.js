@@ -252,7 +252,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const x=o.defense||miss?(o.x+.69):(knot?.x??foe.x-.9)
     const y=(knot?.y??1.2)+.18*sin(phase)+.26*(event.remote?1:0)
     impacts.push({age:0,x,y,phase,miss,defense:o.defense,chord,remote:event.remote,weapon:o.weapon,
-      perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve})
+      perfect:event.grade==='perfect',attack:o.attack,angle:attacks[o.attack].curve,
+      ghost:event.ghost,bonus:event.bonus})
     if(impacts.length>14)impacts.shift()
   }
   function finish(won,survived=false,duet) {
@@ -582,6 +583,47 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       if(!quiet)lozenge(px,py-.04,pz,PI*.5,.18*lift,.025,white,alpha)
     }
   }
+  // The four seals follow the feet. Their motion comes from song time so
+  // pausing, frame stalls and replays all leave the same visible signature.
+  function seal({active,start,time,until}){
+    const t=(time-start)/1000
+    const strength=min(ease(t/.17),ease((until-time)/460))*(quiet?.56:.89)
+    const x=keeper.x,y=keeper.sprite.position.y+.09,z=keeper.z
+    const ink=[aqua,ice,ember,gold][active]
+    const clock=reduced?0:t
+    if(!quiet&&t<.48){
+      const a=ease(t/.48)
+      for(let i=0;i<8;i++){
+        const w=i*PI*.25+.52*a
+        const d=.38+.64*a
+        lozenge(x+d*cos(w),y+.1+.29*a,z+d*sin(w),w,.14,.043,ink,(1-a)*strength)
+      }
+    }
+    for(let i=0;i<6;i++){
+      const p=i*PI/3
+      const a=p+(active===2?clock*3.6:clock*1.26)
+      const px=x+cos(a)*.64,pz=z+sin(a)*.48
+      if(active===0){
+        // A string of paired lights follows the keeper like a second shadow.
+        const h=.23+.15*sin(a*2)
+        gleam(px,y+h,pz,.082,aqua,strength)
+        lozenge(px+.09*sin(a),y+h-.03,pz,.34*cos(a),.14,.024,aqua,strength*.63)
+      }else if(active===1){
+        const u=(i*.381+clock*.48)%1
+        const k=strength*sin(PI*u)
+        for(let d=0;d<3;d++)lozenge(px,y+u*.85,pz,p+d*PI/3,.099,.022,d?ice:white,k)
+      }else if(active===2){
+        // Shorten the winding hands until the extra work begins at 700ms.
+        const r=quiet?1:ease(t/.7)
+        lozenge(px,y+.12,pz,.84,.19-.08*r,.043,ember,strength)
+        lozenge(px-.12,y+.11,pz,.84,.09,.023,gold,strength*r)
+      }else{
+        const h=.14+.08*sin(a*2)
+        lozenge(px,y+h,pz,PI*.5,.128,.039,gold,strength)
+        lozenge(px,y+h-.04,pz,0,.081,.021,white,strength)
+      }
+    }
+  }
   function effects(dt){
     if(!flight){spirits();crossing()}
     for(let j=impacts.length-1;j>=0;j--){
@@ -591,10 +633,25 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const {x,y,phase}=e
       const z=e.remote?-.2:keeper.z+.24
       const fade=1-ease(age/.32)
-      const tint=e.miss?red:e.defense?gold:e.remote?violet:
+      const tint=e.ghost?aqua:e.miss?red:e.defense?gold:e.bonus?ember:e.remote?violet:
         e.weapon==='hammer'?ember:e.weapon==='daggers'?aqua:ice
       const span=e.remote?.67:1
       const r=span*(reduced?.43:1)
+      if(e.ghost){
+        const u=ease(age/.45)
+        for(let i=0;i<4;i++) {
+          const a=i*PI/2+u
+          sweep(x,y,z,a,1.36,r*(.28+u*.64),.08,aqua,1-u)
+        }
+      }else if(e.bonus&&e.defense&&!e.chord&&!quiet){
+        const target=flight?.knot
+        const dx=(target?.x??foe.x-.78)-x,dy=(target?.y??1.17)-y
+        const u=ease(age/.2)
+        const heading=Math.atan2(dy,dx),tip=x+dx*u,lift=y+dy*u
+        const trail=min(.9,Math.hypot(dx,dy)*u*.5)
+        lozenge(tip-cos(heading)*trail,lift-sin(heading)*trail,z,heading,trail,.054,gold,fade)
+        gleam(tip,lift,z,.17,gold,fade)
+      }
       if(!e.chord && !e.miss){
         const u=ease(age/.29)
         if(e.defense) {
@@ -725,6 +782,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     animateKeeper(keeper,dt,view,false)
     animateKeeper(ally,dt,view,true)
     if(!flight)animateHart(dt,view.upcoming)
+    if(view.art&&!view.spectating&&!view.idle&&ending===null)seal(view.art)
     effects(dt)
     if(ending!==null)finishAge+=dt
   }

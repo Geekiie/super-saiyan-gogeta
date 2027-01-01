@@ -126,6 +126,13 @@ export function createHaven(ctx) {
   }})
   const cards=mod('callingCard').createCards(ctx,claims,s,refreshCard)
   profile=mod('profile').createProfile(ctx,root,cards)
+  const arts=mod('arts').createArts(ctx,root,s,claims,bell)
+  function openArts(){
+    if(state.paused||s.selecting||ensemble.waiting||!['ready','town'].includes(s.phase))return
+    explore.release()
+    arts.open()
+  }
+  root.querySelector('#rh-equip').onclick=openArts
   const codex=mod('codex').createCodex(ctx,root,()=>claims.progress)
   root.querySelector('#rh-codex').onclick=()=>codex.open(entry().chart.id)
   const actors=explore.actors
@@ -164,7 +171,7 @@ export function createHaven(ctx) {
   const padButtons=n=>({4:[6,4,5,7],5:[6,4,0,5,7],6:[6,4,14,2,5,7],7:[6,4,14,0,2,5,7]})[n]
   const padKeys=n=>state.gamepad?padButtons(n).map(i=>['A','','X','','LB','RB','LT','RT'][i]??'←'):null
   let focus, shaking=0, zoom=0, lastSound=-Infinity, previousPad=state.gamepad
-  const clear=()=>{pressed.clear();holds.clear();focus=null}
+  const clear=()=>{pressed.clear();holds.clear();focus=null;arts.reset()}
   function phase(name) {
     s.phase=name
     hud.phase(name)
@@ -175,6 +182,7 @@ export function createHaven(ctx) {
   function journeyAction(action,{phrase=0,id='bellhart',keys=4}={}) {
     if (!current() || s.phase!=='town') return
     if (action==='outfit')return dress()
+    if (action==='arts')return openArts()
     if (action==='profile'){
       if(claims.restoring)return ctx.toast('Checking keeper register…')
       explore.release()
@@ -299,6 +307,7 @@ export function createHaven(ctx) {
       return
     }
     const token=s.request={}
+    plan.arts=plan.replay?.arts??(catalog.campaignPlan(plan,catalog.encounter(plan.chart.id,plan.chart.version),modules)?claims.arts:0)
     s.selecting=true
     s.plan=plan
     hud.status('')
@@ -316,7 +325,7 @@ export function createHaven(ctx) {
       }
       if (plan.duet && paired()) {
         phase('ready')
-        if (!ensemble.ready(plan.chart)) throw Error('Could not request a duet. Try again.')
+        if (!ensemble.ready(plan.chart,plan.arts)) throw Error('Could not request a duet. Try again.')
       } else {
         ensemble.decline()
         plan.duet=false
@@ -366,7 +375,7 @@ export function createHaven(ctx) {
     s.cursor=0
     s.frozen=false
     s.plan=plan
-    const timeline=mod('timing'), options={onJudge:event=>s.onJudge(event)}
+    const timeline=mod('timing'), options={arts:plan.arts,onJudge:event=>s.onJudge(event)}
     s.judge=plan.replay ? timeline.createPlayback(plan.chart,plan.replay,options) :
       timeline.createJudge(plan.chart,options)
     const from=plan.start||0
@@ -446,7 +455,7 @@ export function createHaven(ctx) {
     s.result={chart,chapterOwner:s.chapterOwner,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
       won:s.plan.trial?mod('oar').assessment(judge.stats).passed:
         judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
-      trial:s.plan.trial,rehearsal:s.plan.rehearsal,
+      trial:s.plan.trial,rehearsal:s.plan.rehearsal,arts:arts.report(),
       pans:s.plan.pans,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
     if (!practice && !replay && !chart.local) claims.finish(s.result,judge.replay())
@@ -533,11 +542,15 @@ export function createHaven(ctx) {
     if (down && !event.repeat && event.code==='KeyV' && s.phase==='ready') {
       event.preventDefault();dress();return
     }
+    if (down && !event.repeat && event.code==='KeyK' && s.phase==='ready') {
+      event.preventDefault();openArts();return
+    }
     if (down && !event.repeat && event.code==='Enter' && s.phase==='ready' &&
         !event.target.closest?.('button,select,input')) {
       event.preventDefault();begin();return
     }
     if (!active()) return
+    if (arts.key(event,down)) {event.preventDefault();return}
     const lane=keyCodes().indexOf(event.code)
     if (lane<0) return
     event.preventDefault()
@@ -545,6 +558,7 @@ export function createHaven(ctx) {
   }
   function pad(buttons,prev,dir,x,y) {
     if (!current()) return
+    if (arts.book.isOpen) return arts.book.pad(buttons,prev,dir)
     if (tailor.isOpen) return tailor.pad(buttons,prev)
     if (setlist?.isOpen) return setlist.pad(buttons,prev,dir)
     if (passport?.isOpen) return passport.pad(buttons,prev,dir)
@@ -570,6 +584,7 @@ export function createHaven(ctx) {
     if (s.phase==='ready' && buttons[1]&&!prev[1] && !s.selecting && !ensemble.waiting) return phase('town')
     if (active()) {
       if (buttons[1] && !prev[1] && s.plan.pans) return leavePerformance()
+      arts.pad(buttons,prev)
       padButtons(s.plan.chart.keys).forEach((i,lane)=>{
         if (!!buttons[i]!==!!prev[i]) press(lane,!!buttons[i],performance.now(),i)
       })
@@ -599,7 +614,7 @@ export function createHaven(ctx) {
   },{signal})
   state.havenPad=pad
   state.havenInDuet=()=>active() && !!s.plan?.duet && ensemble.active
-  state.havenModal=()=>tailor.isOpen||tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen||profile.isOpen
+  state.havenModal=()=>tailor.isOpen||tuning.isOpen||hud.modal||!!setlist?.isOpen||!!passport?.isOpen||codex.isOpen||explore.mapOpen||profile.isOpen||arts.book.isOpen
   state.havenPacket=m=>{
     if (m.op==='profile'||m.online===false) cards.receive(m,profile.isOpen)
     if (m.op==='profile') return
@@ -684,7 +699,7 @@ export function createHaven(ctx) {
     }
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
-    const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+    const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen||arts.book.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
       upcoming,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
@@ -696,13 +711,15 @@ export function createHaven(ctx) {
       trial:s.plan.trial,rehearsal:s.plan.rehearsal,
       passed:!!(s.plan.trial && !s.plan.rehearsal && !s.plan.replay && s.ending && mod('oar').assessment(s.judge.stats).passed),
       labels:padKeys(s.plan.chart.keys)??keyCodes().map(mod('settings').legend)}
+    const showNotes=elapsed>=.85
+    const artTime=songMs-(s.plan?.replay?0:settings.inputOffset)
+    view.art=arts.frame(artTime,showNotes&&active()&&!s.ending)
     explore.frame(dt,t,view,observer.watching)
     hud.travel(view.distance,state.gamepad,s.plan?.pans,s.request?.watch??s.tracks[0].chart.id)
-    const showNotes=elapsed>=.85
     root.classList.toggle('rh-forming',!showNotes)
     const chart=s.plan?.chart??entry().chart
     highway.draw({chart,phase:showNotes?s.phase:'forming',settings,pressed,keys:padKeys(chart.keys)??keyCodes(),
-      judge:s.judge,time:active()?audio.position()-settings.audioOffset+settings.visualOffset:0})
+      judge:s.judge,artTime,time:active()?audio.position()-settings.audioOffset+settings.visualOffset:0})
   }
   function dispose() {
     events.abort()
@@ -714,6 +731,7 @@ export function createHaven(ctx) {
     }
     records.dispose()
     observer.dispose()
+    arts.dispose()
     explore.dispose()
     tailor.dispose()
     passport?.dispose()

@@ -48,6 +48,8 @@ export async function service(t) {
           "DROP TRIGGER fail")
       }
       legacy(version) {
+        this.sql.exec('ALTER TABLE keeper DROP COLUMN arts; DELETE FROM schema_versions WHERE version=6')
+        if (version === 5) return
         // Only the v4 case removes the profile, so older targeted core
         // migrations also cover a keeper with an existing marks table.
         this.sql.exec('DELETE FROM schema_versions WHERE version=5')

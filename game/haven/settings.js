@@ -27,7 +27,7 @@ const aliases = {
   Space:'Space', IntlBackslash:'<>', IntlRo:'Ro', IntlYen:'¥',
   NumpadAdd:'N+', NumpadSubtract:'N−', NumpadMultiply:'N×', NumpadDivide:'N÷', NumpadDecimal:'N.',
 }
-function assignable(code) {
+export function assignable(code) {
   return typeof code === 'string' &&
     (/^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(code) || Object.hasOwn(aliases,code))
 }

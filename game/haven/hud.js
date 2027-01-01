@@ -55,6 +55,7 @@ export function createHud(ctx,parent,actions) {
         <button id="rh-import" title="Choose local osu!mania beatmaps and audio">${plus} Import song</button>
         <button id="rh-library" hidden>Songbook</button>
         <button id="rh-codex">Codex</button>
+        <button id="rh-equip" title="Equip arts in Dunlin (K)" aria-haspopup="dialog">Arts</button>
         <button id="rh-dress" aria-haspopup="dialog">Character</button>
         <button id="rh-passport" hidden>Keeper</button>
         <button id="rh-solo" hidden>Fight solo</button>
@@ -124,6 +125,7 @@ export function createHud(ctx,parent,actions) {
     $('.rh-stats').style.left=(44-width)*settings.highwayPosition+'%'
     $('.rh-song span').textContent = chart.title
     $('#rh-learn').hidden=boss || ray || !!chart.local || !ctx.modules['haven/tutor.js']
+    $('#rh-equip').hidden=!!chart.local
     $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
     for (const button of ui.querySelectorAll('[data-weapon]')) {
       const weapon=button.dataset.weapon

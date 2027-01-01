@@ -54,7 +54,8 @@ function verify(timing, chart, {info, rules}, replay) {
     if (!Number.isFinite(first) || first < -120000) return null
   }
   const judge = timing.replayJudge(chart, {
-    ...info, ...rules, time:replay.time, finished:true, inputs:replay.inputs
+    ...info, ...rules, time:replay.time, finished:true, inputs:replay.inputs,
+    ...(replay.arts!==undefined?{arts:replay.arts}:{})
   })
   return {stats:judge.stats, replay:judge.replay()}
 }

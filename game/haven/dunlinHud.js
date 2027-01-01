@@ -30,7 +30,8 @@ export function createDunlinHud(ctx,root,story,actions) {
       <button type="button" class="rh-close" aria-label="Close journal">×</button>
       <small>Floor 01   /   Canal quarter</small><h2>Field journal</h2>
       <div class="rh-pages"><button id="rh-map" hidden>Open map <kbd>M</kbd></button>
-        <button id="rh-profile" aria-haspopup="dialog">Profile <kbd>P</kbd></button></div>
+        <button id="rh-profile" aria-haspopup="dialog">Profile <kbd>P</kbd></button>
+        <button id="rh-arts" aria-haspopup="dialog">Arts <kbd>K</kbd></button></div>
       <p class="rh-next"></p><div class="rh-entries"></div>
       <h3>In your satchel</h3><div class="rh-items"></div>
       <small class="rh-storage">Story saved on this device</small>
@@ -111,6 +112,7 @@ export function createDunlinHud(ctx,root,story,actions) {
     text(journalKey,pad?'Y':'J')
     text(mapKey,pad?'X':'M')
     text($('#rh-profile kbd'),pad?'LB':'P')
+    text($('#rh-arts kbd'),pad?'RB':'K')
     text($('#rh-style kbd'),pad?'LB':'V')
     text(walk,pad?'Left stick   Move     RB   Run     A   Talk':'WASD   Move      Shift   Run      E   Talk')
     target.hidden=!near
@@ -119,6 +121,7 @@ export function createDunlinHud(ctx,root,story,actions) {
   $('#rh-journal').onclick=actions.journal
   $('#rh-style').onclick=actions.style
   $('#rh-profile').onclick=actions.profile
+  $('#rh-arts').onclick=actions.arts
   if (actions.map) {
     $('#rh-map').hidden=false
     $('#rh-map').onclick=actions.map
