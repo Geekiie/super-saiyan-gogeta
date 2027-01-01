@@ -13,14 +13,14 @@ export function weather(seconds) {
   return {daylight,rain,watch}
 }
 
-export function createExplore(ctx,root,s,ensemble,onAction) {
+export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   const {modules,state,renderer}=ctx, settings=state.settings.haven
   const mod=name=>modules['haven/'+name+'.js']
   const name=state.self.name||state.name||'Guest'
   const journey=s.journey??={zone:'dunlin',pos:null}
   const books=mod('chapters').createChapters(s,name,mod('mastery'))
   const {chapter}=books
-  const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction})
+  const openTown=()=>mod('dunlinQuest').createDunlinQuest({...chapter('story'),onAction,hunter})
   let town=openTown()
   let signal=0,signalAt=-Infinity,kilns,bells,harbor
   const openWood=()=>mod('alderQuest').createAlderQuest({...chapter('alder'),ring(n){

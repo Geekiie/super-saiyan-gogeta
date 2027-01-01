@@ -63,14 +63,22 @@ function stamp(k,name) {
       if(rows[j]&(4096>>i))g.fillRect(i+3,j+3,1,1)
   })
 }
+function hanger(k,lane,labels,bell=false) {
+  // The original four pans slide apart on the rail. Their signs and
+  // hooks move with them. The bell uses the last cell of the same atlas.
+  const {box,quad,beam}=k
+  return k.island('Hook '+(lane+1),()=>{
+    beam([0,2.72,-4.351],[0,2.952,-4.647],.048,brass)
+    box(0,1.117,-4.553,.657,.502,.174,bell?ivory:brass)
+    quad([-.3,.912,-4.457],[.3,.912,-4.457],[.3,1.322,-4.457],[-.3,1.322,-4.457],
+      '#ffffff',labels,[lane/5,0,(lane+1)/5,1])
+  })
+}
 function skillet(k,lane,labels) {
-  const {T,keep,hoop,beam,box,quad,tri}=k
-  const x=(lane-1.5)*.872,r=.377-.028*lane,y=-.668+.054*lane
+  const {hoop,beam,box,quad,tri}=k
+  const r=.377-.028*lane,y=-.668+.054*lane
   const copper=['#b84b2c','#e1723c','#cb5936','#ec883b'][lane]
-  beam([x,2.72,-4.351],[x,2.952,-4.647],.048,brass)
-  box(x,1.117,-4.553,.657,.502,.174,brass)
-  quad([x-.3,.912,-4.457],[x+.3,.912,-4.457],[x+.3,1.322,-4.457],[x-.3,1.322,-4.457],
-    '#ffffff',labels,[lane/4,0,(lane+1)/4,1])
+  const hook=hanger(k,lane,labels)
   const pan=k.island('Skillet '+(lane+1),()=>{
     hoop(0,0,0,.1,.039,brass,12,.046)
     beam([0,.056,.054],[0,y+r*.64,.054],.085,tar,.09)
@@ -90,37 +98,94 @@ function skillet(k,lane,labels) {
     for(let i=0;i<=lane;i++)box((i-lane/2)*.059,y-r*.385,.19,.031,.031,.018,wheat)
     hoop(0,y+.012,.19,r*.168,.024,wheat,4,.018)
   })
-  pan.position.set(x,2.69,-4.369)
+  pan.position.set(0,2.69,-4.369)
+  return {hook,lane,...response(k,pan,y,r,.218)}
+}
+
+function shipbell(k,labels) {
+  const {hoop,beam,box,quad,post}=k
+  const hook=hanger(k,4,labels,true)
+  // Cast the flare and the waist from a profile. Two narrow rolled bands
+  // and an alternating bright/dark lip pick up the light as the bell tilts.
+  const bell=k.island('Ship bell',()=>{
+    hoop(0,0,0,.097,.035,wheat,12,.053)
+    box(0,-.115,0,.17,.10,.156,tar)
+    post(0,-.161,0,.121,.048,ivory,.096,12)
+    const bronze=['#84422b','#af5e27','#e89431','#ffcb58','#ffe889']
+    const edge=['#ac572a','#e19439','#fcbc4d','#ffdf80','#fffad3']
+    const profile=[
+      [.338,-.795,bronze],[.338,-.776,edge],[.35,-.751,bronze],[.35,-.727,edge],
+      [.313,-.704,bronze],[.274,-.636,edge],[.261,-.608,bronze],[.259,-.594,tar],
+      [.253,-.578,edge],[.248,-.553,bronze],[.211,-.322,edge],[.214,-.293,tar],
+      [.208,-.278,edge],[.197,-.25,bronze],[.151,-.205,edge],[.096,-.176,edge],[0,-.168]]
+    const p=([r,y],a)=>[r*sin(a),y,r*cos(a)]
+    for(let i=0;i<20;i++) {
+      const a=i*PI/10,b=(i+1)*PI/10
+      const tone=[2,1,0,1,2,2,1,0,2,3,2,1,2,3,4,2,1,3,4,3][i]
+      for(let j=1;j<profile.length;j++){
+        const lower=profile[j-1],upper=profile[j],ink=lower[2]
+        quad(p(lower,a),p(lower,b),p(upper,b),p(upper,a),ink===tar?tar:ink[tone])
+      }
+    }
+    hoop(0,-.433,.235,.083,.016,tar,4)
+    hoop(0,-.433,.237,.059,.026,ivory,4)
+    post(0,-.754,0,.31,.018,tar,.31,20)
+  })
+  bell.position.set(0,2.69,-4.158)
+  const clapper=k.island('Bell tongue',()=>{
+    beam([0,0,0],[0,-.44,0],.041,tar)
+    post(0,-.431,0,.085,.067,brass,.061)
+    post(0,-.478,0,.051,.032,ivory,.085)
+    beam([0,-.49,0],[0,-.548,0],.045,'#b12136')
+    post(0,-.586,0,.057,.092,'#e54a33',.017,6)
+  })
+  clapper.position.y=-.456
+  bell.add(clapper)
+  return {lane:4,hook,clapper,...response(k,bell,-.426,.281,.302)}
+}
+
+function response(k,pan,y,r,z) {
+  const {T,keep}=k
   const size=r*1.30
   const mark=new T.Mesh(keep(new T.PlaneGeometry(size,size)),
     keep(new T.MeshBasicMaterial({map:stamp(k,'strike'),alphaTest:.45})))
-  mark.position.set(0,y,.218)
+  mark.position.set(0,y,z)
   mark.visible=false
   pan.add(mark)
   const ring=new T.Mesh(keep(new T.RingGeometry(r*.732,r*.833,32)),
     keep(new T.MeshBasicMaterial({transparent:true,depthWrite:false})))
-  ring.position.set(0,y,.206)
+  ring.position.set(0,y,z-.012)
   ring.visible=false
   pan.add(ring)
   return {pan,ring,mark,age:Infinity,key:'',state:'',ink:''}
 }
 
 export function mountPans(k,ctx) {
-  const labels=k.texture('Four hooks',128,22,()=>{})
+  const labels=k.texture('Oar keys',160,22,()=>{})
   const g=labels.image.getContext('2d')
-  const lanes=keys.map((_,i)=>skillet(k,i,labels))
+  const pans=keys.map((_,i)=>skillet(k,i,labels))
+  const bell=shipbell(k,labels)
+  const rail=[pans[0],pans[1],bell,pans[2],pans[3]]
+  const pending=[]
+  let lanes=pans
   const legend=ctx.modules['haven/settings.js'].legend
   let blend=0,gesture='idle',reaction=0,reduce=false,practising=false
   function reset() {
     gesture='idle'
     reaction=0
-    for(const p of lanes){
+    pending.length=0
+    bell.clapper.rotation.x=bell.clapper.rotation.z=0
+    for(const p of rail){
       p.pan.rotation.set(0,0,0)
       p.age=Infinity
       p.ring.visible=p.mark.visible=p.held=p.fresh=false
     }
   }
   function hit(event) {
+    // The judge can emit an edge before the first frame of a new part.
+    pending.push(event)
+  }
+  function strike(event){
     const p=lanes[event.lane]
     if(!p)return
     p.age=0
@@ -143,13 +208,20 @@ export function mountPans(k,ctx) {
     if(practising&&!active)reset()
     practising=active
     const settings=ctx.state?.settings?.haven??{}
-    const bindings=lesson?.labels??(ctx.state?.gamepad?pad:settings.bindings?.[4]??keys)
+    const five=active && lesson.trial && (lesson.rehearsal||lesson.labels?.length===5)
+    lanes=five?rail:pans
+    const bindings=lesson?.labels??(ctx.state?.gamepad?five?['LT','LB','A','RB','RT']:pad:
+      settings.bindings?.[five?5:4]??keys)
+    bell.pan.visible=bell.hook.visible=!!five
+    if(active)for(const event of pending)strike(event)
+    pending.length=0
     const next=active?lesson.upcoming:null
     reduce=!!(view.reduceMotion || lesson?.reduceMotion)
     const flashes=!(view.reduceFlashes || lesson?.reduceFlashes)
     const step=lesson?.paused?0:min(.1,max(0,dt))
     reaction=max(0,reaction-step)
     for(const [i,p] of lanes.entries()){
+      p.hook.position.x=p.pan.position.x=five?(i-2)*.789:(i-1.5)*.872
       if(!p.fresh)p.age+=step
       p.fresh=false
       const preview=next?.lane===i && next.inMs<760
@@ -171,12 +243,21 @@ export function mountPans(k,ctx) {
           if(max(tint.r,tint.g,tint.b)<.34)tint.addScalar(.34)
         }
         const face=legend(key).toUpperCase().replace('SPACE','SP')
-        keycap(g,i,face,!lit&&state==='hit'?'cue':state,'#'+tint.getHexString())
+        keycap(g,p.lane,face,!lit&&state==='hit'?'cue':state,'#'+tint.getHexString())
         labels.needsUpdate=true
       }
       // Limit the backswing to the half-hand of clearance behind the hook.
       const sway=active&&!reduce&&p.age<1.24?p.power*exp(-4.7*p.age)*sin(.13+15*p.age):0
-      p.pan.rotation.set(-.36*sway,(i%2?1:-1)*.19*sway,(i<2?-1:1)*.136*sway)
+      if(p===bell) {
+        // A taut rope keeps the mouth forward until release. The heavy
+        // bronze swings slowly while the striker keeps moving inside it.
+        const moving=active&&!reduce&&Number.isFinite(p.age)
+        const pull=moving&&held?.32*(1-exp(-12*p.age)):0
+        const arc=moving?p.power*exp(-3.4*p.age)*sin(.23+13*p.age):0
+        p.pan.rotation.set(-pull-.61*Math.abs(arc),.08*arc,.082*arc)
+        p.clapper.rotation.x=moving?.34*exp(-2.9*p.age)*sin(22*p.age)-pull*.8:0
+        p.clapper.rotation.z=-.26*arc
+      }else p.pan.rotation.set(-.36*sway,(p.lane%2?1:-1)*.19*sway,(p.lane<2?-1:1)*.136*sway)
       p.ring.visible=p.mark.visible=!!state
       if(state) {
         const glyph=state==='miss'?'miss':held?'held':guard?'guard':'strike'

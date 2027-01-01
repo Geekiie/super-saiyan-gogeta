@@ -7,6 +7,8 @@ The campaign opens with *A Bell Beneath the Reeds*. Its handbell answers a dry d
 | Asset | Source | SHA-256 of local PCM master | Delivery |
 | --- | --- | --- | --- |
 | [A Bell Beneath the Reeds, version 1](../../game/haven/music/bellhart.json) | Original instrumental generated for this production with Sound. Stereo, 48 kHz, 66 seconds. | `369c597ddac12a27ef3452d71043abab220d28f70477c00cdf54ea526ec04ad9` | One full mix, Vorbis quality 5. No stems. |
+| [A Net Full of Stars, version 1](../../game/haven/music/windray.json) | Original instrumental from Sound. Stereo, 48 kHz, 79 seconds. | `7f88bd502d6043ca004540fada5661afb98d5cb01c5f26a35488d6a06f92c009` | One full mix, Vorbis quality 5 at −4.7 dB. No stems. |
+| [All Hands, version 1](../../game/haven/music/oar.json) | Original Sound instrumental for Hob’s Hunter trial. Stereo, 48 kHz, 46 seconds. | `d5ad99d85dcfa59ade624ab41a8029d91e9a000052e3477278f3f005885d5eea` | One full mix, Vorbis quality 5 at −1.9 dB. Also serves the five-key rehearsal. |
 | [Ferry bell, version 1](../../game/audio/haven.json) | Original isolated Sound effect. Stereo, 48 kHz, 8 seconds. | `35b6f9001d0585e722434780ce880348bbabcbc3cda926f7f800ea7ba4c17f98` | Trim from 0.355 s to 3.655 s, gain +5 dB, final 450 ms fade. |
 | [Hob’s copper pans](../../game/audio/haven.json) | Original Sound effect, one wooden spoon strike on a copper pot, 5 s master. | `7aca6cda19e1c279575e7eab1a2c1287c00706c9039aa245105dc8a7a380cf02` | Trim 0.410–1.160 s, final 150 ms fade. Four playback rates from left to right, 0.73, 0.87, 1.095 and 1.30. A softer ring marks successful releases. |
 | [The sounding vault](../../game/audio/haven.json) | Original isolated brass bell from Sound, 5 s master. | `d220937b313fd20af01b48a30a8b518695733763f8e48ca5c23f0399c6b3abdd` | Trim 0.249–1.749 s with a 350 ms fade. Play at 0.8, 1, 1.2 or 1.6 times the recorded rate. |
@@ -17,7 +19,11 @@ The campaign opens with *A Bell Beneath the Reeds*. Its handbell answers a dry d
 
 The source masters and matching continuation files are held locally in the ignored production directory `output/haven-source`. Check the hashes before editing. External collaborators have only the packaged mixes. Archive the masters in authorized project storage before release. These are generation records. No separate exclusive rights clearance has been obtained.
 
-[Source prompts](music/source-prompts.json) describe intentions. Measure the delivered performance directly. The last orchestral chord occurs around second 55, considerably earlier than requested in the prompt. The quiet tail permits a finishing stroke and a transition into results.
+[Source prompts](music/source-prompts.json) describe intentions. Measure the delivered performance directly. In the Bellhart score the last orchestral chord occurs around second 55, considerably earlier than requested in the prompt. The quiet tail permits a finishing stroke and a transition into results.
+
+[Crosswind](../../game/haven/windray.js) follows the Windray’s fiddle at 160 BPM. Four bars span six seconds. The dulcimer and flute pick out different lines against the hand drum. The final attack at 69,007 ms releases the net. All three parts share that instant. The decoded Vorbis stream and the master have the same alignment through all 70 one-second windows including this attack.
+
+[All Hands](../../game/haven/oar.js) starts with four plucks, then a fiddle at 120 BPM. The player follows the whistle’s sustained answers and the dulcimer’s short syncopated replies. The final chord lands early at 41,490 ms. The [transient audit](../../tools/haven/analyze_audio.py) placed all 91 distinct timings within 10 ms of the strongest attack in a 90 ms radius. Both parts keep the same timing. The brass bell takes selected accents and whistle holds in the five-key part. This trial contributes zero enemy songs.
 
 ## Familiar music
 

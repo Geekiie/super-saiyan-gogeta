@@ -1,11 +1,13 @@
 import {chart as prelude} from '/game/bellhart.js'
 import {opening,encounters,campaignChart,validateChart} from '/game/catalog.js'
 import {chartInfo} from '/game/timing.js'
+import {trials,trialChart} from './trials.js'
 import {loadLibrary} from '/game/library.js'
 import {player,practice,bindings} from './player.js'
 import {createRoll} from './roll.js'
 import {atTime,clamp,describe,format,history,normalize,paint,recordingBytes,recordingFor,snap,span} from './model.js'
 
+const scores=[...encounters,...trials]
 const $=id=>document.getElementById(id)
 const icons={
   undo:'M8 4 3 9 8 14 M3 9H14A6 6 0 1 1 14 21H7',
@@ -131,7 +133,7 @@ function seek(next) {
   else follow()
 }
 function bounds(a,b,enabled=loop) {
-  if (b-a<100) return message('Choose a loop at least 100 ms long.',true)
+  if (enabled && b-a<100) return message('Choose a loop at least 100 ms long.',true)
   range=[a,b]
   loop=enabled
   pressed('loop',loop)
@@ -244,7 +246,7 @@ function refresh(index=-1) {
   $('layer').replaceChildren(new Option('All voices',''),...Array.from(voices,v=>new Option(v,v)))
   $('voices').replaceChildren(...Array.from(voices,v=>new Option(v,v)))
   if (voices.has(prev)) $('layer').value=prev
-  $('variant').hidden=!quantum || !source
+  $('variant').hidden=!quantum || !source?.song.arranger
   $('next').disabled=$('variant').hidden
   $('source').textContent=source?.song.name??''
   $('reset').hidden=!source
@@ -485,10 +487,12 @@ const discard=()=>saved===chart() || confirm('Discard unsaved changes to “'+ch
 async function gameScore(song) {
   if (source?.song===song) return source
   const path=file=>file.replace(/^haven\//,'/game/')
-  const [module,response]=await Promise.all([import(path(song.chartModule)),fetch(path(song.music))])
-  if(!response.ok)throw new Error('The recording for '+song.name+' is unavailable.')
-  const original=campaignChart({[song.chartModule]:module,'haven/timing.js':{chartInfo}},song)
-  const recording=await audio.decode(await recordingBytes(song,await response.json()))
+  const shared=source?.song.sha256Ogg===song.sha256Ogg && source.recording
+  const [module,response]=await Promise.all([import(path(song.chartModule)),shared?null:fetch(path(song.music))])
+  if(response && !response.ok)throw new Error('The recording for '+song.name+' is unavailable.')
+  const original=song.part?trialChart(song,module,chartInfo):
+    campaignChart({[song.chartModule]:module,'haven/timing.js':{chartInfo}},song)
+  const recording=shared || await audio.decode(await recordingBytes(song,await response.json()))
   if (Math.abs(song.duration-recording.duration*1000)>260)throw new Error('Incomplete recording for '+song.name+'.')
   return {song,original,recording}
 }
@@ -511,11 +515,7 @@ function mount(input,recording,game) {
   $('weapon').value=game?.original.weapon??'longsword'
   roll.setAudio(buffer)
   phraseIndex=currentTempo=-1
-  // A short pickup can precede the first real phrase in an imported chart.
-  // Always clear the old loop, even if the pickup is too short to audition.
-  const first=span(chart(),0)
-  if (first[1]<100) first[1]=chart().duration
-  bounds(...first,false)
+  bounds(...span(chart(),0),false)
   tab('score')
   refresh()
   $('phrases').scrollTop=0
@@ -523,7 +523,7 @@ function mount(input,recording,game) {
   message()
 }
 $('reset').onclick=()=>{if(source && discard())mount(source.original,source.recording,source)}
-for (const song of encounters) {
+for (const song of scores) {
   const button=document.createElement('button')
   const title=document.createElement('strong'),detail=document.createElement('span'),stamp=document.createElement('time')
   title.textContent=song.title
@@ -531,6 +531,7 @@ for (const song of encounters) {
   stamp.textContent=format(song.duration,false)
   button.append(title,detail,stamp)
   button.dataset.song=song.id
+  button.dataset.keys=song.keys
   button.onclick=()=>openScore({song})
   $('scores').append(button)
 }
@@ -558,7 +559,7 @@ $('file').onchange=async()=>{
     if (json) {
       if (json.size>12*1024*1024) throw new Error('Choose a chart smaller than 12 MiB.')
       const c=normalize(JSON.parse(await json.text()))
-      const bundled=!song && recordingFor(c,encounters)
+      const bundled=!song && recordingFor(c,scores)
       if (!song && !bundled) throw new Error('Include the audio file alongside this chart.')
       if(song && song.size>48*1024*1024) throw new Error('Use a recording up to 48 MiB.')
       if(song)c.local=true

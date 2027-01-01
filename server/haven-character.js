@@ -4,6 +4,7 @@ import { encounter } from '../game/haven/catalog.js'
 import { chartInfo, defaultRules, replayJudge } from '../game/haven/timing.js'
 import { advance } from '../game/haven/mastery.js'
 import { validLook } from '../game/haven/appearance.js'
+import { chart as trial, assessment } from '../game/haven/oar.js'
 
 // This endpoint follows havenIdentity in haven-service. Route by the
 // authenticated account only. The accountId in the JSON body is a guard
@@ -32,6 +33,15 @@ const clockAllowance = 500
 // between the start and finish of a duel. Never default to the opening score.
 function resolveAttempt(chart) {
   if (!only(chart,descriptor)) return
+  if (chart.id === trial.id) {
+    // Only the board's fixed four-key score can confer rank. In particular,
+    // the fifth-hook exercise and seeded weapon arrangements never qualify.
+    if (chart.version === trial.version && chart.keys === 4 && trial.keys === 4 &&
+        chart.duration === trial.duration && chart.weapon === trial.weapon &&
+        chart.seed == null && chart.algorithmVersion == null && !trial.practice)
+      return {entry:trial}
+    return
+  }
   const entry = encounter(chart.id,chart.version)
   const chosen = entry && selection(chart,entry)
   if (chosen) return {entry,part:{id:entry.id,version:entry.version,...chosen}}
@@ -138,7 +148,7 @@ export class HavenCharacter extends DurableObject {
     ctx.blockConcurrencyWhile(async () => ctx.storage.transactionSync(() => {
       this.sql.exec('CREATE TABLE IF NOT EXISTS schema_versions (version INTEGER PRIMARY KEY)')
       const {version} = this.sql.exec('SELECT COALESCE(MAX(version),0) AS version FROM schema_versions').one()
-      if (version > 3) throw Error('Unsupported keeper schema')
+      if (version > 4) throw Error('Unsupported keeper schema')
       if (!version) this.sql.exec(`
         CREATE TABLE keeper (
           slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL, name TEXT NOT NULL,
@@ -165,6 +175,12 @@ export class HavenCharacter extends DurableObject {
         ALTER TABLE keeper ADD COLUMN look TEXT;
         INSERT INTO schema_versions VALUES(3)
       `)
+      // A first promotion is earned at the tavern. Existing codex grades
+      // and points give no automatic rank when a keeper upgrades.
+      if (version < 4) this.sql.exec(`
+        ALTER TABLE keeper ADD COLUMN hunter TEXT;
+        INSERT INTO schema_versions VALUES(4)
+      `)
     }))
   }
 
@@ -177,7 +193,7 @@ export class HavenCharacter extends DurableObject {
     // start or finish sees either the whole previous commit or none of it.
     return this.ctx.storage.transactionSync(() => {
       const now = Date.now()
-      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints,look FROM keeper').toArray()[0]
+      const keeper = this.sql.exec('SELECT id,name,revision,points AS skillPoints,look,hunter FROM keeper').toArray()[0]
       if (action === 'create') {
         if (keeper) return error('already_created',409)
         const id = crypto.randomUUID()
@@ -197,6 +213,8 @@ export class HavenCharacter extends DurableObject {
           attempt,now,JSON.stringify(body.chart))
         return reply({attempt})
       }
+      if (keeper.hunter === null) delete keeper.hunter
+      else keeper.hunter = JSON.parse(keeper.hunter)
       if (action === 'finish') {
         const prior = this.sql.exec('SELECT * FROM attempts WHERE id=?',body.attempt).toArray()[0]
         if (!prior || (prior.finished === null ? prior.issued + maxAge : prior.finished + retryWindow) <= now)
@@ -211,20 +229,30 @@ export class HavenCharacter extends DurableObject {
           // The score can end before the recording's reverb tail. A replay
           // without any inputs still has to wait for this song's last note.
           if (elapsed + clockAllowance < entry.finalImpact) return error('too_early',409)
-          const chart = scoreFor(part)
+          const chart = entry === trial ? trial : scoreFor(part)
           if (chart?.id !== entry.id || chart.version !== entry.version) return error('invalid_chart',409)
           const stats = verify(chart,body.replay,elapsed)
           if (!stats) return error('invalid_replay')
-          const row = this.sql.exec('SELECT record FROM codex WHERE enemy=?',chart.id).toArray()[0]
-          const old = row ? JSON.parse(row.record) : undefined
-          const next = advance(old,{chart,stats},entry)
-          if (next === old) return error('invalid_replay')
-          this.sql.exec('INSERT OR REPLACE INTO codex(enemy,record) VALUES(?,?)',chart.id,JSON.stringify(next))
-          if (next.clears > (old?.clears ?? 0)) {
-            const grant = this.sql.exec('INSERT OR IGNORE INTO first_clears VALUES(?,?) RETURNING enemy',chart.id,now)
-            if (grant.toArray().length) keeper.skillPoints++
+          if (chart === trial) {
+            const {score,accuracy,fullCombo} = stats
+            const best = keeper.hunter
+            if (assessment(stats).passed && (!best || accuracy > best.accuracy ||
+                (accuracy === best.accuracy && fullCombo && !best.fullCombo))) {
+              keeper.hunter = {rank:'F',score,accuracy,fullCombo}
+              this.sql.exec('UPDATE keeper SET revision=?, hunter=?',++keeper.revision,JSON.stringify(keeper.hunter))
+            }
+          } else {
+            const row = this.sql.exec('SELECT record FROM codex WHERE enemy=?',chart.id).toArray()[0]
+            const old = row ? JSON.parse(row.record) : undefined
+            const next = advance(old,{chart,stats},entry)
+            if (next === old) return error('invalid_replay')
+            this.sql.exec('INSERT OR REPLACE INTO codex(enemy,record) VALUES(?,?)',chart.id,JSON.stringify(next))
+            if (next.clears > (old?.clears ?? 0)) {
+              const grant = this.sql.exec('INSERT OR IGNORE INTO first_clears VALUES(?,?) RETURNING enemy',chart.id,now)
+              if (grant.toArray().length) keeper.skillPoints++
+            }
+            this.sql.exec('UPDATE keeper SET revision=?, points=?',++keeper.revision,keeper.skillPoints)
           }
-          this.sql.exec('UPDATE keeper SET revision=?, points=?',++keeper.revision,keeper.skillPoints)
           this.sql.exec('UPDATE attempts SET finished=?, receipt=? WHERE id=?',now,digest,body.attempt)
         }
       }

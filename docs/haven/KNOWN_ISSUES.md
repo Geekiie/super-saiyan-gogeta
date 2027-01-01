@@ -16,7 +16,7 @@
 - A very late team verdict can arrive after the local finisher. Keep results visibly distinct from unverified performance and test long stalls during the coda.
 - Current menu and chart layout target desktop and landscape. Narrow devices need further readability and touch input work. Automated controller tests have no physical button-latency measurement.
 - A paused solo hold requires pressing the held key again to resume. A duet continues while its local menu is open. Verify physical device disconnection and operating system audio interruptions.
-- Only standard Prelude has a persistent personal best. Seeded alternatives remain unranked. The optional songbook stores private recordings in this browser. The browser can evict this data. Keep source files separately.
+- Standard Prelude and Crosswind store separate personal bests. Seeded alternatives remain unranked. The optional songbook stores private recordings in this browser. The browser can evict this data. Keep source files separately.
 - The editor works in memory. Export to retain edits. Instrument tags are annotation, with no separate audio stems.
 - The local development launcher fetches recordings as needed. The portable page still includes every recording. A larger catalog needs a bounded distribution strategy.
 - Latch uses a separate reflection pass. Check first-visit loading, foreground cutaways and reflections on lower-end hardware. The seven stilt houses are exteriors. Players share the tide and can see one another while the landing decorations, pennant and keepsake follow the viewer’s own story.

@@ -71,7 +71,8 @@ export function createHaven(ctx) {
   })
   const highway=mod('highway').createHighway(ctx,root)
   const tuning=mod('settings').createSettings(ctx,root,settings,()=>select(s.index))
-  const explore=mod('explore').createExplore(ctx,root,s,ensemble,journeyAction)
+  let claims
+  const explore=mod('explore').createExplore(ctx,root,s,ensemble,journeyAction,()=>claims?.hunter)
   const tailor=mod('tailor').createTailor(ctx,root,s)
   const appearance=mod('appearance')
   const defaultLook=state.self.slot===1?'110111':appearance.defaultLook
@@ -117,7 +118,7 @@ export function createHaven(ctx) {
     signIn.hidden=false
     signIn.onclick=()=>passport.open()
   }
-  const claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text),confirmed:explore.bindKeeper})
+  claims=mod('claims').createClaims(ctx,s,passport,{notice:text=>ctx.toast(text),confirmed:explore.bindKeeper})
   const codex=mod('codex').createCodex(ctx,root,()=>claims.progress)
   root.querySelector('#rh-codex').onclick=()=>codex.open(entry().chart.id)
   const actors=explore.actors
@@ -164,12 +165,20 @@ export function createHaven(ctx) {
     explore.show(name==='town')
     if (name!=='results') results.hide()
   }
-  function journeyAction(action,{phrase=0,id='bellhart'}={}) {
+  function journeyAction(action,{phrase=0,id='bellhart',keys=4}={}) {
     if (!current() || s.phase!=='town') return
     if (action==='outfit')return dress()
     if (action==='alder') return explore.enterAlder()
     if (action==='latch') return explore.enterLatch()
     if (action==='resonator') return explore.enterVault()
+    if (action==='trial' && explore.pans){
+      if(passport?.restoring)return ctx.toast('Checking keeper register…')
+      const rehearsal=keys===5
+      if(rehearsal && claims.hunter?.rank!=='F')return ctx.toast('Pass All Hands with four keys first.')
+      const chart=mod('oar')[rehearsal?'rehearsal':'chart']
+      phase('ready')
+      return prepare({chart,trial:true,pans:true,rehearsal,practice:rehearsal})
+    }
     if (action==='watch') {
       const token=s.request={watch:id}
       s.selecting=true
@@ -265,7 +274,7 @@ export function createHaven(ctx) {
   }
   async function prepare(plan) {
     if (s.selecting || s.phase!=='ready') return
-    if (observer.watching && !plan.practice && !plan.replay) {
+    if (observer.watching && !plan.pans && !plan.practice && !plan.replay) {
       hud.status(observer.watching.id==='windray'?
         'Your partner is fighting the Windray. Watch from the sea lookout or rehearse a phrase.':
         'Your partner is fighting the Bellhart. Watch at the east crossing or rehearse a phrase.')
@@ -276,14 +285,14 @@ export function createHaven(ctx) {
     s.plan=plan
     hud.status('')
     try {
-      const prepared=audio.prepare(entry(),sources,ctx.readSource)
+      const prepared=audio.prepare(plan.trial?mod('oar'):entry(),sources,ctx.readSource)
       phase('approach')
       const [,arrived]=await Promise.all([prepared,plan.pans?explore.walkToPans():explore.walkToEncounter(s.tracks[0].chart.id)])
       if (!current()||s.request!==token) return
       if (!arrived)throw Error(plan.pans?'Move closer to the copper pans and try again.':
         s.tracks[0].chart.id==='windray'?'Follow the east stairs past the loft and try again.':
         'The path is blocked. Approach the east crossing on foot.')
-      if (observer.watching && !plan.practice && !plan.replay) {
+      if (observer.watching && !plan.pans && !plan.practice && !plan.replay) {
         back(); phase('town'); return
       }
       if (plan.duet && paired()) {
@@ -309,8 +318,12 @@ export function createHaven(ctx) {
     highway.hit(hit)
     if(s.plan.pans) {
       explore.pans.hit(hit)
-      if(hit.grade!=='miss') bell.play('copper',{gain:settings.effects*(hit.phase==='release'?.2:.45),
-        rate:[.73,.87,1.095,1.3][hit.lane],pan:(hit.lane-1.5)*.23})
+      if(hit.grade!=='miss') {
+        const fifth=s.plan.rehearsal,center=fifth && hit.lane===2
+        const pan=fifth && hit.lane>2?hit.lane-1:hit.lane
+        bell.play(center?'vault':'copper',{gain:settings.effects*(hit.phase==='release'?.16:center?.26:.42),
+          rate:center?1.36:[.73,.87,1.095,1.3][pan],pan:center?0:(pan-1.5)*.23})
+      }
       return
     }
     actors.strike(hit)
@@ -340,7 +353,7 @@ export function createHaven(ctx) {
     const from=plan.start||0
     s.lead=from
     s.impact=plan.chart.finalImpact??plan.chart.duration
-    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.loop||plan.pans?800:3200))
+    s.until=Math.min(plan.end??Infinity,s.impact+ (plan.trial?2350:plan.loop||plan.pans?800:3200))
     s.until=Math.max(s.until,s.impact+500)
     const pickup=Math.min(from,2000)
     const beginAt=at??performance.now()+Math.max(settings.approach+1200,2850)
@@ -368,10 +381,11 @@ export function createHaven(ctx) {
           s.verdict ??= {verified:false,reason:'Unable to send the duet replay. Your solo result is available.'}
         }
       }
-      if (!practice && !replay && !chart.local && !chart.practice) {
+      if (!s.plan.trial && !practice && !replay && !chart.local && !chart.practice) {
         s.record=records.submit(chart,judge.stats,judge.replay())
       } else s.record=null
     }
+    if(s.plan.trial)return
     if (!s.finalPose && !s.plan.loop && s.until-s.impact>=2100) {
       // Never show one player's local result as a shared rescue while the
       // pair is still being scored. Slow verdicts can settle on the ledger.
@@ -407,7 +421,9 @@ export function createHaven(ctx) {
     const outcome=await s.record
     if (s.judge!==judge || s.phase!=='results') return
     s.result={chart,chapterOwner:s.chapterOwner,stats:judge.stats,events:judge.events,previous:outcome?.previous??null,
-      won:judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
+      won:s.plan.trial?mod('oar').assessment(judge.stats).passed:
+        judge.stats.hp>0 && (s.plan.pans?judge.stats.accuracy>=.7:judge.stats.stamina<=0),
+      trial:s.plan.trial,rehearsal:s.plan.rehearsal,
       pans:s.plan.pans,saved:!!outcome?.saved,
       duet:s.verdict,practice:!!practice,replay:!!replay,reduceMotion:settings.reduceMotion}
     if (!practice && !replay && !chart.local) claims.finish(s.result,judge.replay())
@@ -567,8 +583,10 @@ export function createHaven(ctx) {
   }
   s.onJudge=judgeEvent
   s.show=result=>{
-    explore.encounter(result)
-    if(result.pans) result.nextHook=explore.nextLesson()?.name
+    if(!result.trial){
+      explore.encounter(result)
+      if(result.pans) result.nextHook=explore.nextLesson()?.name
+    }
     results.show(result)
   }
   if (s.selecting) {
@@ -626,6 +644,7 @@ export function createHaven(ctx) {
         s.plan.lesson?mod('tutor').hint(chart,s.judge,pos-(replay?0:settings.inputOffset),labels):
         !s.judge.stats.hp?'Downed · Keep playing to practice, or return to retry.':''
       hud.battle({alias:s.alias,stats:s.judge.stats,song:chart.title,title:phrase?.name,clock:Math.min(clock,total),pans:s.plan.pans,
+        trial:s.plan.trial,rehearsal:s.plan.rehearsal,
         hint,total,mode:replay?'Replay':duet&&(ensemble.active||s.verdict?.verified)?(practice?'Practice duet':'Duet'):practice?'Practice':'',loop})
       if (!s.frozen && pos>=s.until) {
         if (loop) launch(s.plan)
@@ -642,7 +661,9 @@ export function createHaven(ctx) {
     shaking*=Math.exp(-dt*16)
     zoom+=((s.finalPose&&active() ? .67 : active() ? .15 : 0)-zoom)*(1-Math.exp(-dt*3.5))
     if(s.plan?.pans) view.lesson={active:true,elapsed,phase:s.phase,paused,upcoming,
-      labels:padKeys(4)??settings.bindings[4].map(mod('settings').legend)}
+      trial:s.plan.trial,rehearsal:s.plan.rehearsal,
+      passed:!!(s.plan.trial && !s.plan.rehearsal && !s.plan.replay && s.ending && mod('oar').assessment(s.judge.stats).passed),
+      labels:padKeys(s.plan.chart.keys)??keyCodes().map(mod('settings').legend)}
     explore.frame(dt,t,view,observer.watching)
     hud.travel(view.distance,state.gamepad,s.plan?.pans,s.request?.watch??s.tracks[0].chart.id)
     const showNotes=elapsed>=.85

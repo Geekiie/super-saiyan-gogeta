@@ -48,16 +48,40 @@ function loadGuest(name,mastery,id) {
   return guest
 }
 
+function guestHunter(name){
+  const key='haven.guest.hunter.1.'+name
+  let entry=null
+  try{
+    const raw=localStorage.getItem(key)
+    if(raw && raw.length<=256){
+      const {rank,score,accuracy,fullCombo}=JSON.parse(raw)
+      if(rank==='F' && Number.isFinite(accuracy) && accuracy>=.8 && accuracy<=1 &&
+        score===Math.round(accuracy*1e6) && typeof fullCombo==='boolean')
+        entry={rank,score,accuracy,fullCombo}
+    }
+  }catch{}
+  return {key,name,entry}
+}
+
 export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   const mastery = ctx.modules['haven/mastery.js']
   const catalog=ctx.modules['haven/catalog.js']
+  const oar=ctx.modules['haven/oar.js']
   function official(plan) {
     const chart=plan?.chart
+    if(plan?.trial){
+      if(!oar || !plan.pans || plan.rehearsal || plan.practice || plan.replay || plan.duet || plan.loop ||
+          plan.start || plan.end || !chart || chart.id!==oar.chart.id || chart.keys!==4 ||
+          (chart!==oar.chart && JSON.stringify(chart)!==JSON.stringify(oar.chart)))return
+      const {id,version,keys,duration,weapon}=chart
+      return {id,version,keys,duration,weapon}
+    }
     const entry=chart && catalog.encounter(chart.id,chart.version)
     return entry && catalog.campaignPlan(plan,entry,ctx.modules)
   }
   const name = ctx.state.self?.name || ctx.state.name || 'Guest'
   const shared = session.keeperClaims ??= {attempt:null,queue:Promise.resolve()}
+  if(shared.hunter?.name!==name)shared.hunter=guestHunter(name)
   if (shared.guest?.name !== name) {
     shared.guest = loadGuest(name,mastery,catalog.opening.id)
     shared.volumes = null
@@ -96,7 +120,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     const accountId = passport?.account?.id ?? prior?.accountId
     const keeper = passport?.character ?? (prior && session.activeKeeper?.id===prior.id?session.activeKeeper:null)
     if (!accountId) {
-      shared.attempt = {chart:plan.chart,guest:volumes.get(chart.id)}
+      shared.attempt = {chart:plan.chart,guest:plan.trial?shared.hunter:volumes.get(chart.id)}
       return
     }
     if (!keeper?.id) return report('character_required')
@@ -120,6 +144,15 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
     run.finishing = true
     if (run.guest) {
       const prior = run.guest.entry
+      if(result.trial){
+        if(!oar.assessment(result.stats).passed)return
+        const {score,accuracy,fullCombo}=result.stats
+        if(prior && (accuracy<prior.accuracy || accuracy===prior.accuracy && (!fullCombo || prior.fullCombo)))return
+        run.guest.entry={rank:'F',score,accuracy,fullCombo}
+        try{localStorage.setItem(run.guest.key,JSON.stringify(run.guest.entry))}
+        catch{shared.owner?.notice?.('Rank earned for this visit. Device storage is unavailable.')}
+        return
+      }
       const next = mastery.advance(prior,result,entry)
       if (next === prior) return
       run.guest.entry = next
@@ -144,7 +177,7 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
       } else if (current?.account?.id === run.accountId && current.character?.id === run.id) {
         shared.confirmed = data.character
         shared.owner.confirmed?.(data.character)
-        if (!run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
+        if (entry && !run.cleared && result.stats?.hp > 0 && result.stats.stamina === 0 &&
             data.character.enemies?.[entry.id]?.clears === 1)
           shared.owner.notice?.(entry.name.replace(/^The /,'')+' entered in your codex · 1 skill point earned')
       }
@@ -172,5 +205,12 @@ export function createClaims(ctx,session,passport,{notice,confirmed}={}) {
   function dispose() {
     if (shared.owner === owner) shared.owner = null
   }
-  return {start,finish,remember,get progress(){return progress()},dispose}
+  function hunter(){
+    if(passport?.restoring)return shared.identity?session.activeKeeper?.hunter:null
+    if(!passport?.account)return shared.hunter.entry
+    const keeper=passport.character
+    return keeper && shared.confirmed?.id===keeper.id && shared.confirmed.revision>keeper.revision ?
+      shared.confirmed.hunter : keeper?.hunter
+  }
+  return {start,finish,remember,get hunter(){return hunter()},get progress(){return progress()},dispose}
 }

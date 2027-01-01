@@ -8,6 +8,7 @@ import { arrange } from '../../game/haven/quantum.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { snapshot } from '../build.js'
+import { isRecording } from '../../shell/deferred.js'
 const account=process.argv.includes('--account')
 const hot=process.argv.includes('--hot')
 const duet=process.argv.includes('--duet')
@@ -33,7 +34,7 @@ async function usePatch(page) {
   const game=snapshot(true),file='haven/spriteKeeper.js'
   const next=game.sources[file]+'\n/* test mount */\n'
   const hash=digest(next)
-  const media=new Set(['audio/dunlin.json','audio/latch.json','audio/alder.json','haven/music/bellhart.json']
+  const media=new Set(Object.keys(game.manifest.files).filter(isRecording)
     .map(name=>'/files/'+game.manifest.files[name]))
   await page.route('**/manifest.json*',route=>route.fulfill({json:patched??game.manifest}))
   await page.route('**/files/*',route=>{

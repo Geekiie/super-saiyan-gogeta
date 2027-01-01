@@ -105,7 +105,7 @@ async function visit(page,portable) {
   const embedded=JSON.parse(html.match(/window\.__GAME__=(.*?);<\/script>/s)[1])
   current=embedded.manifest
   assert.equal(embedded.dev,!portable)
-  for(const id of [dunlin,alder,hart]) {
+  for(const id of [dunlin,alder,hart,'audio/latch.json','haven/music/windray.json','haven/music/oar.json']) {
     assert.ok(current.files[id])
     assert.equal(Object.hasOwn(embedded.sources,id),portable,id)
     if(portable) assert.equal(digest(embedded.sources[id]),current.files[id])

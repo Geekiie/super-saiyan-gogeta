@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {chart} from '../game/haven/bellhart.js'
 import {chart as windray} from '../game/haven/windray.js'
 import {encounters,validateChart} from '../game/haven/catalog.js'
+import * as oar from '../game/haven/oar.js'
+import {trials,trialChart} from '../tools/haven/editor/trials.js'
 import {createJudge,chartInfo} from '../game/haven/timing.js'
 import {analyze,arrange,weapons} from '../game/haven/quantum.js'
 import {atTime,grid,history,normalize,paint,snap,span,describe,recordingBytes,recordingFor} from '../tools/haven/editor/model.js'
@@ -29,6 +31,26 @@ test('bundled recordings are available to edited scores but never silently repla
   assert.equal(recordingFor(draft,encounters)?.id,windray.id)
   for (const changed of [{local:true},{id:'unknown'},{duration:chart.duration}])
     assert.equal(recordingFor({...draft,...changed},encounters),undefined)
+})
+
+test('the Hunter trial and rehearsal retain their distinct original arrangements after hand edits',()=>{
+  const catalog=[...encounters,...trials]
+  for(const song of trials) {
+    const original=trialChart(song,oar,chartInfo)
+    assert.equal(song.arranger,undefined)
+    const {report}=compile(original)
+    assert.equal(report.chartChecksum,song.chartChecksum)
+    assert.equal(report.keys,song.keys)
+    assert.equal(report.practice,song.practice)
+    assert.equal(report.judgements,93)
+    const draft=normalize({...original,title:'Edited',version:3,keys:7})
+    assert.equal(recordingFor(draft,catalog),song)
+    const other=song.practice?oar.chart:oar.rehearsal
+    assert.throws(()=>trialChart(song,{[song.part]:other},chartInfo),/does not match/)
+    const changed=structuredClone(original)
+    changed.notes[0].time++
+    assert.throws(()=>trialChart(song,{[song.part]:changed},chartInfo),/does not match/)
+  }
 })
 
 test('edits retain phrase anchors, sound offsets and release microtiming',()=>{
@@ -125,18 +147,18 @@ test('loopback server exposes only editor sources and selected game resources',a
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   t.after(()=>server.close())
   const url='http://127.0.0.1:'+server.address().port
-  for(const path of ['/','/studio.js','/model.js','/roll.js','/player.js','/studio.css','/favicon.svg',
+  for(const path of ['/','/studio.js','/model.js','/roll.js','/player.js','/trials.js','/studio.css','/favicon.svg',
     '/game/catalog.js','/game/quantum.js','/game/timing.js','/game/highway.js']) {
     assert.equal((await fetch(url+path,{method:'HEAD'})).status,200,path)
   }
-  for (const song of encounters) {
+  for (const song of [...encounters,trials[0]]) {
     const file=path=>url+path.replace(/^haven\//,'/game/')
     assert.equal((await fetch(file(song.chartModule),{method:'HEAD'})).status,200)
     const recording=await (await fetch(file(song.music))).json()
     assert.ok((await recordingBytes(song,recording)).byteLength>0)
     await assert.rejects(recordingBytes(song,{...recording,ogg:btoa('wrong recording')}),/does not match/)
     await assert.rejects(recordingBytes(song,{...recording,version:song.version+1}),/does not match/)
-    assert.equal((await fetch(file(song.sprite))).status,404)
+    if(song.sprite)assert.equal((await fetch(file(song.sprite))).status,404)
   }
   assert.equal((await fetch(url+'/package.json')).status,404)
   assert.equal((await fetch(url+'/',{method:'POST'})).status,405)
@@ -248,5 +270,40 @@ test('Chrome preserves drafts and switches audio, timing, arrangements and playt
     await page.click('[data-tab=arrange]')
     await page.click('#reset')
     assert.match(await page.textContent('#metrics'),/^214 notes/)
+    await page.setViewportSize({width:960,height:540})
+    let requests=0
+    page.on('request',r=>{if(r.url().endsWith('/game/music/oar.json'))requests++})
+    for (const song of trials) {
+      await page.click('#open')
+      if(song.keys===4)await capture('small')
+      await page.click(row('oar')+'[data-keys="'+song.keys+'"]')
+      await page.waitForSelector('#files',{state:'hidden'})
+      assert.equal(await page.textContent('#duration'),' / 0:46.000')
+      assert.equal(await page.locator('#loads button').count(),song.keys)
+      assert.equal(await page.locator('#phrases button').count(),6)
+      if(song.keys===5)await capture('brass-bell')
+      await page.click('[data-tab=arrange]')
+      assert.equal(await page.isVisible('#variant'),false)
+      await page.click('#test')
+      assert.equal(await page.textContent('#testTitle'),song.keys+'K · '+song.name)
+      await page.click('#closeTest')
+    }
+    assert.equal(requests,1)
+    const trialDownload=page.waitForEvent('download')
+    await page.click('#export')
+    const trialFile=await readFile(await (await trialDownload).path())
+    assert.deepEqual(chartInfo(JSON.parse(trialFile)),chartInfo(oar.rehearsal))
+    await open('windray')
+    await page.click('[data-tab=arrange]')
+    assert.equal(await page.isVisible('#variant'),true)
+    assert.equal(await page.textContent('#source'),'The Windray')
+    await page.click('#open')
+    await page.setInputFiles('#file',{name:'brass.json',mimeType:'application/json',buffer:trialFile})
+    await page.click('#load')
+    await page.waitForSelector('#files',{state:'hidden'})
+    assert.equal(await page.locator('#loads button').count(),5)
+    await page.click('[data-tab=arrange]')
+    await page.click('#reset')
+    assert.match(await page.textContent('#byline'),/Brass bell/)
     assert.deepEqual(errors,[])
   })

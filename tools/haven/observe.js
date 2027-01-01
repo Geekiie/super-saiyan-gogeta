@@ -1,14 +1,22 @@
-// npm run haven, then node tools/haven/observe.js [--quick].
+// npm run haven, then node tools/haven/observe.js [--quick] [--walk | --windray].
 // Both clients stay in the shared world. Only the performer is given
-// synthetic timed inputs. The observer crosses the bridge on normal keys.
+// synthetic timed inputs. For Windray, leave the spectator in Dunlin
+// until the live performance starts in a different district.
 import { chromium } from 'playwright'
+import { Color } from 'three'
 import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { chart } from '../../game/haven/bellhart.js'
+import { chart as bellhart } from '../../game/haven/bellhart.js'
+import { chart as windray } from '../../game/haven/windray.js'
+import { sites } from '../../game/haven/fieldCamera.js'
+import { windrayColors } from '../../game/haven/spriteWindray.js'
 
 const quick=process.argv.includes('--quick')
-const auto=process.argv.includes('--walk')
-const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(auto?'-walk':'')
+const ray=process.argv.includes('--windray')
+const auto=ray||process.argv.includes('--walk')
+const chart=ray?windray:bellhart
+const site=ray?sites.latch:sites.dunlin
+const dir='output/playwright/haven/observe'+(quick?'-quick':'')+(ray?'-windray':auto?'-walk':'')
 await mkdir(dir,{recursive:true})
 const url='http://127.0.0.1:'+(process.env.PORT||5173)+'/?localRooms'
 const browser=await chromium.launch({channel:process.env.HAVEN_BROWSER||'chrome',args:[
@@ -20,14 +28,55 @@ const town='.rh-town:not([hidden])'
 const read=p=>p.locator('.rh-town').evaluate(el=>({...el.dataset}))
 const both=fn=>Promise.all(seats.map(({page},i)=>fn(page,i)))
 
+// Observe actual uploads from the deck without reading client state. A
+// healthy relay alone won't catch a renderer still bound to the causeway.
+function flightProbe({ruby,ice,gold}) {
+  const probe=window.flight={keeper:0,ray:0,net:0,school:0,attack:0,guard:0}
+  const gl=WebGL2RenderingContext.prototype
+  const {texSubImage2D,bufferSubData}=gl
+  gl.texSubImage2D=function(...args) {
+    if(args[8] instanceof Uint8Array) {
+      const width=args[4],height=args[5]
+      if(width===168&&height===130)probe.keeper++
+      if(width===166&&height===164)probe.ray++
+      if(width===44&&height===42)probe.school++
+      if(width===32&&height===32) {
+        // Ruby glass distinguishes the torn net from a 32px shadow map.
+        const bytes=args[8]
+        for(let i=0;i<bytes.length;i+=4)if(bytes[i]===ruby[0]&&bytes[i+1]===ruby[1]&&bytes[i+2]===ruby[2]) {
+          probe.net++
+          break
+        }
+      }
+    }
+    return texSubImage2D.apply(this,args)
+  }
+  // Strike and guard sparks in duellists.js share a dynamic RGBA buffer.
+  gl.bufferSubData=function(...args) {
+    const [,,data,from,count]=args
+    if(data instanceof Float32Array&&data.length===24000*4) {
+      let attack=false,guard=false
+      for(let i=from;i<from+count;i+=4) {
+        if(data[i+3]<.1)continue
+        if(data[i]===ice[0]&&data[i+1]===ice[1]&&data[i+2]===ice[2])attack=true
+        if(data[i]===gold[0]&&data[i+1]===gold[1]&&data[i+2]===gold[2])guard=true
+      }
+      if(attack)probe.attack++
+      if(guard)probe.guard++
+    }
+    return bufferSubData.apply(this,args)
+  }
+}
+
 async function open(code) {
   const page=await browser.newPage({viewport:{width:1280,height:800}})
-  const seat={page,rx:[],tx:[]}
+  const seat={page,rx:[],tx:[],sockets:[]}
   seats.push(seat)
   page.setDefaultTimeout(22000)
   page.on('pageerror',e=>{if (!faults.length) console.error(e);faults.push(e.message)})
   page.on('console',m=>{if (m.type()==='error' && /WebGL|shader/i.test(m.text())) faults.push(m.text())})
   page.on('websocket',ws=>{
+    seat.sockets.push(ws)
     if (!ws.url().startsWith('ws://127.0.0.1:')) faults.push('Unexpected external socket')
     for (const [event,out] of [['framereceived',seat.rx],['framesent',seat.tx]]) {
       ws.on(event,({payload})=>{
@@ -40,11 +89,17 @@ async function open(code) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort())
   // Measure starts from the actual audio source so the UI and judge can
   // be tested without accessing application state or rewriting the clock.
-  await page.addInitScript(()=>{
+  if(ray&&code)await page.addInitScript(flightProbe,{
+    ruby:[...Buffer.from(windrayColors.ruby,'hex')],
+    ice:new Color(0x40baf9).toArray().map(Math.fround),
+    gold:new Color(0xffb736).toArray().map(Math.fround)
+  })
+  await page.addInitScript(duration=>{
     const start=AudioBufferSourceNode.prototype.start
     window.songs=[]
     AudioBufferSourceNode.prototype.start=function(...args) {
-      if (this.buffer?.duration===66) window.songs.push({ctx:this.context,when:args[0],offset:args[1]||0})
+      if (!this.loop&&Math.abs(this.buffer?.duration*1000-duration)<12)
+        window.songs.push({ctx:this.context,when:args[0],offset:args[1]||0})
       return start.apply(this,args)
     }
     window.elapsed=()=>{
@@ -52,7 +107,7 @@ async function open(code) {
       const {contextTime,performanceTime}=ctx.getOutputTimestamp()
       return (contextTime-when+offset)*1000+performance.now()-performanceTime
     }
-  })
+  },chart.duration)
   await page.goto(url)
   await page.fill('#nickname',code?'Rowan':'Aster')
   if (code) {
@@ -65,6 +120,32 @@ async function open(code) {
   await page.evaluate(()=>document.exitPointerLock())
   await page.waitForSelector('#haven-world')
   return page
+}
+
+async function eastWatch(page) {
+  for(const [i,goal] of [-6.4,5.68,21.35,-8.94,27,-10].entries())await walk(page,i%2?'z':'x',goal)
+  await page.waitForSelector(town+'[data-near=latch]')
+  await page.keyboard.press('e')
+  await page.click('.rh-speech [data-choice=salt]')
+  await page.waitForSelector(town+'[data-zone=latch]')
+  await page.click('#rh-return')
+  await page.waitForSelector('#rh-solo')
+  assert.equal(await page.textContent('.rh-song span'),chart.title)
+}
+
+function perform(notes) {
+  const edges=notes.flatMap(n=>[[n.time,n.lane,'keydown'],[n.end??n.time+60,n.lane,'keyup']])
+  edges.sort((a,b)=>a[0]-b[0])
+  function advance() {
+    while(edges.length) {
+      const [at,lane,type]=edges[0],delay=at-window.elapsed()
+      if(delay>1)return setTimeout(advance,Math.min(180,delay))
+      const code='Key'+'DFJK'[lane]
+      window.dispatchEvent(new KeyboardEvent(type,{code,key:code.at(-1).toLowerCase(),bubbles:true}))
+      edges.shift()
+    }
+  }
+  advance()
 }
 
 async function walk(page,axis,goal) {
@@ -104,35 +185,47 @@ try {
   const q=await open(room)
   await p.click('#haven-world')
   await both(page=>page.waitForSelector(town+'[data-zone=dunlin][data-partner=yes]'))
-  await both(page=>page.click('#rh-return'))
-  await both(page=>page.waitForSelector('#rh-solo'))
-  await q.click('#rh-explore')
-  await q.waitForSelector(town)
-  if (!auto) await walk(q,'z',5.8)
-  // Run the approach concurrently. The observer should see the performer
-  // walk up the same road, form a stance, and begin striking the Bellhart.
+  if(ray)await eastWatch(p)
+  else {
+    await both(page=>page.click('#rh-return'))
+    await both(page=>page.waitForSelector('#rh-solo'))
+    await q.click('#rh-explore')
+    await q.waitForSelector(town)
+    if (!auto) await walk(q,'z',5.8)
+  }
   await p.click('#rh-solo')
   await Promise.all([
     (async()=>{
-      await p.waitForFunction(()=>window.songs.length===1)
-      await p.evaluate(notes=>{
-        for (const n of notes) for (const [type,at] of [['keydown',n.time],['keyup',n.end??n.time+75]]) {
-          const code='Key'+'DFJK'[n.lane]
-          setTimeout(()=>window.dispatchEvent(new KeyboardEvent(type,{
-            code,key:code.at(-1).toLowerCase(),bubbles:true
-          })),Math.max(0,at-window.elapsed()))
-        }
-      },chart.notes)
+      await p.waitForFunction(()=>window.songs.length===1,undefined,{timeout:45000})
+      await p.evaluate(perform,chart.notes)
       await p.waitForSelector('.rh-play')
       await shot(p,'stance')
     })(),
     (async()=>{
       if (auto) {
-        await q.waitForSelector(town+'[data-watching=true]')
+        await q.waitForSelector(town+'[data-watching=true]',{timeout:45000})
         assert.match(await q.locator('#rh-return').textContent(),/Walk to watch/)
+        if(ray) {
+          assert.equal((await read(q)).zone,'dunlin')
+          assert.match(await q.textContent('.rh-guide'),/east watch above Latch/)
+          assert.equal(await q.evaluate(()=>window.flight.keeper),0)
+          await shot(q,'notification')
+        }
         await q.click('#rh-return')
         await q.waitForSelector('.rh-route')
-        await q.waitForSelector(town+'[data-watching=true]')
+        if(ray) {
+          await shot(q,'route')
+          assert.match(await q.textContent('.rh-route'),/East watch/)
+        }
+        await q.waitForSelector(town+'[data-watching=true]',{timeout:60000})
+        if(ray) {
+          const where=await read(q)
+          assert.equal(where.zone,'latch')
+          assert.notEqual(where.near,'windray')
+          assert.match(await q.textContent('#rh-return'),/Windray/)
+          const lead=await read(p)
+          assert.ok(Math.hypot(lead.x-site.home.x,lead.z-site.home.z)<.3)
+        }
         await notePositions('walk to watch')
         await shot(q,'arrival')
         return
@@ -147,7 +240,7 @@ try {
     })()
   ])
   await notePositions('watching')
-  if (auto) assert.ok(Math.hypot(positions[0].observer[0]-40.75,positions[0].observer[1]-8.25)<.18)
+  if (auto) assert.ok(Math.hypot(positions[0].observer[0]-site.stand.x,positions[0].observer[1]-site.stand.z)<.18)
   else assert.ok(positions[0].distance<.6)
   assert.ok(positions[1].distance>2)
   await p.waitForFunction(()=>window.elapsed()>2000)
@@ -156,33 +249,65 @@ try {
   await q.waitForSelector('.rh-journal')
   await q.keyboard.press('Escape')
   await q.waitForSelector(town+'[data-watching=true]')
-  await walk(q,'x',39.3)
+  if(ray) {
+    await walk(q,'x',site.origin.x-1.6)
+    assert.notEqual((await read(q)).near,'windray','A second approach opened during the solo')
+  }
+  await walk(q,'x',ray?18.6:39.3)
   await notePositions('moving')
   assert.ok((await read(q)).watching==='true')
   assert.equal(await q.locator('.rh-play').isVisible(),false)
   assert.equal(await q.evaluate(()=>window.songs.length),0)
   if (quick) {
+    if(ray)await q.waitForFunction(()=>window.flight.attack>0)
     await p.click('#rh-stop')
   } else {
-    await p.waitForFunction(()=>window.elapsed()>12065)
+    await p.waitForFunction(ms=>window.elapsed()>ms,ray?30115:12065,{timeout:45000})
     await shot(q,'defense')
-    await p.waitForFunction(()=>window.elapsed()>24200)
+    await p.waitForFunction(ms=>window.elapsed()>ms,ray?39850:24200)
     await shot(q,'hold')
-    await p.waitForFunction(()=>window.elapsed()>55520,undefined,{timeout:45000})
+    await p.waitForFunction(ms=>window.elapsed()>ms,chart.finalImpact+490,{timeout:45000})
     await shot(q,'finisher')
-    await p.waitForFunction(()=>window.elapsed()>56700)
-    await shot(q,'crossing')
+    await p.waitForFunction(ms=>window.elapsed()>ms,chart.finalImpact+1670)
+    await shot(q,ray?'school':'crossing')
     await p.waitForSelector('.rh-root #retry')
     assert.equal(await q.locator('.rh-root #retry').isVisible(),false)
   }
   await q.waitForSelector(town+'[data-watching=false]')
   await shot(q,'normal')
+  if(ray) {
+    assert.doesNotMatch(await q.textContent('.rh-guide'),/dueling|partner/i)
+    const stopped=await q.evaluate(()=>window.flight)
+    await walk(q,'x',site.origin.x-1.6)
+    await q.waitForSelector(town+'[data-near=windray]')
+    await q.keyboard.press('e')
+    await q.waitForSelector('.rh-speech [data-choice=duel]')
+    await q.keyboard.press('Escape')
+    await q.keyboard.press('j')
+    await q.waitForSelector('.rh-journal')
+    assert.doesNotMatch(await q.textContent('.rh-journal'),/Nine knots of red|scarlet cord|wing scale/)
+    await q.keyboard.press('Escape')
+    if(!quick)await p.click('.rh-root #back')
+    await p.click('#rh-explore')
+    await both(page=>page.waitForSelector(town+'[data-zone=latch][data-partner=yes][data-watching=false]'))
+    await shot(q,'return')
+    const idle=await q.evaluate(()=>window.flight)
+    assert.ok(idle.ray>stopped.ray,'The idle Windray stopped animating after the solo')
+    for(const key of ['keeper','attack','guard','net','school'])
+      assert.equal(idle[key],stopped[key],key+' remained active after the solo')
+  }
   const [a,b]=seats
   const performanceEvents=packets=>packets.filter(m=>m.op==='performance')
-  const events=performanceEvents(b.rx)
+  const wire=performanceEvents(b.rx)
+  const events=ray?wire.map(({action,kind,...event})=>{
+    assert.equal(kind,'scene')
+    assert.equal(event.id,'windray')
+    assert.equal(event.version,chart.version)
+    return {...event,kind:action}
+  }):wire
   assert.deepEqual(events,performanceEvents(a.tx))
   assert.equal(performanceEvents(b.tx).length,0)
-  assert.ok(a.rx.some(m=>m.op==='travel' && m.x>38 && m.speed>1))
+  assert.ok(a.rx.some(m=>m.op==='travel' && m.speed>1 && (ray?m.zone==='latch'&&m.x>16:m.x>38)))
   assert.ok(b.rx.every(m=>['travel','performance'].includes(m.op)))
   assert.doesNotMatch(JSON.stringify(events),/score|combo|accuracy|audio|chart|inputs|seed|creator|title|artist|token/i)
   const count=events.filter(m=>m.kind==='strike').length
@@ -195,14 +320,27 @@ try {
   }
   assert.equal(await q.evaluate(()=>window.songs.length),0)
   assert.equal(await q.locator('#copy strong').textContent(),room)
+  const flight=ray?await q.evaluate(()=>window.flight):undefined
+  if(ray) {
+    assert.ok(flight.keeper>0&&flight.ray>0&&flight.attack>0,JSON.stringify(flight))
+    if(quick)assert.equal(flight.net+flight.school,0)
+    else {
+      assert.ok(flight.guard>0&&flight.net>0,JSON.stringify(flight))
+      assert.equal(flight.school>0,events.some(m=>m.pose==='ferry'))
+    }
+    for(const {sockets} of seats)assert.ok(sockets.length===2&&sockets.every(ws=>!ws.isClosed()))
+    assert.ok(b.tx.every(m=>m.op==='travel'))
+    assert.equal(await q.evaluate(()=>localStorage.getItem('haven.guest.codex.windray.1.Rowan')),null)
+  }
   assert.deepEqual(faults,[])
-  const report={quick,positions,performances:events.length,strikes:count,bytes:JSON.stringify(events).length,
+  const report={quick,positions,flight,performances:events.length,strikes:count,bytes:JSON.stringify(wire).length,
     finish:events.at(-2).pose,observerSongs:0,observerScoringPackets:0}
   await writeFile(dir+'/report.json',JSON.stringify(report,null,2))
   console.log('Independent observer test passed.',report)
 } catch(error) {
   await both(async (page,i)=>{
     console.log('Client',i,await read(page).catch(()=>null),await page.locator('.rh-status').textContent({timeout:200}).catch(()=>null))
+    if(ray&&i)console.log('Uploads',await page.evaluate(()=>window.flight).catch(()=>null))
     await shot(page,'failed-'+i).catch(()=>{})
   })
   throw error

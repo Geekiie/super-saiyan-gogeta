@@ -3,15 +3,16 @@ import {readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {encounters} from '../../../game/haven/catalog.js'
+import {trials} from './trials.js'
 
 // A read-only, loopback-only workbench. Opened songs and exports never pass
 // through the server. Keep the route list explicit to avoid serving the repo.
 const routes = new Map([['/', 'index.html']])
-for (const file of ['studio.css','studio.js','model.js','roll.js','player.js','favicon.svg'])
+for (const file of ['studio.css','studio.js','model.js','roll.js','player.js','trials.js','favicon.svg'])
   routes.set('/'+file,file)
 for (const file of ['catalog.js','library.js','highway.js','timing.js','settings.js','quantum.js'])
   routes.set('/game/'+file,'../../../game/haven/'+file)
-for (const {chartModule,music} of encounters)
+for (const {chartModule,music} of [...encounters,...trials])
   for (const file of [chartModule,music]) routes.set(file.replace(/^haven\//,'/game/'),'../../../game/'+file)
 for (const weight of [400,500,600,700])
   routes.set('/'+weight+'.woff2','../../../node_modules/@fontsource/barlow/files/barlow-latin-'+weight+'-normal.woff2')

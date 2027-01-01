@@ -2,9 +2,15 @@
 
 ## Demonstrated today
 
-The local record is a replay of the strongest standard Prelude performance for an exact chart and rules version. The score sorts first, then accuracy. Practice, variations and recordings imported by the player cannot replace the standard best. A score measures that play. It grants no account level, rank or gold.
+The local record is a replay of the strongest standard Prelude or Crosswind performance for an exact chart and rules version. The score sorts first, then accuracy. Practice, variations and recordings imported by the player cannot replace the standard best. A score measures that play. It grants no account level, rank or gold.
 
-A first personal Bellhart clear unlocks one skill point across all three weapons. The illustrated codex records encounters and the highest personal grade. The final leaf requires SS+. A guest has a local record per nickname. A registered keeper uses [server-verified journals](IDENTITY.md) and a separate persistent store. Retried submissions and seeded variants cannot grant another first-clear point. Party rescue, imported maps, rehearsal, lessons and replay viewing grant no clear credit on their own. Points cannot be spent yet. The personal rescue and the print from a full-combo clear follow a registered keeper across devices. Other field choices and keepsakes still belong to that keeper on this browser. A verified team rescue alone advances the local story. The paired ferry animation requires both full combos. Guests see the print when the ferry crosses.
+The first personal clear of each creature unlocks one skill point across all three weapons. The illustrated codex records encounters and the highest personal grade. The final leaf requires SS+. A guest has a local record per nickname. A registered keeper uses [server-verified journals](IDENTITY.md) and a separate persistent store. Retried submissions and seeded variants cannot grant another first-clear point. Party rescue, imported maps, rehearsal, lessons and replay viewing grant no clear credit on their own. Points cannot be spent yet. The personal rescues, ferry print and wing scale follow a registered keeper across devices. Other field choices and keepsakes still belong to that keeper on this browser. A verified team rescue alone advances the local story. The paired ferry animation requires both full combos. Guests see the print when the ferry crosses.
+
+## First watch
+
+At the Knotted Oar in Dunlin, inspect the Hunter board by the name slab. **All Hands** tests four keys. Finish with at least 80% accuracy and health remaining to advance from F− to F. The brass in the journal keeps the best passing mark. The board then offers five-key practice with the bell in the middle. Passing earns no enemy credit. F is the first promotion. The score’s letter grade measures just that attempt.
+
+A guest saves the mark locally under the lobby nickname. A registered keeper’s rank is awarded after replay verification. A second pass can improve the mark. Rehearsals, retries with lower scores and watching a replay cannot replace the best. Additional promotions up to SS+, skill estimates and profile axes remain open.
 
 ## Direction for persistent play
 

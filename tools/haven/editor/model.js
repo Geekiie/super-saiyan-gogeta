@@ -14,7 +14,9 @@ const timing = (time,duration) => Number.isFinite(time) && time>=0 && time<=dura
 // A draft's title and version may change. A local file with the same title
 // or a different time base must still supply its own audio.
 export function recordingFor(chart,catalog) {
-  if (!chart.local) return catalog.find(song=>song.id===chart.id && song.duration===chart.duration)
+  // The trial keeps its rehearsal flag even after an edit to lane count.
+  if (!chart.local) return catalog.find(song=>song.id===chart.id && song.duration===chart.duration &&
+    (!song.part || song.practice===chart.practice))
 }
 export async function recordingBytes(song,file) {
   const error='The recording does not match '+song.title+'. Refresh the editor and try again.'

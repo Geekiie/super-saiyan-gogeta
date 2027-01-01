@@ -1,4 +1,53 @@
 {
+  "oar": {
+    "seconds": 46,
+    "caption": {
+      "description": "Original instrumental chamber jig for a fantasy roleplaying game's first hunter examination, performed live in a timbered riverside tavern on an old retired barge. A steady 120 BPM, four beats per bar, bright and lopsided accents over an absolutely regular pulse. An old wooden frame drum and the pluck of a cello sound out a cheerful walking rhythm, a warm fiddle sings a little call and a penny whistle answers; a hammered dulcimer takes up the figure, repeating it with crisp alternating taps and an audible pause. A glorious confident chorus in the last eight bars and a clear final stamp, then let the room ring. A light heel on the floor on the downbeat. Natural articulated attacks, clean, spacious stereo recording of acoustic instruments, absolutely instrumental, no voice or crowd noise, no cut off at the end.",
+      "genres": [
+        "fantasy chamber music",
+        "folk dance"
+      ],
+      "instruments": [
+        "fiddle",
+        "penny whistle",
+        "frame drum",
+        "pizzicato cello",
+        "dulcimer"
+      ],
+      "keywords": [
+        "cheeky",
+        "joyful",
+        "earnest",
+        "lively"
+      ]
+    },
+    "sections": [
+      {
+        "label": "Weight on the line",
+        "start": 0,
+        "end": 10,
+        "description": "Pick up on two firm, spacious plucked cello downbeats. A crisp heel and frame drum lock into a simple, catchy dancing pulse under the fiddle."
+      },
+      {
+        "label": "Haul",
+        "start": 10,
+        "end": 18,
+        "description": "The whistle answers the fiddle. One sustained tone follows each group of skipping notes."
+      },
+      {
+        "label": "Turn",
+        "start": 18,
+        "end": 26,
+        "description": "A twinkling dulcimer reply, decisive double taps. Let the other musicians leave space here."
+      },
+      {
+        "label": "All hands",
+        "start": 26,
+        "end": 46,
+        "description": "All four players vigorously return to the fiddle tune over a very regular heel and hand drum. A joyous emphatic ending at 42 seconds, let the sound decay in the room for the last four seconds."
+      }
+    ]
+  },
   "windray": {
     "seconds": 79,
     "caption": {

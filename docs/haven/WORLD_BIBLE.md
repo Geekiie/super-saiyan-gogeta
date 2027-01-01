@@ -83,6 +83,10 @@ At low tide the bridge writes EAST in the water. Finch, the net mender, can trac
 
 The [Thimble](../../game/haven/latchQuest.js) is bringing Finch’s new granddaughter ashore. Sivi, the baby’s aunt, has dyed six flowers into a square of cloth. Hoist gold and the whole market lays out its best sails. A little line of wet toes runs through the flowers. Hoist crimson and the nets draw shut for the family. Finch has ironed his best coat for her first step. The baby gets a button off it before anybody can stop her. Take the skiff home to Dunlin with a square of sailcloth or a button threaded in crimson.
 
+### Latch · Nine knots of red
+
+Above the signal loft the herring floats are hanging in the air. A Windray has been beating against the net all morning. Her tail pulls on the red cord with each turn. Follow that movement to the knot. On a flawless release the lights below her open their wings and climb out of the shadow. The smallest misses the turn and comes flapping back. Sivi has stitched a pair of rays into Finch’s coat and the infant’s sailcloth.
+
 ## Floor 01 · Direction for the rest of the region
 
 Trace a walk from the inland roofs to the marsh. The aqueduct can be seen from each decision point. Have signs face the person coming home as well as the person going out.

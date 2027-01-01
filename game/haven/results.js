@@ -45,6 +45,38 @@ export function practiceTarget(chart, events) {
   return groups.filter(g=>g.misses).sort((a,b)=>b.misses-a.misses || a.count-b.count || a.start-b.start)[0] ?? null
 }
 
+// The Hunter board awards a rank. The letter grade on this sheet still
+// measures this performance, including a replay or a five-key rehearsal.
+export function trialReport({chart,stats,events,won,replay,rehearsal}) {
+  const outcome = rehearsal ? 'Bell rehearsal' : won ? 'Rank F · Trial passed' : 'Try again · Hunter trial'
+  const mark = rehearsal ? 'bell' : won ? 'pass' : 'retry'
+  const line = replay ? 'Replay · '+(rehearsal ? outcome : won ? 'Trial passed' : 'Try again') : outcome
+  const misses = events.filter(e=>e.grade==='miss')
+  let hint
+  if (won && !rehearsal) {
+    hint = replay ? 'Watch how you kept time through the last turn.' :
+      'I’ll hang the brass bell. Pick five-key rehearsal at the Hunter board.'
+  } else if (rehearsal && misses.some(e=>e.lane===2)) {
+    hint = 'Find the bell in the middle lane. Keep two pans on either side.'
+  } else if (!stats.hp) {
+    hint = 'Catch the shield notes to protect your last few HP.'
+  } else if (misses.some(e=>e.phase==='release')) {
+    hint = 'Let each long note ring. Lift your finger when its tail reaches the line.'
+  } else if (misses.length) {
+    const target=practiceTarget(chart,events)
+    hint = target ? 'Listen for “'+target.name+'.” Most slips came there.' :
+      'Listen to the drum. Try tapping the beat with your heel.'
+  } else if (stats.early>stats.late*1.5) {
+    hint = 'You’re a little ahead. Wait for the notes to touch the line.'
+  } else if (stats.late>stats.early*1.5) {
+    hint = 'You’re a little behind. Read the next note while you strike this one.'
+  } else {
+    hint = won ? 'Five voices, right on time. I could hear that bell out on the quay.' :
+      'Listen to the drum. Try tapping the beat with your heel.'
+  }
+  return {outcome:line,mark,hint}
+}
+
 export function analyzePerformance(keys, events) {
   const lanes = range(keys).map(() => ({points:0, weight:0, accuracy:null}))
   const bins = Array(radius*2 + 1).fill(0)
@@ -108,6 +140,132 @@ const seal = `<svg viewBox="-120 -125 240 240" aria-hidden="true" class="seal">
   <path d="M-23 41H-6L0 37L6 41H23M-6 41L0 45L6 41" stroke="#dfb96d" fill="none"/>
 </svg>`
 
+// A punched brass token. Each row of the frame runs from the port side
+// to the centre peg. The inset die and the colour of the silk change.
+const token = [
+  '.......................i',
+  '......................ifi',
+  '.......ii............ifZd',
+  '......iffi........iiiafda',
+  '......idffi....iiiffffiZm',
+  '......iafZfiiiiiZdddaciff',
+  '.......iafZfiifdaiaiaadfZ',
+  '........iafiiZdaiiicmmZZZ',
+  '.........iifdaiaZZZnNNNmm',
+  '........iZdaiaZZnmmMMMjji',
+  '.......iZdaifZnmMMjjihhhh',
+  '......iZdaifZmMMjihhhaaaa',
+  '......idaiZnmMjihhabcdfZZ',
+  '.....iZciZnmMjihabdfZaaii',
+  '.....idafnmMjihabfZaijjjj',
+  '....iZciZnMjihabfZijjjjjj',
+  '....idaZnMjihabfZijjjjjjj',
+  '....iafnmjihabfZijjjjjjjj',
+  '....idZnMjihabZijjjjjjjjj',
+  '...iZaZnmjihadfijjjjjjjjj',
+  '..iffaZnMjihafijjjjjjjjjj',
+  '.iZfdiZnMjihafijjjjjjjjjj',
+  'ifZdaiZnmjihafijjjjjjjjjj',
+  '.iadiidnmjihafijjjjjjjjjj',
+  '..iaiadnMjihafijjjjjjjjjj',
+  '...iZadnMjihadfijjjjjjjjj',
+  '....iadnmjihabZijjjjjjjjj',
+  '....iiaZmjihabfZijjjjjjjj',
+  '....iaaZnMjihabfZijjjjjjj',
+  '....iidiZnMjihabfZijjjjjj',
+  '.....iaadnmMjihabfZaijjjj',
+  '.....iadianmMjihabdfZaaii',
+  '.....iZaiaZnmMjihhabcdfZZ',
+  '....iffiiiaZnmMMjihhhaaaa',
+  '...ifZiiZaiadZnmMMjjihhhh',
+  '..ifZiifnmiiaaZZnmmMMMjji',
+  '.ifZiidnNMjiiaiaZZZnNNNmm',
+  '.idiifnNMjihhiaaiiicmmZZZ',
+  '..iidnNMjihaadciaiaiaadfZ',
+  '...ifnNMjihiadfZiiccaciff',
+  '..idnNMjihadiiaaadZdadiZm',
+  '..ifnMMjhadfi....iiiiafda',
+  '.idnNMjhadfi.........ifZd',
+  '.ifnNMjaaai...........ifi',
+  '.idnMjiidi.............i',
+  'idnMjhi.i',
+  'iaMjhi',
+  'iijhi',
+  '..ii'
+]
+const dies = {
+  pass: [
+    '...............if',
+    '..............iff',
+    '.............iffZ',
+    '............iffZd',
+    '..i........iffZd',
+    '.ifi......iffZd',
+    'iffZi....iffZd',
+    'iZffZi..iffZd',
+    '.idffZiiffZd',
+    '..idffZffZd',
+    '...idfffZd',
+    '....idZZd',
+    '.....idd'
+  ],
+  retry: [
+    '.......fffff',
+    '......fZZZZZf',
+    '..f..fZddddZZf',
+    '..fZfZda...dZZf',
+    '..ffZda.....dZZf',
+    '..ffffZ......dZf',
+    '..ZZZZZZ......df',
+    '..dddaaa.......a',
+    '..............df',
+    '....a........dZf',
+    '....Za......dZZf',
+    '....dZa.....ZZd',
+    '.....dZZdddZZd',
+    '......dZZZZZd',
+    '.......ddddd'
+  ],
+  bell: [
+    '.......ffff',
+    '.......Zaad',
+    '......aZZZZa',
+    '.....fffZZZdd',
+    '....ffZddZZZda',
+    '....fZffZZddda',
+    '....fZfZZZddda',
+    '....fZfZZZddda',
+    '...fZZfZZZdddda',
+    '...fddZZZdddaaa',
+    '..fZZZZZZZZdZdda',
+    '.fffffZZZZZZddddb',
+    '.Zdddaaaaaaaaaddb',
+    '......iZdda',
+    '.......ddd'
+  ]
+}
+const metals = {i:'#0a1021',a:'#52302b',b:'#975333',c:'#c5793d',d:'#eca14e',Z:'#ffd77b',f:'#fff7ca'}
+const thread = {
+  pass: {h:'#122038',j:'#11364b',M:'#1b6973',N:'#24a29a',m:'#49dac0',n:'#b1f8c4'},
+  retry:{h:'#21162b',j:'#442033',M:'#782841',N:'#af4152',m:'#e75852',n:'#ffb176'},
+  bell: {h:'#121935',j:'#242853',M:'#434792',N:'#5d65ba',m:'#79a8f5',n:'#b8e8ff'}
+}
+function stampToken(canvas,mark) {
+  const g=canvas.getContext('2d')
+  const ink={...metals,...thread[mark]}
+  const put=(x,y,c)=>{
+    if(c==='.')return
+    g.fillStyle=ink[c]
+    g.fillRect(x,y,1,1)
+  }
+  g.clearRect(0,0,49,49)
+  token.forEach((line,y)=>[...line].forEach((c,x)=>{
+    put(x,y,c)
+    put(48-x,y,c)
+  }))
+  dies[mark].forEach((line,y)=>[...line].forEach((c,x)=>put((mark==='pass'?16:15)+x,(mark==='pass'?16:15)+y,c)))
+}
+
 const actionsList = [
   ['back', 'Back', 'M21 12H3M11 4l-8 8 8 8'],
   ['replay', 'Watch replay', 'M5 3v18l15-9z'],
@@ -125,7 +283,7 @@ const impact = [
 
 const template = `<article role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="outcome">
   <header>
-    <div id="emblem" class="emblem" role="img">${seal}</div>
+    <div id="emblem" class="emblem" role="img">${seal}<canvas hidden class="seal" id="token" width="49" height="49" aria-hidden="true"></canvas></div>
     <div class="record">
       <div class="eyebrow"><span id="outcome"></span><i></i><span id="best"></span></div>
       <h1 id="title" dir="auto"></h1><div id="credit"></div>
@@ -163,6 +321,10 @@ const template = `<article role="dialog" aria-modal="true" aria-labelledby="titl
     </section>
   </div>
   <div class="impact">${impact.map(([id,name]) => `<div><label>${name}</label><b id="${id}"></b></div>`).join('')}</div>
+  <aside id="trial" hidden>
+    <div><label id="goal"></label><b id="vital"></b></div>
+    <div><label>Hob</label><span id="coaching"></span></div>
+  </aside>
   <footer>${actionsList.map(([id,name,path]) => `<button type="button" id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('')}</footer>
   <section id="log" hidden>
     <div class="tools">
@@ -207,6 +369,15 @@ article:after {
 header { display:grid; grid-template-columns:30% 1fr; align-items:center; gap:4%; padding:.15em 0 1em }
 .emblem { position:relative; background:radial-gradient(closest-side,#9fd9e51e 60%,transparent) }
 .seal { width:100%; display:block; filter:drop-shadow(0 .15em .4em #04121ed6) }
+article.trial .emblem svg { display:none }
+#token { object-fit:contain; image-rendering:pixelated; margin:auto; max-width:78%; max-height:12em }
+#trial { display:grid; grid-template-columns:auto 1fr; gap:1em; padding:.72em 0; border-block:1px solid var(--line); align-items:center }
+#trial div:first-child { padding-right:1em; border-right:1px solid var(--line) }
+#trial label { color:var(--gold); margin-bottom:.25em }
+#trial b { white-space:nowrap }
+#coaching { font:normal 1.06em/1.2 Georgia,serif }
+.trial header { padding-block:.5em 1em }
+.trial .numbers { margin-top:1em }
 .record { min-width:0 }
 .eyebrow,label,.split { text-transform:uppercase; font-weight:700; line-height:1.15 }
 .eyebrow { display:flex; align-items:center; gap:1em; color:var(--gold); letter-spacing:.19em; font-size:.83em }
@@ -350,6 +521,12 @@ button:focus-visible,button[data-pad-focus] { outline:2px solid #ffe0a0; outline
   article { padding:1.15em 1.2em }
   header { display:block; position:relative; padding:0 0 1em }
   .emblem { position:absolute; width:5.4em; left:-.36em; top:0 }
+  #token { max-width:92% }
+  .trial header { padding:.15em 0 .85em }
+  #trial { gap:.65em }
+  #trial div:first-child { padding-right:.65em }
+  #coaching { font-size:1em }
+  .trial #back { grid-column:span 2; margin:auto; height:2em }
   h1,#credit,.eyebrow { margin-left:77px }
   h1 { font-size:1.52em; margin-block:.33em .22em }
   .eyebrow { letter-spacing:.08em; font-size:.78em; gap:.4em }
@@ -409,6 +586,31 @@ button:focus-visible,button[data-pad-focus] { outline:2px solid #ffe0a0; outline
 }
 @media(max-height:515px) and (min-width:641px) {
   footer { position:sticky; bottom:0; padding:.55em 0; background:#0b1929 }
+  article.trial { padding:.62em 1.25em }
+  .trial header { grid-template-columns:19% 1fr; gap:2%; padding:0 0 .4em }
+  #token { max-height:7.6em; max-width:100% }
+  .trial h1 { font-size:1.75em; margin:.06em 0 }
+  .trial .numbers { margin-top:.35em }
+  .trial strong { font-size:1.72em; margin:0 }
+  .trial .judges,.trial .ledger,#trial { padding:.35em 0 }
+  .trial h2 { margin-bottom:.32em }
+  .trial .graph svg { min-height:3.7em; height:3.7em }
+  .trial .split { margin-top:.32em }
+  .trial footer { position:static; margin-top:.45em; padding:0 }
+  .trial #lanes { gap:.1em }
+}
+@media(max-height:390px) and (min-width:641px) {
+  .trial .graph svg { height:3em; min-height:3em }
+  .trial .judges b { font-size:1.38em }
+  #token { max-height:7em }
+  .trial footer button { height:2.55em }
+}
+@media(max-height:690px) and (max-width:640px) {
+  .trial .graph svg { height:3.2em; min-height:3.2em }
+  .trial .ledger,.trial .judges,#trial { padding:.45em 0 }
+  .trial .ledger { gap:.56em }
+  .trial #lanes { gap:.2em }
+  .trial footer { margin-top:.45em }
 }
 `
 
@@ -564,21 +766,33 @@ export function createResults(ctx, parent, actions) {
     set('credit',line)
     get('credit').title = line
   }
-  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook}) {
+  function show({chart, stats, events, previous, practice, replay, won, saved, reduceMotion, duet:team, pans,nextHook,trial,rehearsal}) {
     eventsToInspect = events
     article.classList.remove('inspected')
     read(false)
     host.toggleAttribute('still', !!reduceMotion)
+    const report=trial && trialReport({chart,stats,events,won,replay,rehearsal})
     const mode = replay ? 'Replay' : practice ? 'Practice' : ''
     const result = pans ? (won?'Hook earned':'Try again at 70%') : won ? 'Victory' : stats.hp<=0 ? 'Defeat' : 'Enemy escaped'
     outcome = mode ? mode+' · '+result : result
-    if(pans && replay) outcome='Replay · Four hooks'
-    get('practice').hidden=!!pans||!actions.practice
-    root.querySelector('.impact').hidden=!!pans
-    set('best', pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
+    if(report) outcome=report.outcome
+    else if(pans && replay) outcome='Replay · Four hooks'
+    article.classList.toggle('trial',!!trial)
+    article.setAttribute('aria-describedby',trial?'outcome best goal vital coaching':'outcome')
+    get('trial').hidden=get('token').hidden=!trial
+    get('back').lastChild.textContent = trial ? 'To the tavern' : 'Back'
+    if(report) {
+      stampToken(get('token'),report.mark)
+      set('goal',rehearsal?'Brass bell':'80% + 1 HP')
+      set('vital',stats.hp+' HP left')
+      set('coaching',report.hint)
+    }
+    get('practice').hidden=!!trial||!!pans||!actions.practice
+    root.querySelector('.impact').hidden=!!trial||!!pans
+    set('best', trial?'Grade '+stats.grade:pans&&!nextHook&&won&&!replay?'Low Table cup':!mode && saved ? 'New best' : '')
     get('missed').disabled = stats.misses===0
     get('inspect').hidden = !events.length
-    const target = pans ? won&&nextHook&&actions.teach&&{name:nextHook} : actions.rehearse && practiceTarget(chart,events)
+    const target = !trial && (pans ? won&&nextHook&&actions.teach&&{name:nextHook} : actions.rehearse && practiceTarget(chart,events))
     rehearse.hidden = !target
     rehearse.onclick = !target ? null : pans ? actions.teach : () => actions.rehearse(target.start)
     if (target) {
@@ -586,11 +800,11 @@ export function createResults(ctx, parent, actions) {
       rehearse.title = (pans?'':'Practice ')+target.name
       rehearse.lastChild.textContent = rehearse.title+' ›'
     }
-    const title=pans?chart.phrases[0].name:chart.title
+    const title=pans&&!trial?chart.phrases[0].name:chart.title
     set('title', title)
     get('title').title = title
     const keys = chart.keys+'K'
-    credit = pans?['The Knotted Oar','Supper on four hooks',keys]:
+    credit = trial?['The Knotted Oar',rehearsal?'Brass bell':'Hunter trial',keys]:pans?['The Knotted Oar','Supper on four hooks',keys]:
       [chart.artist,chart.difficulty!==keys && chart.difficulty,keys,weaponName(chart.weapon)]
     duet(team)
     set('score', integer.format(stats.score))
@@ -598,7 +812,7 @@ export function createResults(ctx, parent, actions) {
     set('combo-label', stats.fullCombo ? 'Full combo' : 'Max combo')
     set('combo', integer.format(stats.maxCombo)+'×')
     set('grade', stats.grade)
-    get('emblem').setAttribute('aria-label', 'Grade '+stats.grade)
+    get('emblem').setAttribute('aria-label',report?report.outcome:'Grade '+stats.grade)
     get('grade').style.font = `${[0,75,60,44][stats.grade.length]}px Georgia,serif`
     comparison('record', previous && stats.score-previous.score, d => signed(d)+' vs best')
     comparison('improvement', previous && Math.round((stats.accuracy-previous.accuracy)*10000)/100, d =>

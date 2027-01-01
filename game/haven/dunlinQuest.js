@@ -181,7 +181,7 @@ function spoonHint(s) {
     'Compare the spoons at the orchard across the canal.'
 }
 
-function journal(s) {
+function journal(s,hunter) {
   const rows=[]
   function add(id,title,text,complete) {rows.push({id,title,text,complete:!!complete})}
   add('fare','A fare for the dead',s.fare?'Tavi gave me half a brass ticket. The number is twenty-four.':
@@ -198,6 +198,10 @@ function journal(s) {
   if (s.learned||s.lessons) add('hooks','Supper on four hooks',s.lessons===15?
     'Four pans, four hooks. Hob has put my place at the Low Table.':
     'Practice with Hob inside the Knotted Oar. '+lessons.filter((_,i)=>s.lessons&(1<<i)).length+' of 4 phrases mastered.',s.lessons===15)
+  if (hunter) add('trial','All Hands · Hunter rank F',
+    'Hob stamped my brass. At the Hunter board in the Knotted Oar I can practice with five keys. The middle lane rings the ship’s bell.',true)
+  else if (s.lessons===15) add('trial','All Hands · Hunter rank F−',
+    'Read the Hunter board across the galley. Finish Hob’s four-pan trial with at least 80% accuracy and HP left to earn rank F.',false)
   if (s.spoons||s.wet) add('spoons','The spoons at Wick End',spoonHint(s),s.solved)
   if (s.solved) add('echo','A reply in brass',s.answered?
     'The drowned wheel turned once. A voice said, “Your end is louder.” Someone on the other bank is still listening.':
@@ -210,7 +214,7 @@ function journal(s) {
   ].filter(Boolean).join(' '),true)
   return rows
 }
-function inventory(s) {
+function inventory(s,hunter) {
   const items=[]
   function item(id,name,text) { items.push({id,name,text}) }
   if (s.fare) item('token','Passenger brass','Half a dovetailed ticket numbered 24. Tavi keeps its mate.')
@@ -222,13 +226,15 @@ function inventory(s) {
   if (s.paid) item('stamp','First watch seal','A fare earned from working the first paid watch.')
   if (s.solved) item('spoon','Perrin’s spoon','Mine has a hole for a string. It whistles in a draught.')
   if (s.lessons===15) item('cup','Low Table cup','A loop of boat string holds it fast in a rising tide.')
+  if (hunter) item('brass','Hunter’s brass · F',
+    'Four pans around a little bell. Hob scratched my best mark on the back. '+(100*hunter.accuracy).toFixed(2)+'%'+(hunter.fullCombo?' · Full combo':''))
   if (s.crossing) item('print','The crossing','A print of the Halfpenny under the arch, one light for each soul aboard.')
   return items
 }
 
 // Every option is generated from the current keeper's facts. Only its public
 // identifier and label reach the UI. A stale click cannot apply a past choice.
-function conversation(id,s) {
+function conversation(id,s,hunter) {
   const opt=(id,label,next,changes,action)=>({id,label,next,changes,action})
   const leave=opt('leave','Take leave')
   const duel=opt('duel','Meet the Bellhart',null,null,['duel'])
@@ -311,8 +317,8 @@ function conversation(id,s) {
     const drill=i=>practice(lessons[i][0],'Practice “'+lessons[i][1]+'”',{learned:true})
     const explain=i=>opt('hook-'+i,(s.lessons&(1<<i)?'✓ ':'')+['Strike','Guard','Hold and release','Chords'][i],'lesson'+i,{learned:true})
     const pages={
-      hello:()=>page(s.lessons===15?'The Low Table’s set. That cup with the extra string is yours. Still feel like a round?':
-        'Four pans. Four hooks. If you can get supper up the steps you can manage a stag. Pick a hand to start with.',
+      hello:()=>page(s.lessons===15?'The Low Table’s set. That cup with the extra string is yours. For All Hands, put your mark on the Hunter board across the galley.':
+        'Four pans. Four hooks. If you can get supper up the steps you can manage a stag. Learn a phrase here or take the rank trial at the Hunter board across the galley.',
         opt('hooks','Show me the four hooks.','hooks',{learned:true}),tune,leave),
       hooks:()=>page('Try a short phrase. Stay on your feet with 70% accuracy and the hook is yours. No penalty for trying again.',
         explain(0),explain(1),opt('more','Kettle and tray','more')),
@@ -410,9 +416,15 @@ function conversation(id,s) {
   }
   if (id==='board') return {
     hello:()=>page(s.paid?'The first watch bill hangs from a nail. Tavi has signed the top line. A space beside it is just the width of your seal.':
-      'A fork of white antler has been sketched in chalk. Below it, two notices are pinned with the same rusty nail.',
+      'A copper spoon holds a scrap of sheet music against the board. Below it, two notices share a rusty nail.',
+      opt('trial',hunter?'Rank F · All Hands':'Rank trial · F− to F · All Hands','trial'),
       opt('notice','Read the keeper’s notice.','bell'),
-      opt('kiln','Read the charcoal slip.','spoon',{rumor:true}),go),
+      opt('kiln','Read the charcoal slip.','spoon',{rumor:true})),
+    trial:()=>hunter?page('Hob hangs a brass bell between the pans. “That’s the one we rang for all hands. Take the middle lane for the bell. Your F is safe, even if you wake the whole quay.”',
+      opt('five','Practice with five keys.',null,null,['trial',{keys:5}]),
+      opt('four','Play the four-key trial again.',null,null,['trial',{keys:4}]),go):
+      page('“I’ll knock four times. Then take the pans! Finish with 80% accuracy or better and HP left. I’ll stamp your F and add a bell for five keys. Try all night if you like.” — Hob',
+      opt('four','Play All Hands · Four keys',null,null,['trial',{keys:4}]),go),
     bell:()=>page(chain(s)?'“Gate clear. Keep the lower steps dry. All mail to Tavi at the fish steps.” A fresh salt lick has been ordered for the hart.':
       '“Keeper wanted at Reedwake Causeway. Free the chain. Leave the hart. Ask for Dessa by the tavern door.”',duel,go),
     spoon:()=>page(s.solved?'Perrin has crossed out the offer and drawn a smiling spoon in its place.':
@@ -518,8 +530,14 @@ function consequence(s,result) {
   return stats.hp>0 ? {link:true} : {drowned:true}
 }
 
-export function createDunlinQuest({saved,onSave,onAction}={}) {
+export function createDunlinQuest({saved,onSave,onAction,hunter}={}) {
   const state=restore(saved)
+  // A claim can settle while the board is open. The current keeper owns
+  // the pass. Neither a story snapshot nor an old menu can grant it.
+  const pass=()=>{
+    const record=hunter?.()
+    return record?.rank==='F'?record:null
+  }
   const schedule=createSchedule()
   const interiors=new WeakMap()
   let current=null
@@ -535,7 +553,7 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
     const actor=rooms[id]??id
     if (!Object.hasOwn(cast,actor) && !Object.hasOwn(places,actor)) return close()
     const [speaker,role]=cast[actor]??places[actor]
-    const node=conversation(actor,state)[page]()
+    const node=conversation(actor,state,actor==='board'?pass():null)[page]()
     const dialogue={id,speaker,role,text:node.text,choices:node.choices.map(({id,label})=>({id,label}))}
     current={id,page,node,dialogue}
     return dialogue
@@ -544,6 +562,7 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
     const choice=current?.node.choices.find(c=>c.id===choiceId)
     if (!choice) return current?.dialogue??null
     const {id,page}=current
+    if (id==='board' && choiceId==='five' && !pass()) return open(id,'trial')
     close()
     apply(choice.changes,{type:'choose',id,page,choice:choiceId})
     if (choice.action) onAction?.(...choice.action)
@@ -573,7 +592,7 @@ export function createDunlinQuest({saved,onSave,onAction}={}) {
     },
     get dialogue(){return current?.dialogue??null},
     get objective(){return objective(state)},
-    journal:()=>journal(state),inventory:()=>inventory(state),
+    journal:()=>journal(state,pass()),inventory:()=>inventory(state,pass()),
     get rewards(){return inventory(state).filter(i=>['stamp','spoon','cup','print'].includes(i.id))}
   }
 }

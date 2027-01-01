@@ -1,6 +1,6 @@
 # Rhythm Haven · Content inventory
 
-The published guest opening contains **one playable enemy, one original enemy song and three original exploration themes**. Floor 01 has a playable opening. No floor is complete. There are **zero artistically approved or release-ready floors, enemies, tracks or quests**. See [scope and counting rules](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1922-L1976).
+The published guest opening contains **two playable enemies, two original enemy songs and three original exploration themes**. Floor 01 has a playable opening. No floor is complete. There are **zero artistically approved or release-ready floors, enemies, tracks or quests**. See [scope and counting rules](../../RHYTHM_HAVEN_MASTER_SPEC.md?plain=1#L1922-L1976).
 
 Count an enemy once across all encounters, charts, seeds, rehearsals and weapons. Keep draft recordings, sound effects, exploration loops and private player imports separate from the 1,000 enemy compositions. No licensed osu! catalog has been delivered. The [private songbook](../../game/haven/setlist.js) accepts supplied material on the player’s device.
 
@@ -11,6 +11,9 @@ Count an enemy once across all encounters, charts, seeds, rehearsals and weapons
 | `bellhart` | [The Bellhart](../../game/haven/spriteBellhart.js) meets the keepers on the paved east crossing. The [duel](../../game/haven/duellists.js) has retreat, defeat and rescue endings. A winning full combo reveals the [Halfpenny](../../game/haven/spriteFerry.js). | [Solo and duet runner](../../tools/haven/play.js), [observer](../../tools/haven/observe.js). Review clarity and enjoyment with players. |
 | `bellhart` v1 | *A Bell Beneath the Reeds* runs 66 seconds. [Prelude](../../game/haven/bellhart.js) has ten phrases, 90 note heads and six releases. [First steps](../../game/haven/tutor.js) teaches an excerpt. | [Chart tests](../../server/haven-chart.test.js). Check the learning curve and mix on player hardware. |
 | `longsword`, `hammer`, `daggers` | Three four-key parts. [Quantum Notes](../../game/haven/quantum.js) offers alternate Prelude fingerings, Anvil with 142 heads and Quickstep with 141. | [Arrangement tests](../../server/haven-quantum.test.js) cover 512 phrase paths per weapon. Seeded arrangements remain unranked. |
+| `windray` | [The Windray](../../game/haven/spriteWindray.js) is caught on the deck east of the signal loft. Cut the cord in the last phrase. A joint full combo brings out a school of tiny rays. | [Mixed duet](../../tools/haven/rayWalk.js), [choreography](../../server/haven-windray-duel.test.js), [flight poses](../../tools/haven/rayPoses.js). Human review remains open. |
+| `windray` v1 | *A Net Full of Stars* runs 79 seconds. [Crosswind](../../game/haven/windray.js) has 12 phrases, 214 heads and six releases. The hammer has 280 heads and the daggers have 317. | [Chart verification](../../server/haven-windray-chart.test.js) checks 512 paths per weapon. |
+| `oar` v1 | *All Hands* is a separate 46 s examination at the Hunter board. [The arrangements](../../game/haven/oar.js) have 89 heads and four releases each at four and five keys. | No creature, point or second song for the rehearsal. |
 | `dunlin/canal`, `alder/kilns` | *Paper Boats at Dunlin* and *The Kilns at Wick End* play as 87 s and 94 s exploration loops. | [District walkthrough](../../tools/haven/questWalk.js) checks playback and the return to Dunlin. [Provenance and master archive](MUSIC_AND_BEATMAPPING.md). |
 | `latch/thimble` | *A Sail for the Thimble* plays as a 100 s loop. It softens for the three knocks at the sounding post. | [Salt road walk](../../tools/haven/latchWalk.js) checks the theme and the spacing of the copper strikes. |
 | `haven/shipbell` | One bell effect serves the finisher and the three pitches of the siphon. | [Playback](../../game/haven/explore.js) uses rates 0.68, 1 and 1.4. The puzzle also presents each strike in text. |
@@ -47,12 +50,13 @@ The [indexed sheets](../../art/haven/heads) contain 140 head cels. Thirteen vill
 | `echo` | A reply in brass | Use Perrin’s spoon to find the hidden stair and return one complete bell call. The wheel turns. A voice answers. |
 | `ash-yard` | A place at the fire | Send one supper order from Vey and return to Eda for a kiln token. The token records one of three dishes. |
 | `thimble` | A dry first step | Identify the boat by its call. Hoist gold for a market welcome or crimson for privacy. The keeper receives one keepsake. |
+| `windray` | Nine knots of red | Rescue the mother from the net. A scarlet knot marks the personal rescue. The wing scale records an unbroken release. |
 | `net-calls` | The fleet in cork | Reading the gantry records three boat calls as a clue to the same quest. |
 | `burners`, `chalk-gong`, `customs` | The burners’ call, Half a loaf, Things worth remembering | The siphon puzzle, the optional blue letter unlocking salt bread, and local discoveries. These supporting entries add no separate quests. |
 
 [Dunlin tests](../../server/haven-story.test.js) cover the wage branches, the assisted ending, schedules and save restoration. [Alder tests](../../server/haven-alder-story.test.js) check all 81 four-strike sequences, clue order, the optional letter and the single token. The full narrative still needs independent human review.
 
-The [Bellhart codex](../../game/haven/codex.js) has a hidden silhouette and eight illustrated leaves from F to SS+. The [mastery rules](../../game/haven/mastery.js) grant the deepest leaf for a perfect clear. A first personal clear yields one skill point across all weapons. Guests keep a local record. The [keeper service](../../server/haven-character.js) rejudges registered attempts. [Codex](../../server/haven-codex.test.js) and [character](../../server/haven-character.test.js) tests cover discovery, point ownership and retries.
+The [codex](../../game/haven/codex.js) has a hidden silhouette and eight illustrated leaves for each creature from F to SS+. The [mastery rules](../../game/haven/mastery.js) grant the deepest leaf for a perfect clear. The first personal clear of each creature yields one skill point across all weapons. Guests keep a local record. The [keeper service](../../server/haven-character.js) rejudges registered attempts. [Codex](../../server/haven-codex.test.js) and [character](../../server/haven-character.test.js) tests cover discovery, point ownership and retries.
 
 ## Planned
 

@@ -202,15 +202,15 @@ export function createHud(ctx,parent,actions) {
     if (!route.hidden) set(route,(pans?'Hob’s galley':id==='windray'?'East watch':'Reedwake Causeway')+'  ·  '+(distance?distance+' m  ·  ':'')+(pad?'B':'C')+' to stop')
   }
   const opponent=$('.rh-vitals div+div span')
-  function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias}) {
+  function battle({stats,song,title,clock,total,mode,loop,hint,pans,alias,trial,rehearsal}) {
     set($('.rh-vitals span'),alias||'Bell keeper')
     $('.rh-hint').hidden=!hint
     set($('.rh-hint'),hint)
     set(fields[0],String(stats.score).padStart(7,'0'))
     set(fields[1],(100*stats.accuracy).toFixed(2)+'%')
     set(fields[2],Math.ceil(stats.hp)+' HP')
-    set(opponent,pans?'Hob’s lesson':opponentName)
-    set(fields[3],pans?'70% goal':Math.ceil(stats.stamina)+' STA')
+    set(opponent,trial?(rehearsal?'Brass bell':'Hunter trial'):pans?'Hob’s lesson':opponentName)
+    set(fields[3],trial?(rehearsal?'5 keys':'80% goal'):pans?'70% goal':Math.ceil(stats.stamina)+' STA')
     bars[0].style.transform='scaleX('+stats.hp/100+')'
     bars[1].style.transform='scaleX('+(pans?stats.score/1e6:stats.stamina/100)+')'
     bars[2].style.transform='scaleX('+Math.min(1,Math.max(0,clock/total))+')'

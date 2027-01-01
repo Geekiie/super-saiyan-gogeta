@@ -48,6 +48,8 @@ export async function service(t) {
           "DROP TRIGGER fail")
       }
       legacy(version) {
+        this.sql.exec('ALTER TABLE keeper DROP COLUMN hunter; DELETE FROM schema_versions WHERE version=4')
+        if (version === 3) return
         this.sql.exec('ALTER TABLE keeper DROP COLUMN look; DELETE FROM schema_versions WHERE version=3')
         if (version === 2) return
         this.sql.exec('DROP TABLE first_clears; DELETE FROM schema_versions WHERE version=2')

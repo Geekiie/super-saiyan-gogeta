@@ -11,7 +11,9 @@ The editor starts in Dunlin. Choose **Open** and select a title to change the en
 | A Bell Beneath the Reeds | The Bellhart in Dunlin | 120 BPM | 10 | Prelude | Anvil | Quickstep |
 | A Net Full of Stars | The Windray in Latch | 160 BPM | 12 | Crosswind | Breakwater | Spindrift |
 
-The editor checks each original score and recording against the [campaign catalog](../../../game/haven/catalog.js). Switching scores resets the playhead, phrase loop, selection, undo history and weapon preview. If you have unsaved edits, cancel the switch and export first. A failed load keeps your current score open. In **Arrange**, **Restore original score** reopens the current encounter's authored chart.
+The Knotted Oar offers two fixed parts of **All Hands**. Choose **First watch** for the four-key Hunter trial or **Brass bell** for the five-key rehearsal. Both use the same 120 BPM recording. You can edit and playtest either part. Quantum Notes is available only on campaign songs. Editor runs never award rank.
+
+The editor checks each original score and recording against the [campaign catalog](../../../game/haven/catalog.js) or [trial list](trials.js). Switching scores resets the playhead, phrase loop, selection, undo history and weapon preview. If you have unsaved edits, cancel the switch and export first. A failed load keeps your current score open. In **Arrange**, **Restore original score** reopens the selected part's authored chart.
 
 ## First pass
 
@@ -27,7 +29,7 @@ The editor checks each original score and recording against the [campaign catalo
 
 ## Local material
 
-**Open** accepts a score JSON with its matching audio, a local osu!mania `.osz` archive, an `.osu` file paired with its recording, or an audio file for a blank score. Bellhart and Windray exports reopen against the corresponding bundled recording, even after a title or chart version edit. Supplying your own audio marks the draft local and disables campaign arrangements. Choose a difficulty after opening a multi-chart archive. Supported recording formats depend on the browser decoder. Keep recordings under 48 MiB and 30 minutes, and charts under 50,000 notes. The editor currently assumes quarter-note beat units and 10–1,000 BPM.
+**Open** accepts a score JSON with its matching audio, a local osu!mania `.osz` archive, an `.osu` file paired with its recording, or an audio file for a blank score. Campaign and trial exports reopen against the corresponding bundled recording, even after a title or chart version edit. Supplying your own audio marks the draft local and disables campaign arrangements. Choose a difficulty after opening a multi-chart archive. Supported recording formats depend on the browser decoder. Keep recordings under 48 MiB and 30 minutes, and charts under 50,000 notes. The editor currently assumes quarter-note beat units and 10–1,000 BPM.
 
 Local inputs are read by the browser. No upload endpoint exists. Exports include chart metadata, timings and local identifiers. They exclude the recording. Keep private practice data and its original recording outside the published game. Use only material you are authorized to edit. Review the recording, composition, beatmap and attribution permissions separately before distribution. A local import, export or validator result conveys no usage rights.
 
