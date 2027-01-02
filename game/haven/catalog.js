@@ -13,8 +13,8 @@ export const opening=Object.freeze({
   arranger:'haven/quantum.js',algorithmVersion:1,chartChecksum:'c3073243',
   // SHA-256 digests pin the score and both recording versions for the offline audit.
   sha256Chart:'ed98423513c882cfe7d7825c98cabd97f95ca294f3e8a74c20aaa6256b6993d2',
-  sha256Wav:'369c597ddac12a27ef3452d71043abab220d28f70477c00cdf54ea526ec04ad9',
-  sha256Ogg:'124d1ae6281a75dced90b58a2c1bff3dd680b980008fa32b1b94bf5ebca5f859'
+  sha256Wav:'9fa7a74c5af9027109def62314c2a199324381d0166c000e94d01fb5affddb86',
+  sha256Ogg:'99ddf757baf90f2364ac50cbc057d611ea2ad9cded5da513eb7a17243e349948'
 })
 export const windray=Object.freeze({
   id:'windray',version:1,name:'The Windray',zone:'latch',landmark:'windray',
