@@ -67,7 +67,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     ghost.renderOrder=3
     ghost.visible=false
     return {sprite,ground,ghost,cast,z,r,elapsed:10,defense:false,miss:false,hurt:0,
-      ribbon:[],channel:r,texture:map,
+      channel:r,texture:map,
       x:0,move:0,strike:0,frame:-1,angle:-.48,held:new Map(),weapon:'longsword',
       changeLook(look){
         if(look===this.look)return
@@ -154,7 +154,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     }
     o.x=x
   }
-  // All ribbons, shards, stars and pinprick glints share one dynamic draw.
+  // Shards, stars and pinprick glints share one dynamic draw.
   const geo=new T.BufferGeometry()
   const pos=new T.BufferAttribute(new Float32Array(24000*3),3).setUsage(T.DynamicDrawUsage)
   const tint=new T.BufferAttribute(new Float32Array(24000*4),4).setUsage(T.DynamicDrawUsage)
@@ -248,11 +248,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const chord=o.elapsed<.068 && o.defense===!!event.defense && o.miss===miss
     if(!chord) {
       for(const old of impacts)if(old.remote===!!event.remote)old.replaced=true
-      o.ribbon.length=0
-      if(o.tip&&!o.defense&&!o.miss&&!reduced) {
-        // Start the arc from the last drawn weapon, including the upbeat.
-        o.ribbon.push(edgePose(o,-2))
-      }
+      o.previousGrip=o.tip&&Math.atan2(o.tip.gripY-o.tip.y,o.tip.x-o.tip.gripX)
       o.attack=choose(o,event.lane)
       // A partner has no local preview of incoming notes. Let the hammer's
       // first weight shift carry it upwards once, even in a long roll.
@@ -305,7 +301,6 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
         o.attack=o===keeper?1:4
         o.defense=o.dodge=o.miss=false
         o.elapsed=o.hurt=0
-        o.ribbon.length=0
       }
       dive=lastHit=10
     }else if(won){
@@ -321,7 +316,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   // Key releases and broken holds both cut their own thread immediately.
   function sustain(o,x,y) {
     if(!o.tip)return
-    const {x:ox,y:oy,z:oz}=edgePose(o,o.frame)
+    const {x:ox,y:oy,z:oz}=edgePose(o)
     for(const [lane,guard] of o.held) {
       const ink=guard?gold:o===ally?violet:aqua
       const dx=flight?.knot.x??foe.x-.94,dy=(flight?.knot.y??1.21)+.09*lane,dz=foe.z+.17
@@ -385,7 +380,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       angle:o.angle,reach:49+4*accent,together:true,weapon:o.weapon
     }
     poseActor(o,x,y,0,pose)
-    if(t>.076)ribbon(o,x,y,dt,far)
+    ribbon(o,far,true)
     if(far && !quiet && t>=.497 && t<.71){
       const u=(t-.497)/.213
       for(let i=0;i<7;i++){
@@ -409,6 +404,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       o.weapon=weapon
       o.frame=-1
     }
+    if(o.stroke)o.stroke.visible=false
     if(view.idle || remote&&(!view.peer || view.reconnecting)){
       if(remote && view.reconnecting){
         // Preserve the duet framing while the second seat reconnects.
@@ -416,7 +412,6 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
         o.elapsed=o.vaultAge=10
         o.hurt=o.move=0
         o.dodge=o.miss=o.defense=false
-        o.ribbon.length=0
         o.frame=-1
       }
       o.sprite.visible=o.ground.visible=o.cast.visible=o.ghost.visible=false
@@ -523,66 +518,173 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       }
     }
     if (view.spectating&&!remote) o.tip=ally.paint(pose)
-    ribbon(o,x,y,dt,remote)
+    ribbon(o,remote,final)
     if(o.held.size)sustain(o,x,y)
     else if(!quiet && Math.abs(bob)>.7 && !burst && !fall && o.tip) {
-      const tip=edgePose(o,o.frame)
+      const tip=edgePose(o)
       gleam(tip.x,tip.y,tip.z,.072,white,(Math.abs(bob)-.7)*2.8)
     }
     o.elapsed+=dt
   }
-  function edgePose(o,frame) {
+  function edgePose(o) {
     const k=o.r/PPM,pitch=camera.rotation.x
-    const {x,y,gripX=13,gripY=34}=o.tip
-    const vx=(x-gripX)*k,vy=(y-gripY)*k
-    return {x:o.x+x*k,y:o.sprite.position.y+y*k*cos(pitch),z:o.z+.075+y*k*sin(pitch),
-      gx:o.x+gripX*k,gy:o.sprite.position.y+gripY*k,angle:Math.atan2(vy,vx),
-      length:Math.hypot(vx,vy),age:0,frame}
+    const {x,y}=o.tip
+    return {x:o.x+x*k,y:o.sprite.position.y+y*k*cos(pitch),z:o.z+.075+y*k*sin(pitch)}
   }
-  // Between raster poses, sweep the actual blade around the moving grip.
-  // A curved, tapering edge keeps fast cuts legible at low frame rates.
-  function ribbon(o,x,y,dt,remote) {
-    const path=o.ribbon
-    if (reduced || !intensity || !o.tip || o.defense || o.miss || o.weapon==='hammer' || o.elapsed>.31) {
-      path.length=0
-      return
+  // A separate pixel cel just behind each fighter stops a smear painting
+  // over the face or leaking into the shadow. Keep the drawing on the
+  // weapon's pixel grid even as the camera pitches and the keeper lunges.
+  const inks={
+    longsword:['18328e','125bea','249aff','82efff','e9ffff'],
+    hammer:['89213f','e7481a','ff962a','ffdc53','ffffd3'],
+    daggers:['074f88','008ca8','05dccc','81ffed','f6fffa'],
+    partner:['4b2389','7545da','b78cff','ffc5fb','fffadc'],
+  }
+  function makeStroke(o) {
+    const w=240,h=166,px=90,py=144
+    const sheet=createRaster(T,w,h,px,py,{})
+    const stroke=mesh(new T.PlaneGeometry(w/PPM,h/PPM).translate((w/2-px)/PPM,(py-h/2)/PPM,-.065),
+      new T.MeshBasicMaterial({map:own(sheet.texture),transparent:true,depthWrite:false,fog:false}))
+    stroke.name=o.sprite.name+' stroke'
+    stroke.renderOrder=3
+    stroke.sheet=sheet
+    return stroke
+  }
+  function ribbon(o,remote,finish){
+    if(reduced||!intensity||!o.tip||o.miss||o.defense||ending&&!finish)return
+    const heavy=o.weapon==='hammer',short=o.weapon==='daggers'
+    const age=o.elapsed-(finish?.075:0)
+    const life=finish?.34:heavy?.244:short?.159:.211
+    if(age<0||age>=life)return
+    const stroke=o.stroke??=makeStroke(o)
+    const key=remote?'partner':heavy?'hammer':short?'daggers':'longsword'
+    if(stroke.ink!==key){
+      const [shade,dark,mid,rim,hot]=inks[key]
+      stroke.sheet.recolor({shade,dark,mid,rim,hot})
+      stroke.ink=key
+      stroke.pose=null
     }
-    const short=o.weapon==='daggers',life=short?(remote?.055:.108):.163
-    for(const p of path)p.age+=dt
-    if(!path.length||o.frame!==path.at(-1).frame)path.push(edgePose(o,o.frame))
-    while(path.length && path[0].age>life)path.shift()
-    const ink=remote?violet:short?aqua:ice,pitch=camera.rotation.x
-    const co=cos(pitch),si=sin(pitch)
-    const sample=(a,b,u,turn)=>{
-      const theta=a.angle+turn*u,l=mix(a.length,b.length,u)
-      const vx=l*cos(theta),vy=l*sin(theta)
-      const gy=mix(a.gy,b.gy,u),height=max(.05,gy+vy)
-      const q=1-mix(a.age,b.age,u)/life
-      const w=(short?.27:.33)*(.08+.92*q)
-      // The keeper can overtake an arc in a single dash. Use the same
-      // pitched plane as the live sprite, behind it by two source pixels.
-      const floor=o.sprite.position.y
-      return {x:mix(a.gx,b.gx,u)+vx,y:floor+(height-floor)*co,z:o.z-.065+(height-floor)*si,
-        dx:vx*w,dy:vy*w*co,dz:vy*w*si,q}
+    const step=Math.floor(age*48)
+    if(stroke.pose!==o.tip||stroke.step!==step||stroke.finish!==finish){
+      stroke.pose=o.tip
+      stroke.step=step
+      stroke.finish=finish
+      stroke.sheet.draw(drawStroke,{o,finish,remote,heavy,short,progress:age/life})
     }
-    const strip=(a,b,k,l,c,alpha)=>{
-      const edge=(p,q)=>point(p.x-p.dx*q,p.y-p.dy*q,p.z-p.dz*q,c,alpha*p.q)
-      edge(a,k);edge(a,l);edge(b,l)
-      edge(a,k);edge(b,l);edge(b,k)
+    stroke.visible=true
+    stroke.scale.copy(o.sprite.scale)
+    stroke.quaternion.copy(o.sprite.quaternion)
+    stroke.position.copy(o.sprite.position)
+    stroke.material.opacity=intensity*(quiet?.26:remote?.79:.9)*(1-ease((age/life-.39)/.61))
+  }
+  function drawStroke({at,poly,line,dot},{o,finish,remote,heavy,short,progress}){
+    const {x,y,gripX:gx,gripY,fx,fy,offAngle,shoulderX:sx,shoulderY:sy}=o.tip
+    const gy=-gripY
+    const angle=Math.atan2(-y-gy,x-gx)
+    const spread=.38+.62*ease((progress+.08)/.41)
+    const split=ease((progress-.38)/.62)
+    const strength=(finish?1.23:1)*spread*(1-.62*split)
+    // Draw a pointed streak between two moving features. Leave narrow
+    // slots between the fastest lines so the underlying pose reads.
+    function streak(px,py,dx,dy,w,ink,edge){
+      at(px,py,Math.atan2(dy,dx))
+      const d=Math.hypot(dx,dy)
+      poly(ink,0,0,d*.31,-w*.54,d,-w*.26,d*.61,w*.39,d*.36,w*.52)
+      if(edge)line(edge,1,0,d*.67,0,w>6?2:1)
     }
-    for(let i=1;i<path.length;i++){
-      const a=path[i-1],b=path[i],turn=b.angle-a.angle
-      if(Math.abs(turn)>PI)continue
-      const steps=max(1,Math.ceil(Math.abs(turn)/.106))
-      let p=sample(a,b,0,turn)
-      for(let j=1;j<=steps;j++){
-        const q=sample(a,b,j/steps,turn)
-        strip(p,q,0,1,ink,quiet?.35:.74)
-        strip(p,q,0,.17,white,quiet?.46:.94)
-        if(!quiet && j%6!==0)strip(p,q,1.13,1.21,ink,.62)
-        p=q
+    const reach=short?32:heavy?49:Math.hypot(x-gx,-y-gy)+5
+    if(!finish&&!heavy&&!short&&o.attack===2){
+      // Thrust. Stretch the point into a lance with parallel slips of
+      // reflected steel above and below it.
+      const dx=cos(angle),dy=sin(angle)
+      const tip=reach+26*strength
+      for(let i=-2;i<=2;i++){
+        const u=tip-(i?12+Math.abs(i)*8:0)
+        const v=i*(6+6*split)
+        const len=(i?53+8*i:90)*spread
+        streak(gx+u*dx-v*dy,gy+u*dy+v*dx,-len*dx,-len*dy,(i?5:22)*strength,
+          i?'mid':'dark',i?'rim':'hot')
       }
+    }else{
+      // The leading edge stays locked to the painted weapon tip. Beyond
+      // the hand, three displaced blade impressions fan out into a hooked
+      // crescent. Follow the actual loaded angle where possible, extending
+      // short rotations for side-on strikes and rapid changes of hand.
+      function cut(cx,cy,theta,r,dir,off){
+        const loaded=finish?remote?-.89:.38:o.previousGrip??0
+        const rotation=dir*(theta-loaded)
+        const arc=spread*min(2.52,max(off?1.58:heavy?1.6:short?1.7:finish?2.1:1.87,rotation+.35))
+        const width=(heavy?23:off?8:short?12:17)*strength
+        const drift=(off?9:heavy?15:short?19:16)*spread
+        const tail=split*.42
+        // An upward cut skims the stones before it rises. Foreshorten the
+        // part of the curve moving toward the ground into the depth axis.
+        const floor=y=>y< -16?y:-1-15*exp(-(y+16)/15)
+        const pt=(u,d=0)=>{
+          const a=theta-dir*arc*u
+          const v=r+d+sin(PI*u)*(finish?16:short?8:11)*strength
+          return [cx+cos(a)*v-drift*u,floor(cy+sin(a)*v+u*(dir>0?-7:6))]
+        }
+        at()
+        function arcBand(ink,start,end,outer,inner){
+          const p=[]
+          for(let i=0;i<=18;i++){
+            const t=i/18,u=mix(start,end,t)
+            p.push(...pt(u,width*outer*(1-t*t)))
+          }
+          for(let i=17;i>=0;i--){
+            const t=i/18,u=mix(start,end,t)
+            // Two long tongues on the inside curve.
+            const tooth=i===9||i===14?.57:1
+            p.push(...pt(u,width*inner*(1-t*t)*tooth))
+          }
+          poly(ink,...p)
+        }
+        // Ghost blades sit inside the outer cut like animation multiples.
+        for(let i=3;i>0;i--){
+          const u=tail+i*.2*(1-tail),a=theta-dir*arc*u
+          const [tx,ty]=pt(u)
+          const dx=cos(a),dy=sin(a)
+          const delta=cx-drift*u-tx,fall=cy-ty
+          const len=1-i*.048
+          streak(tx,ty,delta*len,fall*len,(heavy?13:6)*strength,'dark','rim')
+          if(heavy){
+            at(tx-dx*8,ty-dy*8,a)
+            poly('mid',-6,-10,3,-9,5,-7,5,9,-5,9)
+            line('rim',3,-9,3,9,2)
+          }else if(!off){
+            at(tx+delta*len,ty+fall*len,a)
+            line('mid',0,-4,0,4)
+            line('rim',0,-3,0,1)
+          }
+        }
+        at()
+        arcBand('shade',tail,1.03,.57,-1.14)
+        arcBand('dark',tail,.99,.47,-.97)
+        arcBand('mid',tail,.94,.42,-.58)
+        arcBand('rim',tail,.90,.34,-.21)
+        arcBand('hot',tail,.79,.22,-.05)
+        arcBand('mid',tail+.13,1.07,.95,.78)
+        arcBand('rim',tail+.07,.74,-.88,-1.04)
+        for(let i=0;i<(off?4:9);i++){
+          const u=.08+i*.097+.07*split
+          const d=(i%3===0?-1:1)*(width+4+(i%4)*2+split*7)
+          line(i%2?'mid':'rim',...pt(u,d),...pt(u+.046,d+1),i%3?1:2)
+          dot('hot',...pt(u,d),2,1)
+        }
+      }
+      const dir=finish?remote?1:-1:heavy?1:short?o.strike%2?-1:1:o.attack===0||o.attack===4?1:-1
+      if(short)cut(fx,fy,offAngle-.26,30,-dir,true)
+      cut(gx,gy,angle,reach,dir,false)
     }
+    // Stretch the accelerating forearm and shoulder backwards off the
+    // blade. A pair of thin broken contours carries the coat with it.
+    const drag=strength*(short?58:47)
+    streak(gx,gy,-drag,sy-gy+6,10*strength,'dark','mid')
+    streak(sx+4,sy+2,-drag,2,4*strength,'mid','rim')
+    streak(sx-1,sy+10,-drag*.73,4,3*strength,'mid')
+    streak(sx-6,sy+15,-drag*.74,7,3*strength,'dark','mid')
+    streak(sx-8,sy+18,-drag*.47,3,2*strength,'rim')
   }
   function animateBell(){
     if(ending!=='rescue' || finishAge<.18) {
@@ -871,7 +973,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   // moving bell, knot or chain. Keep it behind the near keeper throughout.
   function hammerWave(o,age) {
     if(age>=.18||!o.tip||ending!=null)return
-    const tip=edgePose(o,o.frame)
+    const tip=edgePose(o)
     const pitch=camera.rotation.x,h=hart?.tip?.chime
     if(!flight&&!h)return
     const tx=flight?.knot.x??hart.x+h.x*hart.r/PPM
@@ -898,7 +1000,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const sign=e.direction
     const windup=e.attack===2?.065:.052
     if(!e.connected) {
-      const tip=edgePose(actor,actor.frame)
+      const tip=edgePose(actor)
       const tx=foe.x-(dredger?1.22:windray?.79:.92)
       const head=foe.sprite.position.y+(dredger?1.65:windray?1.38:1.32)
       const separation=Math.hypot(tip.x-tx,(tip.y-head)*.68)
@@ -961,7 +1063,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       heelWake(e,actor,age)
       if(!e.contact){
         const ax=actor.x,ay=actor.sprite.position.y
-        const tip=actor.tip&&edgePose(actor,actor.frame)
+        const tip=actor.tip&&edgePose(actor)
         const gap=e.chord?.12*sin(e.phase):0
         e.contact=e.evade?{x:ax-.3,y:.09,z:actor.z+.16}:
           e.miss?{x:ax+.3,y:ay+.84,z:actor.z+.15}:
@@ -974,14 +1076,14 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const {phase}=e
       if((e.remote||e.weapon==='daggers')&&e.weapon!=='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
         // Follow a quick step until the far hand reaches extension.
-        if(age<.09)Object.assign(e.contact,edgePose(actor,actor.frame))
+        if(age<.09)Object.assign(e.contact,edgePose(actor))
         x=e.contact.x;y=e.contact.y;z=e.contact.z
       }
       if(e.weapon==='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
         // Weight carries the head through impact. Keep the short shock ring
         // attached until the shaft recoils, then let it expand on its own.
         if(e.remote&&!e.chord)hammerWave(actor,age)
-        if(age<.095)Object.assign(e.contact,edgePose(actor,actor.frame))
+        if(age<.095)Object.assign(e.contact,edgePose(actor))
         x=e.contact.x;y=e.contact.y;z=e.contact.z
       }
       const fade=(1-ease(age/(e.weapon==='daggers'?.155:.23)))*(e.replaced?.15:1)
@@ -1119,7 +1221,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       o.flightTime=o.apex=0
       o.duck=o.sweep=false
       o.held.clear()
-      o.ribbon.length=0
+      o.previousGrip=null
+      if(o.stroke)o.stroke.visible=false
       o.attack=undefined
       o.defense=o.miss=o.dodge=false
       o.elapsed=10

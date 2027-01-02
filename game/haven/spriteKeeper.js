@@ -406,5 +406,5 @@ export function drawKeeper(brush,pose) {
   sleeve(brush,shoulderX,shoulderY,tilt*.65+spin*.08-roll*.2)
   const u=knives?30:heavy?35:reach-3,v=knives?-8:0
   return {x:gripX+depth*(u*cos(angle)-v*sin(angle)),y:-gripY-depth*(u*sin(angle)+v*cos(angle)),
-    gripX,gripY:-gripY}
+    gripX,gripY:-gripY,shoulderX,shoulderY,fx,fy,offAngle}
 }
