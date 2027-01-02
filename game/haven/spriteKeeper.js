@@ -132,9 +132,12 @@ function blade({at,poly:p,line:l,dot:d},x,y,angle,reach) {
   p('steel',4,-2,tip-8,-2,tip,0,6,1)
   l('glow',5,-2,tip-9,-2)
   l('shine',tip-9,-2,tip,0)
-  l('ink',-9,0,5,0,5)
-  l('boot',-8,0,3,0,3)
-  l('steel',-8,-1,-8,1,2)
+  // Turn the pommel out of the picture plane as the blade dips past
+  // the knee. It passes on the far side of the chin in a deep lunge.
+  const handle=8-round(3*ease(angle/.45))
+  l('ink',-handle,0,5,0,5)
+  l('boot',1-handle,0,3,0,3)
+  l('steel',-handle,-1,-handle,1,2)
   p('ink',3,-8,7,-7,6,-2,6,3,7,7,3,8,2,4,2,-4)
   l('pewter',4,-6,4,6,2)
   l('steel',3,-6,3,5)
@@ -144,11 +147,12 @@ function blade({at,poly:p,line:l,dot:d},x,y,angle,reach) {
 function hammer({at,poly:p,line:l,dot:d},x,y,angle){
   at(x,y,angle)
   // Rectangular, bevelled iron head. The polished faces catch the swing.
-  l('ink',-14,0,38,0,6)
-  l('bark',-13,0,37,0,4)
-  l('leather',-12,-1,34,-1,2)
-  l('seam',-11,-1,34,-1)
-  l('steel',-13,-2,-13,2,2)
+  const handle=14-round(4*ease(angle/.22))
+  l('ink',-handle,0,38,0,6)
+  l('bark',1-handle,0,37,0,4)
+  l('leather',2-handle,-1,34,-1,2)
+  l('seam',3-handle,-1,34,-1)
+  l('steel',1-handle,-2,1-handle,2,2)
   p('ink',24,-17,27,-20,44,-20,47,-17,47,-10,44,-8,44,8,47,10,47,17,44,20,27,20,24,17,24,10,27,8,27,-8,24,-10)
   p('black',28,-13,43,-13,43,14,28,14)
   p('pewter',28,-10,43,-10,43,2,28,6)
