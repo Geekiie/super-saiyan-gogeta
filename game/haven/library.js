@@ -249,7 +249,7 @@ function parseChart(buffer) {
   }
   const text = key => meta.get(key)?.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,160)
   return {audio,chart:{
-    version:1, local:true, keys, notes, finalImpact, duration, timingPoints, tempoMap,
+    version:1, local:true, keys, notes, finalImpact, mapEnd:finalImpact, duration, timingPoints, tempoMap,
     beatmapId:ref('BeatmapID'), beatmapSetId:ref('BeatmapSetID'),
     phrases:practiceSections(notes,tempoMap,finalImpact),
     bpm:tempo?.bpm, beatMs:tempo?.beatLength, offset:tempo?.time ?? 0,

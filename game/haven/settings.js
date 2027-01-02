@@ -11,7 +11,7 @@ export function defaults() {
     layoutVersion:5,approach:1160, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.75,
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
     visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58, noteGuide:.5,
-    colorblind:false, reduceMotion:false, reduceFlashes:false,
+    colorblind:false, reduceMotion:false, reduceFlashes:false, mapSpeed:true,
     personalFx:1, partyFx:1, enemyFx:1, cameraShake:1, cameraMotion:1, backgroundFx:1,
   }
 }
@@ -139,7 +139,7 @@ function toggle(key,label) {
 const pageNames = ['Keys','Highway','Timing','Sound & access','Combat']
 const resetFields = [
   ['bindings'],
-  ['approach','hitPosition','laneWidth','noteSize','highwayPosition','noteShape','offenseColor','defenseColor'],
+  ['approach','hitPosition','laneWidth','noteSize','highwayPosition','noteShape','offenseColor','defenseColor','mapSpeed'],
   ['audioOffset','visualOffset','inputOffset'],
   ['music','effects','noteGuide','colorblind','reduceMotion','reduceFlashes'],
   combatFields,
@@ -182,6 +182,8 @@ const template = `
           <label>Guard <input type="color" id="defenseColor" data-setting></label>
         </div>
         <small class="color-hint" role="status"></small>
+        ${toggle('mapSpeed','Follow osu!mania scroll changes')}
+        <small>Turn off for constant speed. Hit times stay the same.</small>
       </section>
       <section role="tabpanel" aria-labelledby="tab2" id="page2" hidden>
         <div class="timing">

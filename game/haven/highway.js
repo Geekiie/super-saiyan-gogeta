@@ -865,6 +865,85 @@ function guardRows(notes) {
 const ease=x=>(x=clamp(x,0,1),x*x*(3-2*x))
 const normal=ms=>ms
 
+// osu!mania scales scroll relative to the tempo heard for the largest
+// total duration. Include the lead-in and group near-identical tempos
+// at microsecond precision. Practice extracts keep the full song's scale.
+// https://github.com/ppy/osu/blob/master/osu.Game/Beatmaps/Beatmap.cs
+function commonBeat(points,end) {
+  const durations=new Map()
+  let start=0,beat,min=Infinity,max=0
+  function add(until) {
+    if(beat!=null)durations.set(beat,(durations.get(beat)??0)+Math.max(0,until-start))
+  }
+  for(const p of points) {
+    if(p.time>end)break
+    if(p.inherited)continue
+    if(beat!=null) {
+      add(p.time)
+      start=Math.max(0,p.time)
+    }
+    beat=Math.round(p.beatLength*1000)/1000
+    min=Math.min(min,p.beatLength)
+    max=Math.max(max,p.beatLength)
+  }
+  add(end)
+  let longest=-1,base=500
+  for(const [value,duration] of durations)
+    if(duration>longest){longest=duration;base=value}
+  return durations.size?clamp(base,min,max):base
+}
+
+// Integrate each segment once. All heads, tails and beat lines use the
+// same coordinate, including notes that cross several speed changes.
+// https://github.com/ppy/osu/blob/master/osu.Game/Rulesets/Timing/MultiplierControlPoint.cs
+const uniform={at:normal,timeAt:normal}
+export function mapScroll(chart,enabled=true) {
+  const points=chart.timingPoints
+  if(!chart.local||enabled===false||!points?.length)return uniform
+  const end=chart.mapEnd??chart.finalImpact??chart.duration
+  const base=commonBeat(points,end)
+  const segments=[]
+  let beat=base,position=0
+  for(let i=0;i<points.length;) {
+    const time=points[i].time
+    if(time>end)break
+    // A tempo point resets SV to 1. An inherited point at the same
+    // instant overrides that reset regardless of their order in the file.
+    let tempo,sv=1
+    do {
+      const point=points[i++]
+      if(point.inherited)sv=point.velocity
+      else tempo??=point.beatLength
+    } while(points[i]?.time===time)
+    beat=tempo??beat
+    const speed=clamp(base/beat*sv,.01,1000)
+    const prev=segments.at(-1)
+    if(prev?.speed===speed)continue
+    if(prev)position+=(time-prev.time)*prev.speed
+    segments.push({time,position,speed})
+  }
+  if(!segments.length||segments.length===1&&segments[0].speed===1)return uniform
+  function find(value,key) {
+    let lo=0,hi=segments.length
+    while(lo+1<hi) {
+      const mid=(lo+hi)>>>1
+      if(segments[mid][key]<=value)lo=mid
+      else hi=mid
+    }
+    return segments[lo]
+  }
+  return {
+    at(ms) {
+      const s=find(ms,'time')
+      return s.position+(ms-s.time)*s.speed
+    },
+    timeAt(pos) {
+      const s=find(pos,'position')
+      return s.time+(pos-s.position)/s.speed
+    }
+  }
+}
+
 // Return distance in ordinary song milliseconds, measured from the line.
 // Never move the judgement line or change the timestamps given to the judge.
 export function createScroll(notes) {
@@ -931,6 +1010,7 @@ export function createHighway(ctx,parent) {
   parent.appendChild(canvas)
   const g = canvas.getContext('2d')
   let box, layoutID, notes, chartSize, columns, scroll, gap, source, cold, previousTime = -Infinity
+  let score,speed
   const preview = !!ctx?.preview
   const events = [], bursts = [], queued = []
   const visible = []
@@ -966,6 +1046,10 @@ export function createHighway(ctx,parent) {
       gap = closestGap(notes)
       reset()
     }
+    if(score!==chart) {
+      score=chart
+      speed=mapScroll(chart)
+    }
     if(source!==judge){
       source=judge
       cold=!!(judge?.artsAt?.(0).mask&2)
@@ -998,11 +1082,13 @@ export function createHighway(ctx,parent) {
     const approach=Math.max(1,settings.approach ?? defaultApproach)
     const velocity = (lineY-top)/approach
     const distance=scroll(judge,time,approach,view.artTime)
-    const yAt = ms => lineY-distance(ms-time)*velocity
+    const map=settings.mapSpeed===false?uniform:speed
+    const origin=map.at(time)
+    const yAt = ms => lineY-distance(map.at(ms)-origin)*velocity
     const extent=(lineY-top+noteH)/velocity
     // Invert once for the visible interval. Even Cold Fingers preserves
     // at least three quarters of every gap between consecutive targets.
-    let cutoff=time+extent
+    let reach=extent
     if(distance!==normal){
       let a=0,b=extent/.75
       for(let i=0;i<18;i++){
@@ -1010,8 +1096,9 @@ export function createHighway(ctx,parent) {
         if(distance(mid)<extent)a=mid
         else b=mid
       }
-      cutoff=time+b
+      reach=b
     }
+    const cutoff=map.timeAt(origin+reach)
     let next, first = Infinity, change
     visible.length = 0
     for (const indices of columns) {
@@ -1048,7 +1135,7 @@ export function createHighway(ctx,parent) {
       const {n,guard,held} = visible[j]
       const x = edge+(n.lane+.5)*lane
       const y = held ? lineY : yAt(n.time)
-      const end = yAt(n.end)
+      const end = n.end==null ? y : yAt(n.end)
       if (n.end>n.time) hold(g,box,x,end,y,colors[+guard],held)
       if (held && end<lineY-noteH*.43) {
         const cap = Math.min(noteH*.23,lane*.14)
@@ -1073,7 +1160,7 @@ export function createHighway(ctx,parent) {
   function dispose() {
     reset()
     visible.length = queued.length = 0
-    notes = columns = scroll = box = source = layoutID = undefined
+    score = speed = notes = columns = scroll = box = source = layoutID = undefined
     canvas.remove()
     canvas.width = canvas.height = 0
   }
