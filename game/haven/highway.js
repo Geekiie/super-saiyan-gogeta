@@ -2,7 +2,6 @@
 // hit testing lives here. Both replays and previews use this same renderer.
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const defaultApproach = 1160
-const serif = 'Georgia, "Times New Roman", serif'
 const sans = 'Barlow, Arial, sans-serif'
 const labels = {
   Space:'Spc', Semicolon:';', Quote:"'", Comma:',', Period:'.', Slash:'/',
@@ -74,47 +73,95 @@ function layer(w, h, scale, paint) {
   return canvas
 }
 
-// A wind rose etched into the glass. Kept entirely below the note artwork.
-function rose(g, x, y, radius) {
-  g.save()
-  g.translate(x,y)
-  g.scale(radius,radius)
-  g.globalAlpha = .12
-  const ink = '#98abd0'
-  for (const r of [.45,.8,.84]) {
-    g.beginPath()
-    g.arc(0,0,r,0,2*Math.PI)
-    g.strokeStyle = ink
-    g.lineWidth = .006
-    g.stroke()
+// A miniature of the causeway on the back of the glass. Draw the ink once,
+// in whole texels. Keep its value range well below even a dim custom note.
+function crossing(g,box) {
+  const {w,edge,hit,top}=box
+  const width=w-edge*2,height=hit-top
+  const W=192,H=Math.max(72,Math.round(height*W/width))
+  const paper=document.createElement('canvas')
+  paper.width=W
+  paper.height=H
+  const p=paper.getContext('2d')
+  const tide=Math.floor(H*.68),moonX=127,moonY=Math.round(tide*.44)
+  let seed=1469
+  const roll=n=>Math.floor((seed=seed*16807%2147483647)/2147483647*n)
+  rect(p,wash(p,0,0,0,tide,'#080f20','#12233c','#253856','#51455b'),0,0,W,tide)
+  const aura=p.createRadialGradient(moonX,moonY,0,moonX,moonY,62)
+  aura.addColorStop(0,'#82e1ff30')
+  aura.addColorStop(1,'#82e1ff00')
+  rect(p,aura,0,0,W,tide)
+  for(let i=0;i<76;i++)rect(p,'#9bc6df48',roll(W),roll(tide),1,1)
+  const r=Math.min(Math.floor(tide*.19),17)
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
+    if(x*x+y*y>r*r || (x-.39*r)**2+(y+.26*r)**2<=r*r)continue
+    rect(p,'#98c9dc66',moonX+x,moonY+y,1,1)
   }
-  for (let i=0; i<8; i++) {
-    line(g, ink,[0,-.19, -.12,-.29, 0,-.88, .12,-.29, 0,-.19], .007)
-    diamond(g,ink,0,-.97,.012,.06)
-    for (let j=0; j<6; j++) {
-      if (j) line(g,ink,[0,-.8,0,j===3?-.73:-.77],.007)
-      g.rotate(Math.PI/24)
+  for(let i=0;i<36;i++){
+    const x=roll(W),y=moonY+roll(34)-6
+    rect(p,'#bcb2db13',x,y,roll(28)+3,1)
+    rect(p,'#cedbea0c',x-5,y+1,roll(40)+3,1)
+  }
+  // Distant hills, terraced roofs and bell towers. Hand-shaped silhouettes
+  // keep the highest spires at the margins, clear of the central columns.
+  for(let x=0;x<W;x++){
+    const crest=Math.round((21+8*Math.sin(x*.07)+5*Math.cos(x*.19)+roll(4))*Math.min(1,H/180))
+    rect(p,'#212d46',x,tide-crest,1,crest)
+  }
+  for(const side of [0,1]){
+    p.save()
+    if(side){p.translate(W,0);p.scale(-1,1)}
+    for(let x=-6;x<(side?46:63);x+=9){
+      const roof=tide-14-Math.round((60-x)*.26)-roll(21)
+      rect(p,'#122239',x,roof,11,tide-roof)
+      for(let i=0;i<6;i++)rect(p,'#122239',x+i,roof-1-i,11-i*2,1)
+      if(roll(2))rect(p,'#bd94698c',x+4,roof+4,1,2)
     }
+    const x=side?17:22,roof=tide-(side?55:74)
+    rect(p,'#0b182e',x,roof,12,tide-roof)
+    rect(p,'#0b182e',x-2,roof,16,2)
+    rect(p,'#0b182e',x-1,roof+10,14,2)
+    for(let i=0;i<8;i++)rect(p,'#0b182e',x-2+i,roof-2*i,16-2*i,2)
+    rect(p,'#0b182e',x+5,roof-21,1,8)
+    for(let i=0;i<3;i++)rect(p,'#8b796c',x+1+4*i,roof+4,2,5)
+    p.restore()
   }
+  for(let x=0;x<W;x++){
+    const d=x%38-19
+    const arch=Math.round(Math.sqrt(Math.max(0,17*17-d*d)))
+    rect(p,'#0b1528',x,tide-23,1,23-arch)
+    if(x%5===0)rect(p,'#0b1528',x,tide-25,1,2)
+  }
+  rect(p,'#101931',0,tide-26,W,1)
+  rect(p,wash(p,0,tide,0,H,'#30425c','#172a43','#0b1426'),0,tide,W,H-tide)
+  for(let i=0;i<380;i++){
+    const x=roll(W),y=tide+roll(H-tide)
+    rect(p,Math.abs(x-moonX)<13?'#7cb8ca38':'#050f234f',x,y,roll(9)+1,1)
+  }
+  g.save()
+  g.globalAlpha=.48
+  g.imageSmoothingEnabled=false
+  g.drawImage(paper,edge,top,width,height)
   g.restore()
 }
 
 function backdrop(g, box) {
   const {w,h,u,edge,lanes,lane,top,hit,keyH,footer} = box
   const mid = w / 2
-  rect(g, wash(g,0,0,0,h,'#070d1cf9','#0d162ae5','#081126f0','#070e1dfd'), 0,0,w,h)
-  rose(g,mid,top+(hit-top)*.40,Math.min(w*.35,(hit-top)*.32))
+  rect(g, wash(g,0,0,0,h,'#101e30fe','#040b19f8','#071324fa','#091324fd'), 0,0,w,h)
+  crossing(g,box)
   for (let i=0; i<lanes; i++) {
     const x = edge + i * lane
-    if (Math.min(i,lanes-1-i)%2) rect(g,'#6074a217',x,top,lane,hit-top)
+    if (Math.min(i,lanes-1-i)%2) rect(g,'#749ec611',x,top,lane,hit-top)
+    rect(g,wash(g,x,0,x+lane,0,'#03081954','#03081900','#03081900','#03081954'),x,top,lane,hit-top)
     if (i) {
       const center = 2*i === lanes
-      line(g,center?'#bbc6e14f':'#bbc6e132',[x,top,x,hit+keyH],center?1.25:1)
+      line(g,center?'#c0e1fe59':'#acc7e13f',[x,top,x,hit+keyH],center?1.25:1)
     }
   }
   rect(g,wash(g,0,top,0,top+40*u,'#070c19cf','#070c1900'),edge,top,w-2*edge,40*u)
   rect(g,wash(g,0,hit-100*u,0,hit,'#2c639100','#29689631'),edge,hit-100*u,w-2*edge,100*u)
-  rect(g,'#071121ed',edge,hit,w-edge*2,h-hit)
+  rect(g,wash(g,0,hit,0,h,'#15273c','#0c1523','#070d1b'),edge,hit,w-edge*2,h-hit)
   const rail = wash(g,0,0,0,h,'#f6d795','#785939','#c89959','#7f684a','#efc482')
   line(g,'#97774e',[0,.5,w,.5])
   line(g,'#c9904759',[edge,top-.5,w-edge,top-.5])
@@ -133,9 +180,9 @@ function backdrop(g, box) {
     g.save()
     g.translate(side===1?0:w,0)
     g.scale(side,1)
-    rect(g,'#060b14eb',0,0,edge,h)
-    rect(g,rail,2*u,0,1.4*u,h)
-    rect(g,'#b3915e91',edge-1,0,1,h)
+    rect(g,'#081121f5',0,0,edge,h)
+    rect(g,rail,u,0,1.2*u,h)
+    rect(g,'#b3915e69',edge-1,0,1,h)
     for (const y of [top,hit]) {
       diamond(g,'#d7b47b',edge*.55,y,edge*.44,12*u)
       diamond(g,'#12223d',edge*.55,y,edge*.22,7*u)
@@ -507,11 +554,14 @@ function stampAt(g,box,canvas,x,y) {
 function crown(g, box, next, change, combo) {
   const {w,u,edge,top,colors} = box
   const y = top*.52
-  const x = edge+21*u
-  const right = w-edge-16*u
+  const x = edge+22*u
+  const right = w-edge-13*u
+  const ink=colors[+next]
+  rect(g,wash(g,edge,0,w*.46,0,ink+'18',ink+'00'),edge,0,w*.43,top)
+  line(g,wash(g,edge,0,w*.45,0,ink,ink+'00'),[edge,top-1,w*.45,top-1],1.4*u)
   stampAt(g,box,box.signs[+next],x,y)
-  text(g,next?'Guard':'Strike',x+19*u,y+1*u,21*u,colors[+next],serif,72*u,'left')
-  const split = right - 121*u
+  text(g,next?'GUARD':'STRIKE',x+18*u,y+u,17*u,ink,sans,70*u,'left')
+  const split = right - 113*u
   if (change != null) {
     const center = (x+84*u+split)/2
     line(g,'#c4ad82',[center-22*u,y,center-2*u,y],1.2*u)
@@ -520,8 +570,8 @@ function crown(g, box, next, change, combo) {
   }
   line(g,'#cfb37965',[split,y-11*u,split,y+11*u])
   diamond(g,'#cdb284',split,y,2.5*u)
-  text(g, String(combo),right-61*u,y+u,29*u,'#fff1d0',serif,54*u,'right')
-  text(g, 'COMBO',right,y+u,14*u,'#d9be8c',sans,53*u,'right')
+  text(g, String(combo),right-54*u,y+u,27*u,'#fff1d0',sans,51*u,'right')
+  text(g, 'COMBO',right,y+u,13*u,'#d9be8c',sans,48*u,'right')
 }
 
 function dimensions(width, height, dpr, lanes, preview, settings, gap) {
@@ -543,7 +593,7 @@ function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   const limit=Number.isFinite(gap)?Math.max(7/dpr,.75*velocity*gap-2/dpr):Infinity
   const noteH = Math.min(limit,lane * (shape==='circle' ? .95 : 1.18),
     u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? .8,.6,1.5))
-  const noteW = Math.max(1,lane - Math.min(lane*.06,4*u))
+  const noteW = Math.max(1,lane - Math.min(lane*.09,7*u))
   const colors = settings.colorblind ? ['#61dcff','#ffbf45'] :
     [swatch(settings.offenseColor,'#51ceff'),swatch(settings.defenseColor,'#ff766c')]
   const box = {w,h,u,left,origin,edge,lanes,lane,top,hit,keyH,footer,noteW,noteH,colors}
@@ -551,6 +601,12 @@ function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   box.sx=box.base.width/w
   box.sy=box.base.height/h
   box.jewels=colors.map((ink,i)=>pixels(noteSprite(shape,!!i,Math.floor(noteW*box.sx),Math.floor(noteH*box.sy)),notePalette(ink)))
+  box.halos=colors.map(ink=>{
+    const glow=box.base.getContext('2d').createRadialGradient(0,0,0,0,0,1)
+    glow.addColorStop(0,ink+'70')
+    glow.addColorStop(1,ink+'00')
+    return glow
+  })
   box.signs=colors.map((ink,i)=>emblem(!!i,22*u*dpr,ink))
   box.ahead=colors.map((ink,i)=>emblem(!!i,17*u*dpr,ink))
   return box
@@ -572,15 +628,17 @@ function keys(g,box,bindings,pressed,bursts,now,settings) {
       g.globalAlpha = 1
     }
     const a = lane*.46, b = keyH*.34
-    const y = hit+keyH*.53, cut = Math.min(6*u,a*.22)
+    const y = hit+keyH*.51+(down&&!settings.reduceMotion?keyH*.055:0), cut = Math.min(4*u,a*.2)
     const face = [x-a,y-b+cut, x-a+cut,y-b, x+a-cut,y-b, x+a,y-b+cut,
       x+a,y+b-cut, x+a-cut,y+b, x-a+cut,y+b, x-a,y+b-cut, x-a,y-b+cut]
-    fill(g,down ? ink+'55' : wash(g,0,y-b,0,y+b,'#243552','#111d34'),face)
-    line(g,down?ink:'#70819a99',face,down?1.6*u:1)
-    line(g,down?'#ffffff':'#dfbe8299',[x-a+cut,y-b,x+a-cut,y-b])
+    fill(g,down ? wash(g,0,y-b,0,y+b,ink+'b7',ink+'33') :
+      wash(g,0,y-b,0,y+b,'#314258','#1d2c42','#132137'),face)
+    line(g,down?ink:'#8ba5be78',face,down?1.6*u:1)
+    line(g,down?'#ffffff':'#dfbe82b0',[x-a+cut,y-b,x+a-cut,y-b])
+    if(!down)line(g,'#030b17bc',[x-a+cut,y+b+2*u,x+a-cut,y+b+2*u],3*u)
     const binding = bindings?.[i] ?? ['D','F','J','K'][i] ?? String(i+1)
     const label = labels[binding] ?? binding.replace(/^(Key|Digit)/,'').replace('Numpad','N')
-    text(g,label,x,y+u,Math.min(23*u,b*1.45),down?'#fff':'#ffedcb',serif,a*1.65)
+    text(g,label,x,y+u,Math.min(20*u,b*1.33),down?'#fff':'#fff1d8',sans,a*1.65)
   }
   rect(g,'#0b1224',edge,hit-4*u,w-2*edge,8*u)
   rect(g,'#af8450',edge,hit-2.5*u,w-2*edge,5*u)
@@ -598,7 +656,7 @@ function hitFX(g, box, bursts, now, settings) {
   for (let i=0; i<bursts.length; i++) {
     const event = bursts[i]
     if (!event) continue
-    const age = (now-event.time)/320
+    const age = (now-event.time)/280
     if (age<0 || age>1) continue
     const x = edge+(i+.5)*lane
     const ink = event.grade==='miss' ? '#ff755e' : colors[+!!event.defense]
@@ -606,10 +664,21 @@ function hitFX(g, box, bursts, now, settings) {
     rect(g,ink,x-lane*.5,hit-4*u,lane,8*u)
     rect(g,'white',x-lane*.5,hit-u,lane,2*u)
     if (!settings.reduceMotion && event.grade!=='miss') {
-      for (let k=0; k<7; k++) {
-        const dx = (k-3)*lane*.13
-        const rise = (44+Math.sin(k*9+1)*20)*(2*age-age*age)
-        diamond(g,k%2?ink:'#fff6c8',x+dx,hit-rise*u,2.6*u,(5-age*3)*u)
+      const fly=age*(2-age), radius=lane*(.14+.31*fly)
+      // A shield opens outwards. A sword sends a fan of small sparks up
+      // the lane. The incoming head always draws last, in front of both.
+      if(event.defense || event.phase==='release'){
+        const arc=14*u+26*u*fly
+        line(g,ink,[x-radius,hit,x-radius*.75,hit-arc*.64,x,hit-arc,x+radius*.75,hit-arc*.64,x+radius,hit],2*u)
+        diamond(g,'#fffadb',x,hit-arc,3*u,5*u)
+      }
+      for (let k=0; k<9; k++) {
+        const dx = (k-4)*lane*.11
+        const lift = u*(44+Math.sin(k*9+1)*22+(event.grade==='perfect'?16:0))
+        const tail = Math.max(0,fly-.19*(1-age))
+        const tone=k%2?ink:'#fff6c8'
+        line(g,tone,[x+dx*tail,hit-lift*tail,x+dx*fly,hit-lift*fly],u*(2-age))
+        diamond(g,tone,x+dx*fly,hit-lift*fly,(2.1-age)*u,(4-age*3)*u)
       }
       diamond(g,ink,x,hit,lane*.49*(1-age),10*u*(1-age))
       diamond(g,'#fffdea',x,hit,lane*.39*(1-age),6*u*(1-age))
@@ -624,12 +693,21 @@ function hold(g,box,x,y1,y2,ink,held) {
   // Clip the long body geometrically even across multi-minute practice holds.
   const y = Math.max(top,y1)
   if (y2>y) {
-    const side = ink + (held?'bc':'75')
-    rect(g,wash(g,x-half,0,x+half,0,side,ink+'38',side),x-half,y,half*2,y2-y)
+    const side = ink + (held?'d6':'93')
+    const mid = ink + (held?'85':'3c')
+    rect(g,wash(g,x-half,0,x+half,0,side,mid,ink+'25',mid,side),x-half,y,half*2,y2-y)
     for (const direction of [-1,1]) {
       const rim = x+direction*half
       line(g,ink,[rim,y,rim,y2],u*1.75)
       line(g,ink+'99',[rim-direction*4*u,y,rim-direction*4*u,y2],u)
+    }
+    const d=Math.min(6*u,half*.34)
+    if (y2-y>d*6) {
+      const midway=y2-d*4
+      for(let i=0;i<2;i++){
+        const at=midway-i*d
+        line(g,held?'#ffffffc0':ink+'bc',[x-d,at,x,at+d*.6,x+d,at],1.6*u)
+      }
     }
   }
   if (y1+noteH<top) return
@@ -676,7 +754,7 @@ function beats(g,box,points,time,end,yAt) {
   }
 }
 
-function feedback(g,box,events,time) {
+function feedback(g,box,events,time,settings) {
   const {w,u,hit,keyH,footer:area} = box
   const compact = area < 75*u
   const mid = compact ? w*.26 : w/2
@@ -701,7 +779,8 @@ function feedback(g,box,events,time) {
     const delta = Math.round(event.delta)
     const timed = event.grade!=='miss' && Number.isFinite(delta)
     const wide = timed && !compact
-    text(g,label,mid-(wide?29*u:0),y+u,size,ink,serif,w*.43)
+    const pulse = settings.reduceMotion?0:Math.max(0,1-(time-event.time)/140)
+    text(g,label,mid-(wide?29*u:0),y+u,size*(1+.1*pulse*pulse),ink,sans,w*.43)
     if (wide) {
       text(g,(delta>0?'+':'')+delta+' ms',mid+73*u,y+u,14*u,'#ddd7c8',sans,55*u)
     }
@@ -715,9 +794,9 @@ function feedback(g,box,events,time) {
   }
   const cx = compact?w*.73:w/2, cy = compact?y:hit+keyH+area*.72
   const a = Math.min(w*(compact ? .19 : .26),123*u)
-  rect(g,'#864d55',cx-a,cy-2*u,a*2,4*u)
-  rect(g,'#548dad',cx-a*.5,cy-2*u,a,4*u)
-  rect(g,'#daba7d',cx-a*.22,cy-2*u,a*.44,4*u)
+  rect(g,'#90585c',cx-a,cy-1.5*u,a*2,3*u)
+  rect(g,'#73b2d5',cx-a*.5,cy-1.5*u,a,3*u)
+  rect(g,'#f2d092',cx-a*.22,cy-1.5*u,a*.44,3*u)
   line(g,'#ffefca',[cx,cy-6*u,cx,cy+6*u],1.5*u)
   if (!compact) {
     text(g,'EARLY',cx-a-10*u,cy+u,12*u,'#b1bbca',sans,44*u,'right')
@@ -965,11 +1044,20 @@ export function createHighway(ctx,parent) {
         diamond(g,colors[+guard],x,lineY,lane*.48,cap)
         diamond(g,'#feffed',x,lineY,lane*.32,cap*.65)
       } else if (!held) {
-        stampAt(g,box,box.jewels[+guard],x,y)
+        const gem=box.jewels[+guard],half=gem.width/(2*box.sx),rise=gem.height/box.sy
+        // A dim wash underneath each note separates the cut glass from
+        // the field while keeping every source pixel completely opaque.
+        const washH=Math.min(1.26*rise,lane*.52)
+        g.save()
+        g.translate(x,y)
+        g.scale(half*1.24,washH)
+        rect(g,box.halos[+guard],-1,-1,2,2)
+        g.restore()
+        stampAt(g,box,gem,x,y)
       }
     }
     g.restore()
-    feedback(g,box,events,time)
+    feedback(g,box,events,time,settings)
   }
   function dispose() {
     reset()

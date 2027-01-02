@@ -25,8 +25,8 @@ const cases=[
   ['portrait',414,800,7,{},2],['preview',240,435,7,{},1,true],
   ['mini',320,568,7,{noteShape:'circle',laneWidth:.7,noteSize:.6}],
   ['miniGem',375,667,7,{laneWidth:.7,noteSize:.6}],['desk',1280,720,4],
-  ['laptop',1366,768,4],['dusk',1920,1080,4]
-  ,['slow',1440,900,4,{approach:2220}],['quick',1440,900,4,{approach:800}]
+  ['laptop',1366,768,4],['dusk',1920,1080,4],
+  ['slow',1440,900,4,{approach:2220}],['quick',1440,900,4,{approach:800}]
 ]
 try {
   const measurements=[]
@@ -104,6 +104,13 @@ try {
       if(original.every((c,i)=>lit[i]===c))throw Error('Missing hit cue')
       marks.length=0
       highway.draw({...view,time:0})
+      window.attack=()=>{
+        const hit={...view,time:1050,pressed:new Set([0]),judge:{stats:{combo:173},status:i=>notes[i].time===930?'held':notes[i].time<1050?'hit':'pending'}}
+        highway.draw({...hit,time:980})
+        highway.hit({lane:0,time:980,grade:'perfect',delta:-3,defense:true,phase:'head'})
+        highway.draw({...hit,time:980})
+        highway.draw(hit)
+      }
       window.release=()=>{highway.dispose();return !document.querySelector('canvas')}
       const rect=canvas.getBoundingClientRect()
       const visible=notes.filter(({time})=>time<=approach).length
@@ -124,6 +131,10 @@ try {
       assert.ok(Math.abs(y-target)<=.51,`${id} time ${time} expected ${target}, got ${y}`)
     }
     await p.locator('canvas').screenshot({path:dir+'/'+id+'.png'})
+    if(['dawn','duet','small','preview'].includes(id)){
+      await p.evaluate(()=>window.attack())
+      await p.locator('canvas').screenshot({path:dir+'/'+id+'-hit.png'})
+    }
     assert.ok(await p.evaluate(()=>window.release()))
     measurements.push({id,...report})
     await p.close()
