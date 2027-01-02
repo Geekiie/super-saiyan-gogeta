@@ -504,13 +504,21 @@ function wings(stamp,field,w) {
     return left+mid.repeat(w%2)+[...left].reverse().join('')
   })
 }
-export function noteSprite(shape,guard,width,height) {
+export function noteSprite(shape,guard,width,height,faceHeight=height) {
   const field=shape==='bar'?'bar':shape==='circle'?'circle':guard?'cup':'blade'
   const circle=field==='circle'
-  const target=Math.round(height*(circle?.76:shape==='bar'?.6:.74))
+  const target=Math.round(faceHeight*(circle?.76:shape==='bar'?.6:.74))
   const {stamp,scale}=fit(target,Math.min(width,height),field)
   const w=circle?stamp.circle[0].length:Math.max(stamp.blade.length,Math.floor(width/scale))
   const rows=circle?stamp.circle.slice():wings(stamp,field,w)
+  // Extend the bright and shadow facets before inking the glyph. Keep the
+  // original width and square pixels even between integer sprite scales.
+  if(!circle && faceHeight<height) {
+    const middle=rows.length>>1
+    const extra=Math.min(Math.round(rows.length*.3),Math.floor(height/scale)-rows.length)
+    const upper=rows[middle],lower=rows[middle+1]
+    for(let i=0;i<extra;i++)rows.splice(middle+1,0,i<extra/2?lower:upper)
+  }
   const glyph=guard?stamp.shield:stamp.sword
   const x=Math.floor((w-glyph.length)/2),y=Math.floor((rows.length-glyph.length)/2)
   for(const [v,row] of glyph.entries()) {
@@ -591,8 +599,10 @@ function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   // before a possible cast. Leave a clear display pixel after rounding.
   const velocity=(hit-top)/Math.max(1,settings.approach??defaultApproach)
   const limit=Number.isFinite(gap)?Math.max(7/dpr,.75*velocity*gap-2/dpr):Infinity
+  const size = u*clamp(settings.noteSize ?? .8,.6,1.5)
   const noteH = Math.min(limit,lane * (shape==='circle' ? .95 : 1.18),
-    u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? .8,.6,1.5))
+    size*(shape==='circle'?55:43))
+  const faceH = shape==='circle'?noteH:Math.min(noteH,size*33)
   const noteW = Math.max(1,lane - Math.min(lane*.09,7*u))
   const colors = settings.colorblind ? ['#61dcff','#ffbf45'] :
     [swatch(settings.offenseColor,'#51ceff'),swatch(settings.defenseColor,'#ff766c')]
@@ -600,7 +610,8 @@ function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   box.base = layer(w,h,dpr,g => backdrop(g,box))
   box.sx=box.base.width/w
   box.sy=box.base.height/h
-  box.jewels=colors.map((ink,i)=>pixels(noteSprite(shape,!!i,Math.floor(noteW*box.sx),Math.floor(noteH*box.sy)),notePalette(ink)))
+  box.jewels=colors.map((ink,i)=>pixels(noteSprite(shape,!!i,Math.floor(noteW*box.sx),
+    Math.floor(noteH*box.sy),Math.floor(faceH*box.sy)),notePalette(ink)))
   box.halos=colors.map(ink=>{
     const glow=box.base.getContext('2d').createRadialGradient(0,0,0,0,0,1)
     glow.addColorStop(0,ink+'70')
