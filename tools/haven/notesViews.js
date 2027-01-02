@@ -26,6 +26,7 @@ const cases=[
   ['mini',320,568,7,{noteShape:'circle',laneWidth:.7,noteSize:.6}],
   ['miniGem',375,667,7,{laneWidth:.7,noteSize:.6}],['desk',1280,720,4],
   ['laptop',1366,768,4],['dusk',1920,1080,4]
+  ,['slow',1440,900,4,{approach:2220}],['quick',1440,900,4,{approach:800}]
 ]
 try {
   const measurements=[]
@@ -73,7 +74,8 @@ try {
       const lineHeight=(Math.round(innerHeight*.8)-(preview?0:Math.round(innerHeight*.08)))
       const positions=[]
       const target={keys,notes:[{time:1000,lane:1}]}
-      for(const time of [-1500,-900,75,999,1000,1001]) {
+      const approach=settings.approach
+      for(const time of [1000-1.15*approach,1000-.89*approach,1000-.42*approach,999,1000,1001]) {
         marks.length=0
         highway.draw({...view,chart:target,time})
         const item=marks.at(-1)
@@ -104,13 +106,14 @@ try {
       highway.draw({...view,time:0})
       window.release=()=>{highway.dispose();return !document.querySelector('canvas')}
       const rect=canvas.getBoundingClientRect()
-      return {positions,lineHeight,w:rect.width,h:rect.height,left:rect.left,top:rect.top,count:marks.length,
+      const visible=notes.filter(({time})=>time<=approach).length
+      return {positions,lineHeight,w:rect.width,h:rect.height,left:rect.left,top:rect.top,count:marks.length,visible,
         width:marks[0]?.w,height:marks[0]?.h,checked}
     },{source,settings,keys,preview})
     assert.equal(report.w,Math.round(width*(preview?.8:.35)*settings.laneWidth))
     assert.equal(report.left,Math.round((width*(preview?1:.44)-report.w)*settings.highwayPosition))
     assert.equal(report.top,Math.round(height*(preview?0:.08)))
-    assert.equal(report.count,keys===4?8:11)
+    assert.equal(report.count,report.visible)
     if(revision==='current')assert.ok(report.checked>0)
     const [hidden,early,mid,beforeHit,onLine,afterHit]=report.positions.map(a=>a.y)
     assert.equal(hidden,null)

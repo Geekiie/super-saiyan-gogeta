@@ -1,6 +1,7 @@
 // Time always comes from the encounter clock. No timer, animation loop or
 // hit testing lives here. Both replays and previews use this same renderer.
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+const defaultApproach = 1160
 const serif = 'Georgia, "Times New Roman", serif'
 const sans = 'Barlow, Arial, sans-serif'
 const labels = {
@@ -538,7 +539,7 @@ function dimensions(width, height, dpr, lanes, preview, settings, gap) {
   const shape = settings.noteShape || 'gem'
   // Use one fixed source cel size throughout the performance, including
   // before a possible cast. Leave a clear display pixel after rounding.
-  const velocity=(hit-top)/Math.max(1,settings.approach??2220)
+  const velocity=(hit-top)/Math.max(1,settings.approach??defaultApproach)
   const limit=Number.isFinite(gap)?Math.max(7/dpr,.75*velocity*gap-2/dpr):Infinity
   const noteH = Math.min(limit,lane * (shape==='circle' ? .95 : 1.18),
     u*(shape==='circle'?47:33)*clamp(settings.noteSize ?? .8,.6,1.5))
@@ -904,7 +905,7 @@ export function createHighway(ctx,parent) {
     queued.length = 0
     if (events.length>24) events.splice(0,events.length-24)
     const {w,h,edge,lane,top,hit:lineY,keyH,noteH,colors} = box
-    const approach=Math.max(1,settings.approach ?? 2220)
+    const approach=Math.max(1,settings.approach ?? defaultApproach)
     const velocity = (lineY-top)/approach
     const distance=scroll(judge,time,approach,view.artTime)
     const yAt = ms => lineY-distance(ms-time)*velocity

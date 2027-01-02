@@ -8,7 +8,7 @@ export function defaults() {
       6:['KeyS','KeyD','KeyF','KeyJ','KeyK','KeyL'],
       7:['KeyS','KeyD','KeyF','Space','KeyJ','KeyK','KeyL'],
     },
-    layoutVersion:4,approach:2220, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.75,
+    layoutVersion:5,approach:1160, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.75,
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
     visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58,
     colorblind:false, reduceMotion:false, reduceFlashes:false,
@@ -42,6 +42,9 @@ const clamp = (value,min,max) => Math.max(min,Math.min(max,value))
 
 export function normalizeSettings(settings) {
   const fresh = defaults()
+  // The 2.22 s default shipped with layouts 2–4. Migrate once so setting
+  // it back to 2.22 s explicitly in the new layout survives a remount.
+  if ([2,3,4].includes(settings.layoutVersion) && settings.approach===2220) settings.approach=fresh.approach
   // Migrate only each version's default inset. Keep any other placement,
   // including a previously centered layout chosen by a v2 player.
   if (settings.layoutVersion===3 || settings.layoutVersion===2) {
@@ -167,7 +170,7 @@ const template = `
         <small>Select a lane, then press a key. Choosing a key in use swaps the two lanes. Press Esc to cancel.</small>
       </section>
       <section role="tabpanel" aria-labelledby="tab1" id="page1" hidden>
-        ${slider('approach','Approach time','Less time makes notes travel faster.')}
+        ${slider('approach','Approach time','Lower for faster notes and wider gaps. The song stays in time.')}
         ${slider('hitPosition','Hit line')}
         ${slider('laneWidth','Lane width')}
         ${slider('noteSize','Note size')}
@@ -487,7 +490,7 @@ export function createSettings(ctx,parent,settings,onClose) {
   function sampleChart() {
     const notes = [
       [0,.09],[count-1,.23],[1,.34,.59],[count-2,.46],[0,.65],[count-1,.78],[2,.88],
-    ].map(([lane,t,end],i)=>({lane,time:t*settings.approach,end:end*settings.approach||0,defense:i>=3}))
+    ].map(([lane,t,end],i)=>({lane,time:t*1160,...(end&&{end:end*1160}),defense:i>=3}))
     if (previewFrame) {
       notes.length = 0
       // Keep the test pattern's spacing constant so approach time affects speed.

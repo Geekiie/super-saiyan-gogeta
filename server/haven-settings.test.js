@@ -5,7 +5,7 @@ import { defaults, normalizeSettings, rebind, calibration, audibleTime } from '.
 test('the inset layout migrates only stock zoom settings and never changes judgement offsets',()=>{
   const prior={approach:1600,laneWidth:1,noteSize:1,highwayPosition:0,audioOffset:44,inputOffset:-17}
   const revised=normalizeSettings(prior)
-  assert.deepEqual([revised.approach,revised.laneWidth,revised.noteSize,revised.highwayPosition],[2220,.81,.8,.75])
+  assert.deepEqual([revised.approach,revised.laneWidth,revised.noteSize,revised.highwayPosition],[1160,.81,.8,.75])
   assert.equal(revised.audioOffset,44)
   assert.equal(revised.inputOffset,-17)
   assert.equal(normalizeSettings({approach:1020}).approach,1020)
@@ -17,9 +17,20 @@ test('v4 moves the stock field right and leaves custom positions alone',()=>{
     const saved={...defaults(),layoutVersion:version,approach:1600,laneWidth:1,noteSize:1,visualOffset:45,highwayPosition:pos}
     const migrated=normalizeSettings({...saved})
     const stock=version===2?.25:.5
-    assert.deepEqual(migrated,{...saved,layoutVersion:4,highwayPosition:pos===stock?.75:pos})
+    assert.deepEqual(migrated,{...saved,layoutVersion:5,highwayPosition:pos===stock?.75:pos})
     migrated.highwayPosition=stock
     assert.equal(normalizeSettings(migrated).highwayPosition,stock)
+  }
+})
+
+test('v5 spreads stock notes apart once and preserves explicit speed, offsets and access choices',()=>{
+  const access={reduceMotion:true,reduceFlashes:true,colorblind:true,visualOffset:70,inputOffset:60,audioOffset:-25}
+  for(const layoutVersion of [2,3,4])for(const approach of [350,1160,1600,2210,2220,2230,3500]){
+    const saved={...defaults(),...access,approach,layoutVersion}
+    const result=normalizeSettings({...saved})
+    assert.deepEqual(result,{...saved,layoutVersion:5,approach:approach===2220?1160:approach})
+    result.approach=2220
+    assert.equal(normalizeSettings(result).approach,2220)
   }
 })
 
