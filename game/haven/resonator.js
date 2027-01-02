@@ -100,6 +100,7 @@ export function createResonator(ctx) {
     camera.position.set(mix(x*tracking,focus),mix(1.04,1.48)+distance*sin(pitch),mix(z*.5,-.7)+distance*cos(pitch))
     camera.rotation.x=-pitch
     camera.zoom=min(1,max(.51,camera.aspect/1.23))
+    view.frameCamera?.(camera)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     uniforms.scale.value=camera.projectionMatrix.elements[5]*dims.y

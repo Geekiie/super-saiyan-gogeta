@@ -670,6 +670,12 @@ export function createHaven(ctx) {
     if (buttons[0]&&!prev[0]) focus.click()
   }
   for (const name of ['keydown','keyup']) window.addEventListener(name,key,{capture:true,signal})
+  window.addEventListener('wheel',event=>{
+    if(!current()||state.paused||state.settingsOpen||state.havenModal()||event.defaultPrevented||
+      event.ctrlKey||event.metaKey||!event.deltaY||s.frozen||s.plan?.pans&&active())return
+    if(s.phase!=='town'&&!active())return
+    if(explore.wheel(event,active()))event.preventDefault()
+  },{passive:false,signal})
   for (const name of ['pointerdown','keydown']) window.addEventListener(name,audio.unlock,{signal})
   function loseFocus() {
     explore.interrupt()

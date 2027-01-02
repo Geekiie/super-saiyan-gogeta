@@ -77,6 +77,7 @@ export function createInterior(ctx,id) {
     const track=min(.94,max(.22,1.34-camera.aspect*.65))
     camera.position.set(x*track,11.35,15.62+z*.266)
     camera.rotation.x=-.573
+    view.frameCamera?.(camera)
     practice?.update(dt,view,camera)
     camera.updateProjectionMatrix()
     practice?.lens(camera)

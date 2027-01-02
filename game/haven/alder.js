@@ -207,6 +207,7 @@ export function createAlder(ctx) {
     const pitch=view.reduceMotion?.493:.704-.3*crest-.12*channel
     camera.position.set(x,y+23.8*sin(pitch),z+23.8*cos(pitch))
     camera.rotation.x=-pitch+(view.reduceMotion?.12:.076+.09*channel+.064*crest)
+    view.frameCamera?.(camera)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     scale.value=camera.projectionMatrix.elements[5]*dims.y

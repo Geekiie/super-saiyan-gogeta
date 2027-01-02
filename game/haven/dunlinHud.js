@@ -138,7 +138,7 @@ export function createDunlinHud(ctx,root,story,actions) {
     text($('#rh-profile kbd'),pad?'LB':'P')
     text($('#rh-arts kbd'),pad?'RB':'K')
     text($('#rh-style kbd'),pad?'LB':'V')
-    text(walk,pad?'Left stick   Move     RB   Run     A   Talk':'WASD   Move      Shift   Run      E   Talk')
+    text(walk,pad?'Left stick   Move     RB   Run     A   Talk':'WASD  Move    Shift  Run    E  Talk    Wheel  Zoom')
     target.hidden=!near
     if (near) text(interact,near.verb+near.name)
   }

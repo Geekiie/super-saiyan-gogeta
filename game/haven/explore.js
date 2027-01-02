@@ -95,6 +95,13 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   let folio=openFolio()
   const echo=mod('echo').createEcho(ctx,root,()=>town.answer())
   const camera=mod('fieldCamera')
+  let travelZoom=s.travelZoom??1,battleZoom=s.battleZoom??1
+  function wheel(event,battle){
+    if(hud.modal||folio?.isOpen||echo.isOpen||route)return false
+    const key=battle?'battleZoom':'travelZoom'
+    s[key]=camera.scrollZoom(s[key]??1,event,battle)
+    return true
+  }
   const music=ctx.sfx.bank('dunlin'),foley=ctx.sfx.bank('arena')
   let duellists,site,route,returnAge=99,canWatch=false,watchId
   // Bind effects to the stage the performer actually occupies. A distant
@@ -412,6 +419,10 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     if(lean)quayInset=Math.max(quayInset,Math.min(6.8,(.72-hud.conversationTop)*26))
     else if(quayFocus<.001)quayInset=0
     quayFocus=reduceMotion?lean:quayFocus+(lean-quayFocus)*(1-Math.exp(-dt*6.5))
+    const automatic=echo.isOpen||quayFocus>.001||view.lesson||hud.modal||route
+    travelZoom=camera.followZoom(travelZoom,automatic?1:s.travelZoom??1,dt,reduceMotion)
+    battleZoom=camera.followZoom(battleZoom,s.battleZoom??1,dt,reduceMotion)
+    view.battleZoom=battleZoom
     const aim=site&&(playing||returnAge<.71)?
       camera.frameCamera(view,playing?view.elapsed:returnAge,t,site.origin):quayFocus>.001?{
         frameCamera({position}){
@@ -439,6 +450,10 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
         age:(performance.now()-boarding.at)/1000}}:null
     const lesson=playing&&view.lesson
     stage.update(dt,t,{x:player.x,z:player.z,...sky,reduceMotion,reduceFlashes,...aim,...bell,lesson,shake:view.impactStrength??view.shake,
+      frameCamera(lens){
+        camera.focusKeeper(lens,travelZoom,player.x,stage.ground?.(player.x,player.z)??0,player.z)
+        aim?.frameCamera(lens)
+      },
       backgroundFx:playing?(settings.backgroundFx??1):1,
       resonance:echo.frame(dt)})
     const cast=lesson&&stage.practice?stage.practice.pose(player,npcs):{player:playing?null:player,npcs}
@@ -481,7 +496,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     echo.dispose()
     hud.dispose()
   }
-  return {show,receive,key:keyEvent,pad,release,releasePad,frame,dispose,actors,observed,
+  return {show,receive,key:keyEvent,pad,wheel,release,releasePad,frame,dispose,actors,observed,
     bindKeeper,encounter:result=>books.encounter(result.chart?.id==='windray'?coast:result.chart?.id==='dredger'?lock:town,result),get chapterOwner(){return books.owner},
     get drumOpen(){return !!dry.snapshot().answer},
     get mapOpen(){return !!folio?.isOpen},teach,nextLesson:()=>town.nextLesson(),

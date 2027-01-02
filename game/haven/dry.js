@@ -104,6 +104,7 @@ export function createDry(ctx,initial){
     camera.position.set(x,h+1.03+finish*.82+d*sin(pitch),target+d*cos(pitch))
     camera.rotation.x=-pitch
     camera.zoom=min(1,max(.59,camera.aspect/1.25))
+    v.frameCamera?.(camera)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     uniforms.scale.value=camera.projectionMatrix.elements[5]*dims.y

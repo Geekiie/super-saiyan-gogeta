@@ -7,6 +7,30 @@ const mix=(a,b,x)=>a+(b-a)*x
 export const mark={x:43,y:0,z:6}
 export const home={x:mark.x-2,z:mark.z+.06}
 export const watch={x:23,y:3.6,z:-16}
+// Store the two lens settings in the local session. Mouse detents, line
+// scrolls and high resolution trackpads all scale the image logarithmically.
+export function scrollZoom(value,event,battle=false){
+  const {deltaMode,deltaY}=event
+  if(!Number.isFinite(deltaY)||!deltaY)return value
+  const ticks=deltaY*(deltaMode===1?1/3:deltaMode===2?1:.01)
+  const delta=max(-4,min(4,ticks))
+  return max(battle?.8:.72,min(battle?1.06:2.5,value*Math.exp(-delta*(battle?.048:.145))))
+}
+export function followZoom(current,target,dt,snap){
+  return snap||Math.abs(target-current)<.0005?target:mix(current,target,-Math.expm1(-18*dt))
+}
+// In a room the lens follows only part of the player's motion. Dolly
+// sideways and vertically as the field narrows to keep their feet in view.
+export function focusKeeper(camera,scale,x,y,z){
+  if(scale===1)return
+  const p=camera.position,a=camera.rotation.x
+  const weight=max(0,1-1/scale)
+  const up=(y+.89-p.y)*cos(a)+(z-p.z)*sin(a)
+  p.x+=(x-p.x)*weight
+  p.y+=up*cos(a)*weight
+  p.z+=up*sin(a)*weight
+  camera.zoom*=scale
+}
 export const sites={
   dunlin:{id:'bellhart',origin:mark,home,stand:{x:40.75,z:8.25}},
   latch:{id:'windray',origin:watch,home:{x:watch.x-2,z:watch.z+.06},stand:{x:19.55,z:-14.2}},
@@ -54,7 +78,8 @@ export function frameCamera(view,elapsed,t,origin=mark) {
       // Allow the Dredger's long upper fin to clear the right margin
       // even at maximum recoil and during the closing camera push.
       const lock=origin===sites.drum.origin
-      camera.zoom=mix(camera.zoom,min(1.08,aspect/(lock?1.84:1.68))*(1+(view.zoom||0)*(lock?.046:.093)),fight)
+      const scale=min(view.battleZoom??1,lock||view.peer?1.025:1.06)
+      camera.zoom=mix(camera.zoom,scale*min(1.08,aspect/(lock?1.84:1.68))*(1+(view.zoom||0)*(lock?.046:.093)),fight)
     },
     lens(camera) {
       camera.projectionMatrix.elements[8]=-fight*(view.peer?.367:.33)
