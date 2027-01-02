@@ -6,20 +6,20 @@
 
 At Reedwake Causeway the keeper meets a stag carrying a bell. The sword plays a rising fiddle phrase. The Bellhart answers with its reflection. Strike on blue, guard on red, hold through a sustained tone and lift on its ending accent. Break the stag's stamina and survive through the final chord to free it. The finishing blow releases the bell.
 
-The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its 66-second recording uses a nominal 120 BPM pulse in 4/4 with the beat grid starting at 12 ms. Actual note timings follow the played accents. The first input is at 1.504 s, the last two-hand chord at 55.034 s. The ten phrases cover 90 presses, six separately judged releases and four two-key chords. That gives 96 scoring units across 92 distinct instants. Left and right hands take 49 and 47 units respectively.
+The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its 66-second recording uses a steady 120 BPM pulse in 4/4 with the beat grid starting at 12 ms. Actual note timings follow the played accents. The first input is at 1.512 s, the last two-hand chord at 55.012 s. The ten phrases cover 90 presses, six separately judged releases and four two-key chords. That gives 96 scoring units across 92 distinct instants. Left and right hands take 49 and 47 units respectively.
 
 | Passage | Time in seconds | What changes |
 | --- | ---: | --- |
 | The first toll | 0.000 | Hear the call before playing. Alternate inner keys and add each outside lane separately. |
-| Across the water | 8.024 | Follow a seven-note rising and falling fiddle line. |
-| Antlers lowered | 12.020 | Guard against the reflected melody. |
-| Second crossing | 15.959 | Retake the melodic line, then play the extra bells. |
-| Brass on the wind | 24.021 | Follow the piano and release on the answering bell. No other lane interrupts a sustain. |
-| The hart returns | 32.009 | Apply the same release skill to defensive holds. |
-| Whitewater | 35.999 | Play the first two-hand chord and a short alternating pickup. |
-| A bell beneath the reeds | 40.003 | Hear groups of three, three and two eighth notes under the returning ensemble. |
-| Last parry | 48.028 | Guard the final brass and bell response. |
-| Unbound | 51.995 | Return to offense and close with both hands on the inner lanes. |
+| Across the water | 8.012 | Follow a seven-note rising and falling fiddle line. |
+| Antlers lowered | 12.012 | Guard against the reflected melody. |
+| Second crossing | 16.012 | Retake the melodic line, then play the extra bells. |
+| Brass on the wind | 24.012 | Follow the piano and release on the answering bell. No other lane interrupts a sustain. |
+| The hart returns | 32.012 | Apply the same release skill to defensive holds. |
+| Whitewater | 36.012 | Play the first two-hand chord and a short alternating pickup. |
+| A bell beneath the reeds | 40.012 | Hear groups of three, three and two eighth notes under the returning ensemble. |
+| Last parry | 48.012 | Guard the final brass and bell response. |
+| Unbound | 52.012 | Return to offense and close with both hands on the inner lanes. |
 
 ## Initiative and consequences
 

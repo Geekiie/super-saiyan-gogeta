@@ -64,8 +64,8 @@ await guestDuet({name:'relics',guests,required:['relics']},async({round,both,sho
     assert.equal(round.ready.chart.weapon,'longsword')
     round.part=chart
     // The same six omissions bring both players below the 125% contribution
-    // cap. The missed guard at 12.020 s also reveals the exact HP trade-off.
-    const skipped=repeat?[8024,12020,15959,19062,36774,40003]:[]
+    // cap. The missed guard at 12.012 s also reveals the exact HP trade-off.
+    const skipped=repeat?[8012,12012,16012,19012,36762,40012]:[]
     await page.evaluate(play,{notes:chart.notes.filter(n=>!skipped.includes(n.time)),
       casts:wearing?[[10680,'KeyX','x']]:[]})
     await at(page,13100)
@@ -87,7 +87,7 @@ await guestDuet({name:'relics',guests,required:['relics']},async({round,both,sho
     assert.equal(await page.textContent('.rh-root #damageTaken'),String(stats.damageTaken))
     assert.equal(inputs.filter(([,lane])=>lane<0).length,wearing?1:0)
     if(repeat){
-      const miss=events.find(e=>e.target===12020)
+      const miss=events.find(e=>e.target===12012)
       assert.ok(miss.defense&&miss.grade==='miss')
       assert.equal(miss.damageTaken,wearing?8:9)
       assert.ok(round.verdict.personal.contribution<1.25)

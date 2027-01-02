@@ -95,7 +95,7 @@ async function enter(world,i) {
     if (world==='haven') {
       await p.waitForSelector(town)
       await p.waitForFunction(()=>document.pointerLockElement===null)
-      await p.waitForFunction(()=>window.activeVoices().some(v=>v.loop&&v.buffer.duration>80))
+      await p.waitForFunction(()=>window.activeVoices().some(v=>v.loop&&v.buffer.duration>70))
     } else {
       // The other seat did not initiate the switch, so its click supplies
       // the user gesture required for its own pointer lock.

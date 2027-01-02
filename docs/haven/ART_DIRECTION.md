@@ -129,3 +129,9 @@ On Umber and Ebony the lower Chestnut iris used to coincide with the cheek highl
 Keep the starting outfit readable from street distance. A teal tunic, scarf, belt, sheath and boots carry the silhouette. Let the supporting leg take the weight, bend the other knee and roll the foot through the step. Lead the arm swing from the shoulder and let the elbow follow. Keep residents balanced over their feet when they lean into a task. Fit hats to each turn of the head and check the brim against the brow in all eight directions.
 
 The midnight-blue rhythm field borrows its brass edges from the causeway. Reserve the brightest highlights for the strike or guard symbol, the hold and the contact line. Keep the view of the combatants open between the nameplates and the phrase cue.
+
+### Attack silhouettes
+
+The [fight renderer](../../game/haven/duellists.js) paints a short sequence of frames around the weapon tip. A sword swings through a blue crescent, twin daggers leave hooked turquoise strokes and a hammer carries broad amber echoes of its head. Keep the partner’s strokes violet. Let a linked finish hold its arc for 340 ms. Preserve the eyes and keep the feet on their contact plane.
+
+Anchor the enemy smear to the moving antler, wing, tail or armored head. Carry the line of action through contact and let it taper into recovery. Give the current hit priority over a second windup in quick passages. Check both normal play and **Reduce motion**.

@@ -33,7 +33,9 @@ Highway approach time is 350–3,500 ms, default 1,160. Reducing it increases vi
 
 ## Clock and input contract
 
-The transport schedules a decoded buffer in Web Audio. It maps performance time onto the output clock using a recent `getOutputTimestamp()` pair when available. The fallback subtracts reported base and output latency from context time. The estimate smooths small changes over 240 ms and reacquires after a discontinuity above 35 ms. Late starts skip elapsed samples. Scheduled starts expose negative pre-roll.
+The transport schedules a decoded buffer in Web Audio. It maps performance time onto the output clock using a recent `getOutputTimestamp()` pair when available. It smooths small changes over 150 ms. The fallback subtracts reported base and output latency from context time and smooths over 240 ms. Reacquire the clock on return of fresh timestamps or any discontinuity above 35 ms. Convert epoch-based key timestamps to the performance timeline before judging. Late starts skip elapsed samples. Scheduled starts expose negative pre-roll.
+
+**Rhythm settings → Sound & access → Note accents** controls the percussion part. The default level is 50%. Set it to zero for the recording alone. The game mixes one accent per distinct instant of the selected arrangement, including hold releases. The song and this part share an audio context, start time and seek offset, including after pause or phrase restart. Private imports keep their own mix. Run `node tools/haven/pulse.js` to inspect both sources and the actual cue samples in Chrome. Use `--preview` to render a Bellhart listening copy with FFmpeg.
 
 On a solo pause during an active sustain, freeze the clock and preserve the judged head. Request the held lane again before resuming. A duet stays live while a menu is open. Hot replacement retains the running chart, transport and judge. New timing rules take effect on the next run.
 
@@ -58,7 +60,7 @@ Each lane has a queue. Held key repeats are ignored. A closer same-lane head can
 
 | Structure | Contract |
 | --- | --- |
-| [Bellhart chart v1](../../game/haven/bellhart.js) | `id`, `version`, `keys`, `duration`, `finalImpact`, descriptive metadata, `weapon`, `staminaRatio`, `tempoMap`, `phrases`, `notes`. Duration includes the audio tail. Final impact marks the last playable event. |
+| [Bellhart chart v2](../../game/haven/bellhart.js) | `id`, `version`, `keys`, `duration`, `finalImpact`, descriptive metadata, `weapon`, `staminaRatio`, `tempoMap`, `phrases`, `notes`. Duration includes the audio tail. Final impact marks the last playable event. |
 | Timing point | `time`, `beatLength`, `bpm`, `meter`, `inherited`. The tempo map describes meter and beat lines. Attack times already include musical phrasing. Never add the grid offset to them again. |
 | Phrase | `start`, `name`, `first` note index, `count`. Authored phrases carry `voice` and `defense`. Generated variants can carry `variant`. |
 | Note | `time` ≥ 0, zero-based integer `lane`, optional later `end`, optional boolean `defense`. Sort by time. Equal times on different lanes form a chord. Each same-lane note must start strictly after the preceding tap or release. |

@@ -74,7 +74,7 @@ await guestDuet({name:'arts',guests},async({round,both,shot,rejoin})=>{
       if(slot===0)casts.push([2700,'KeyZ','z'],[6300,'KeyZ','z'])
       else for(const t of [10900,14800,31200,47200])casts.push([t,'Slash','/'])
     }
-    await page.evaluate(play,{notes:part.notes,casts,omit:armed&&slot===0?4013:null})
+    await page.evaluate(play,{notes:part.notes,casts,omit:armed&&slot===0?4012:null})
     await at(page,1800)
     if(armed){
       const meter=page.locator(hud)
@@ -129,10 +129,10 @@ await guestDuet({name:'arts',guests},async({round,both,shot,rejoin})=>{
       assert.equal(stats.maxCombo,baseline.stats.maxCombo)
       assert.ok(judge.work>baseline.work,'No combat benefit from equipped art')
       if(slot===0){
-        assert.equal(events.find(e=>e.target===4013).grade,'miss')
+        assert.equal(events.find(e=>e.target===4012).grade,'miss')
         assert.equal(stats.fullCombo,false)
-        assert.equal(events.find(e=>e.target===5025).defense,false)
-        assert.equal(baseline.events.find(e=>e.target===5025).defense,true)
+        assert.equal(events.find(e=>e.target===5012).defense,false)
+        assert.equal(baseline.events.find(e=>e.target===5012).defense,true)
       }else{
         const guards=events.filter(e=>e.defense&&e.grade==='perfect'&&casts.some(([at])=>e.time>=at&&e.time<at+10000))
         assert.ok(guards.length>0)

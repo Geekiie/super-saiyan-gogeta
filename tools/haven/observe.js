@@ -157,7 +157,7 @@ async function eastWatch(page) {
 
 function perform({notes,keys}) {
   const codes=keys===5?['KeyD','KeyF','Space','KeyJ','KeyK']:['KeyD','KeyF','KeyJ','KeyK']
-  const edges=notes.flatMap(n=>keys===5&&n.time===4013?[]:
+  const edges=notes.flatMap(n=>keys===5&&n.time===4012?[]:
     [[n.time,codes[n.lane],'keydown'],[n.end??n.time+60,codes[n.lane],'keyup']])
   if(keys===5)for(const [at,code] of [[800,'KeyZ'],[11200,'Slash'],[22700,'Period']])
     edges.push([at-60,'ShiftLeft','keydown'],[at,code,'keydown'],[at+45,code,'keyup'],[at+90,'ShiftLeft','keyup'])

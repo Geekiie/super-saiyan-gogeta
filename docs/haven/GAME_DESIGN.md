@@ -18,7 +18,7 @@ In the Knotted Oar, ask Hob about four hooks or inspect the pans. The lesson use
 
 The Hunter board offers [All Hands](../../game/haven/oar.js) even to keepers who skip the lessons. Finish the four-key trial with HP remaining and at least 80% accuracy to go from F− to F. Hob’s brass records the best pass. Come back for a five-key rehearsal with a bell between the pans. A missed rehearsal costs no rank.
 
-After promotion, press **C** in Dunlin and select **5K** for the Bellhart. The center bell moves under the thumb on **Space** or controller **A**. Your friend can play four keys or choose a different weapon. The first handbell enters at 1.504 seconds in the same recording. Both keepers meet at the final chord.
+After promotion, press **C** in Dunlin and select **5K** for the Bellhart. The center bell moves under the thumb on **Space** or controller **A**. Your friend can play four keys or choose a different weapon. The first handbell enters at 1.512 seconds in the same recording. Both keepers meet at the final chord.
 
 Open **Keeper Arts** with **K** while exploring or choosing an encounter, or **RB** in the journal. A first personal rescue gives one point and a relic. In Dunlin, spend the point on Ghost Note, Cold Fingers, Overclock or Riposte. Change your choice freely. On the Relics page, select one find for the journey or select it again to leave the ribbon empty. Use Left and Right or LB and RB to turn pages. Save with **S** or **X**. See [combat controls and effects](COMBAT_DESIGN.md#keeper-arts).
 
@@ -36,11 +36,11 @@ On Latch road, taking a rubbing and walking the salt road are independent choice
 
 The first playable location is Dunlin market. Use WASD or the stick to move, Shift or RB to run, E or A to interact and J or Y to open the field journal. Follow the road east or press C for [encounter choices](../../game/haven/hud.js). Selecting an encounter walks the keeper to the crossing. A movement key or B cancels the approach. The lens lowers on the same stage while the keeper draws a weapon and the hart sets its hooves. The first notes appear after the stance. A second traveler can watch, walk away or opt into a duet before the performance.
 
-The three weapon choices are longsword, hammer and daggers. The [chart](../../game/haven/bellhart.js) defines *A Bell Beneath the Reeds*, Prelude, version 1. Its ten phrases contain 90 note objects, including six holds, for 96 judgements. The opening has room to listen before the first input. The final pair lands at 55.034 seconds in a 66-second recording.
+The three weapon choices are longsword, hammer and daggers. The [chart](../../game/haven/bellhart.js) defines *A Bell Beneath the Reeds*, Prelude, version 2. Its ten phrases contain 90 note objects, including six holds, for 96 judgements. The opening has room to listen before the first input. The final pair lands at 55.012 seconds in a 66-second recording.
 
 | Passage | What to teach or check in playtests |
 | --- | --- |
-| The first toll | Start on an inner lane and introduce the outer lanes separately. Can a new player find the line before the first bell at 1.504 s? |
+| The first toll | Start on an inner lane and introduce the outer lanes separately. Can a new player find the line before the first bell at 1.512 s? |
 | Across the water · Antlers lowered | The stag answers the sword's rising sweep in reverse. Can a player tell who has the initiative without looking away from the lane? |
 | Second crossing | Repeat the gesture with extra accents. Look for missed outer lanes after a guard. |
 | Brass on the wind · The hart returns | The first sustained notes stand alone. Can players see when to lift, including on a defensive hold? |
