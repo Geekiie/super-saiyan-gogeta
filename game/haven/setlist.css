@@ -52,6 +52,21 @@
 .rs-bottom .rh-gold:hover {color:#281b10;background:#f5d29b}
 .rs-message {font-size:.94em;line-height:1.3;color:#ffce80;overflow-wrap:anywhere}
 .rs-message:empty {display:none}
+.rs-tabs {display:flex;align-items:center;border-bottom:1px solid var(--wire);gap:1.5em}
+.rs-tabs button {font-size:1.05em;color:var(--dim);padding:.38em .05em .55em;border-bottom:2px solid transparent}
+.rs-tabs button[aria-pressed=true] {color:var(--pale);border-bottom-color:var(--paper)}
+.rs-row.rs-discovery {grid-template-columns:minmax(0,1fr) 5.3em}
+.rs-discovery a {justify-self:center;padding:.5em;color:var(--paper);text-decoration:none;white-space:nowrap}
+.rs-discovery a:hover,.rs-discovery a:focus-visible {text-decoration:underline}
+.rs-discovery .rs-found .rs-length {color:#91e7cb}
+.rs-discovery .rs-lanes {color:#acd9f8}
+.rs-discovery .rs-save:disabled {color:#91e7cb;opacity:1}
+.rs-bottom .rs-scan {flex:none;border:1px solid #947953;padding:.6em .9em;height:2.85em}
+.rs-empty button {margin:.65em auto 0}
+.rs-page {min-height:0;flex:1 1 auto}
+.rs-list {min-height:6em}
+.rs-list:has(.rs-empty) {min-height:9em}
+.rh-setlist[open] {overflow-y:auto}
 .rs-pager {justify-content:center;gap:1em;padding:.35em 0 0;color:var(--dim);font-size:.92em}
 @media(max-width:730px) {
   .rh-setlist {padding:1em 1.1em;max-height:96dvh}
@@ -63,6 +78,9 @@
   .rs-notes {display:none}
   .rs-row {grid-template-columns:2.25em minmax(0,1fr) 6.3em}
   .rs-bottom {gap:.65em;flex-wrap:wrap}
+  .rs-bottom p {flex-basis:100%}
+  .rs-tabs {justify-content:space-between;gap:.3em}
+  .rs-tabs button {font-size:.97em}
   .rs-bottom .rh-gold {padding-inline:.95em}
   .rs-caption {gap:.5em;flex-wrap:wrap}
   .rs-heading h2 {font-size:1.9em}
@@ -70,6 +88,9 @@
 @media(max-width:425px) {
   .rs-row .rs-track {grid-template-columns:2em minmax(0,1fr)}
   .rs-length {display:none}
+  .rs-discovery .rs-track {grid-template-columns:2em minmax(0,1fr) 2.5em}
+  .rs-discovery .rs-length {display:block}
+  .rs-bottom :is(.rs-scan,.rh-gold) {padding-inline:.45em;font-size:.93em}
   .rs-tools {justify-content:space-between}
   .rs-tools button {padding-inline:.38em}
   .rs-bottom p {flex-basis:100%}

@@ -6,7 +6,8 @@
 const MiB = 1024 * 1024
 const maxChart = 4 * MiB, maxAudio = 48 * MiB, maxTime = 30 * 60 * 1000
 const audioFile = /\.(mp3|ogg|wav|flac|m4a|opus)$/i
-const fields = new Set(['AudioFilename','Mode','CircleSize','Title','TitleUnicode','Artist','ArtistUnicode','Creator','Version'])
+const fields = new Set(['AudioFilename','Mode','CircleSize','Title','TitleUnicode','Artist','ArtistUnicode','Creator','Version',
+  'BeatmapID','BeatmapSetID'])
 const utf8 = new TextDecoder('utf-8', {fatal:true})
 const encoder = new TextEncoder()
 const invalidZip = 'This .osz archive is incomplete or damaged.'
@@ -207,6 +208,9 @@ function parseChart(buffer) {
     if (!line || line.startsWith('//')) continue
     if (line.startsWith('[') && line.endsWith(']')) { section = line; continue }
     if (section === '[HitObjects]') {
+      // Most mixed Songs folders contain other rulesets. Don't collect a
+      // whole chart's worth of objects when its mode is already known.
+      if (!objects.length && meta.has('Mode')) check(meta.get('Mode') === '3','Select an osu!mania chart.')
       check(objects.length < 50000,'This difficulty exceeds 50,000 notes.')
       objects.push(line)
     } else if (section === '[TimingPoints]') {
@@ -237,9 +241,16 @@ function parseChart(buffer) {
   timingPoints.sort((a,b)=>a.time-b.time)
   const tempoMap = timingPoints.filter(p=>!p.inherited)
   const tempo = tempoMap.findLast(p=>p.time <= notes[0].time) ?? tempoMap[0]
+  // Local or unpublished maps may use -1 or 0. A reference is display
+  // metadata only, never an address, replay ID or proof of a duet match.
+  const ref = key => {
+    const id=meta.get(key)
+    return /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id)) ? Number(id) : undefined
+  }
   const text = key => meta.get(key)?.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,160)
   return {audio,chart:{
     version:1, local:true, keys, notes, finalImpact, duration, timingPoints, tempoMap,
+    beatmapId:ref('BeatmapID'), beatmapSetId:ref('BeatmapSetID'),
     phrases:practiceSections(notes,tempoMap,finalImpact),
     bpm:tempo?.bpm, beatMs:tempo?.beatLength, offset:tempo?.time ?? 0,
     title:text('TitleUnicode') || text('Title') || 'Untitled',
@@ -294,6 +305,12 @@ export async function practiceProof(chart,challenge) {
   }
 }
 
+function checkSize(entry,limit) {
+  check(entry.size > 0 && entry.size <= limit,'Empty or oversized file. Use charts up to 4 MiB and audio up to 48 MiB.')
+}
+function looseEntry(file) {
+  return {size:file.size,read:()=>file.arrayBuffer()}
+}
 // Each archive is a separate namespace. Sibling difficulties share encoded
 // bytes. Pass audio.slice(0) to decodeAudioData to keep the source intact.
 export async function loadLibrary(files, {onWarning} = {}) {
@@ -308,7 +325,7 @@ export async function loadLibrary(files, {onWarning} = {}) {
     onWarning?.(error.message)
   }
   async function read(entry,limit) {
-    check(entry.size > 0 && entry.size <= limit,'Empty or oversized file. Use charts up to 4 MiB and audio up to 48 MiB.')
+    checkSize(entry,limit)
     check(entry.size <= bytesLeft,'Import fewer songs at once.')
     bytesLeft -= entry.size
     const buffer = await entry.read()
@@ -343,9 +360,95 @@ export async function loadLibrary(files, {onWarning} = {}) {
     if (/\.osz$/i.test(file.name)) {
       try { await collect(await archive(file)) }
       catch (error) { warn(error) }
-    } else addFile(loose,file.webkitRelativePath || file.name,{size:file.size,read:()=>file.arrayBuffer()})
+    } else addFile(loose,file.webkitRelativePath || file.name,looseEntry(file))
   }
   await collect(loose)
   if (!results.length) throw firstError ?? new Error('Select a 4–7K osu!mania .osz or an .osu chart with its audio.')
   return results.sort((a,b)=>a.chart.keys-b.chart.keys || a.chart.notes.length-b.chart.notes.length)
+}
+
+// Only these two readers survive browsing. Drop the parsed chart, source
+// bytes and unrelated file handles. Reuse the normal private importer on
+// selection so folder, loose and archive copies share the same duet identity.
+function folderLoader(map,song,audio) {
+  return async () => {
+    const [entry]=await loadLibrary([
+      {name:'score.osu',size:map.size,arrayBuffer:map.read},
+      {name:audio,size:song.size,arrayBuffer:song.read}
+    ])
+    return entry
+  }
+}
+let folderId=0
+export async function indexFolder(files,{onProgress,signal}={}) {
+  signal?.throwIfAborted()
+  const loose=new Map(), jobs=[], rows=[]
+  let skipped=0, last=performance.now()
+  // Snapshot the browser's FileList before the picker is cleared. Never
+  // read artwork, storyboards, videos, or an unrelated audio file.
+  for (const file of Array.from(files)) {
+    if (/\.osz$/i.test(file.name)) jobs.push({file})
+    else if (/\.osu$/i.test(file.name) || audioFile.test(file.name)) {
+      try {
+        const path=pathKey(file.webkitRelativePath || file.name)
+        // Ambiguous siblings only invalidate the affected difficulties.
+        loose.set(path,loose.has(path)?null:looseEntry(file))
+        if (path.endsWith('.osu')) jobs.push({path})
+      } catch { if (/\.osu$/i.test(file.name)) skipped++ }
+    }
+    if (performance.now()-last>25) {
+      await new Promise(resolve=>setTimeout(resolve,0))
+      signal?.throwIfAborted()
+      last=performance.now()
+    }
+  }
+  async function inspect(entries,path) {
+    const map=entries.get(path)
+    try {
+      check(map)
+      checkSize(map,maxChart)
+      const buffer=await map.read()
+      check(buffer.byteLength===map.size)
+      const {chart,audio}=parseChart(buffer)
+      const song=entries.get(path.slice(0,path.lastIndexOf('/')+1)+audio)
+      check(song)
+      checkSize(song,maxAudio)
+      const {title,artist,creator,difficulty,keys,duration,finalImpact,beatmapSetId,beatmapId,bpm}=chart
+      rows.push({id:'folder-'+(++folderId),title,artist,creator,difficulty,keys,duration,finalImpact,
+        beatmapSetId,beatmapId,bpm,count:chart.notes.length,notes:chart.notes.length,
+        load:folderLoader(map,song,audio)})
+    } catch { skipped++ }
+  }
+  async function index({path,file}) {
+    if (path) return inspect(loose,path)
+    try {
+      // Keep the same archive expansion bounds even in a very large folder.
+      check(file.size<=256*MiB)
+      const entries=await archive(file)
+      let charts=128, budget=128*MiB, found=false
+      for (const [key,entry] of entries) {
+        if (!key.endsWith('.osu')) continue
+        found=true
+        budget-=entry.size
+        check(charts-- > 0 && budget>=0)
+        if (signal?.aborted) return
+        await inspect(entries,key)
+      }
+      if (!found) skipped++
+    } catch { skipped++ }
+  }
+  // Bound transient chart memory. File reads yield to rendering in normal
+  // browsers. Yield explicitly on cached files and synchronous rejections.
+  onProgress?.(0,jobs.length,0)
+  for (let i=0;i<jobs.length;i+=4) {
+    signal?.throwIfAborted()
+    await Promise.all(jobs.slice(i,i+4).map(index))
+    if (i+4>=jobs.length || performance.now()-last>40) {
+      onProgress?.(Math.min(i+4,jobs.length),jobs.length,rows.length)
+      if (i+4<jobs.length) await new Promise(resolve=>setTimeout(resolve,0))
+      last=performance.now()
+    }
+  }
+  signal?.throwIfAborted()
+  return {rows,skipped}
 }

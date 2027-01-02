@@ -14,8 +14,8 @@ const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(
 const recordingSize=n=>n<MiB ? Math.ceil(n/1024)+' KB' : (n/MiB).toFixed(1)+' MB'
 
 function summary({chart},favorite) {
-  const {id,title,artist,creator,difficulty,keys,finalImpact,notes}=chart
-  return {id,title,artist,creator,difficulty,keys,finalImpact,count:notes.length,favorite}
+  const {id,title,artist,creator,difficulty,keys,finalImpact,notes,beatmapId,beatmapSetId}=chart
+  return {id,title,artist,creator,difficulty,keys,finalImpact,count:notes.length,favorite,beatmapId,beatmapSetId}
 }
 function metadata(row) {
   return local(row?.id) && [row.title,row.artist,row.creator,row.difficulty].every(s=>typeof s==='string' && s.length<=160) &&
@@ -27,10 +27,25 @@ export function filterSongs(rows,{query='',keys=0,stars=false}={}) {
   const terms=words(query).trim().split(/\s+/)
   return rows.filter(row=>{
     if ((keys && keys!==row.keys) || (stars && !row.favorite)) return false
-    const text=words([row.title,row.artist,row.creator,row.difficulty,row.keys+'K'].join(' '))
+    const text=words([row.title,row.artist,row.creator,row.difficulty,row.keys+'K',row.beatmapId,row.beatmapSetId].join(' '))
     return terms.every(term=>text.includes(term))
   }).sort((a,b)=>Number(!a.favorite)-Number(!b.favorite) || compare.compare(a.title,b.title) ||
     compare.compare(a.artist,b.artist) || a.keys-b.keys || a.count-b.count || compare.compare(a.difficulty,b.difficulty))
+}
+
+// Only exact difficulties get a play button. The set ID alone can cover
+// very different charts. No request goes out to check local availability.
+export function matchPicks(picks,rows) {
+  const byId=new Map(),byName=new Map()
+  for(const row of rows){
+    if(row.beatmapId)byId.set(row.beatmapId,row)
+    else if(row.beatmapSetId)byName.set(row.beatmapSetId+'/'+row.keys+'/'+words(row.difficulty),row)
+  }
+  return picks.map(pick=>{
+    const found=byId.get(pick.mapId)??byName.get(pick.id+'/'+pick.keys+'/'+words(pick.difficulty))
+    const match=found?.keys===pick.keys && (!found.beatmapSetId||found.beatmapSetId===pick.id)?found:null
+    return {...pick,id:'pick-'+pick.mapId,beatmapId:pick.mapId,beatmapSetId:pick.id,match}
+  })
 }
 
 // All writes including last-reference cleanup are one transaction. A second
@@ -198,7 +213,8 @@ const book=`<svg viewBox="0 0 60 54" stroke="currentColor" fill="none" stroke-li
 </svg>`
 const pageSize=40
 export function createSetlist(ctx,root,session,actions) {
-  const storage=songStorage(ctx.modules['haven/library.js'])
+  const library=ctx.modules['haven/library.js'],storage=songStorage(library)
+  const picks=ctx.modules['haven/songPicks.js']?.picks??[]
   const stars=session.songStars??=new Set()
   const style=document.createElement('style')
   style.textContent=ctx.sources['haven/setlist.css']
@@ -209,6 +225,11 @@ export function createSetlist(ctx,root,session,actions) {
     <div class="rs-heading">
       ${book}<div><div class="rh-chapter">Private practice</div><h2 id="rs-title">Songbook</h2></div>
       <button class="rs-close" aria-label="Close songbook">${glyph('M5 5l14 14M19 5 5 19')}</button>
+    </div>
+    <div class="rs-tabs" role="group" aria-label="Song source">
+      <button data-source="library">My songs</button>
+      <button data-source="folder">Songs folder</button>
+      <button data-source="picks" ${picks.length?'':'hidden'}>osu! picks</button>
     </div>
     <div class="rs-tools">
       <label class="rs-search">${glyph('M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Zm-2.2 5.3L22 22')}
@@ -227,12 +248,18 @@ export function createSetlist(ctx,root,session,actions) {
     <div class="rs-message" role="status"></div>
     <div class="rs-bottom">
       <p></p>
+      <button class="rs-scan">${glyph('M2 19V5h7l3 3h10v11H2Zm0-8h20')} Choose folder</button>
       <button class="rh-gold rs-import">${glyph('M12 4v16M4 12h16')} Import songs</button>
-    </div>`
+    </div>
+    <input type="file" class="rs-directory" webkitdirectory multiple hidden>`
   root.append(style,dlg)
   const $=selector=>dlg.querySelector(selector)
   const list=$('.rs-list'),filter=$('input'),all=$('.rs-save-all'),notice=$('.rs-message')
   const keys=[...dlg.querySelectorAll('[data-keys]')],favorites=$('.rs-starred'),pager=$('.rs-pager')
+  const tabs=[...dlg.querySelectorAll('[data-source]')],picker=$('.rs-directory'),scan=$('.rs-scan')
+  let source='library',controller
+  const folder=()=>session.folderSongs??[]
+  scan.hidden= !('webkitdirectory' in picker)
   let saved=new Map(),busy=false,closed=false,page=0,lanes=0,starred=false,confirm=null,serial=0
   const imports=()=>session.tracks.filter(t=>t.chart.local)
   const incoming=()=>imports().filter(t=>!saved.has(t.chart.id))
@@ -245,23 +272,31 @@ export function createSetlist(ctx,root,session,actions) {
   }
   function redraw(focus) {
     const entries=imports(),pending=incoming()
-    $('.rs-bottom p').textContent=pending.length
-      ? 'A new import replaces unsaved songs. Choose Save to keep a copy in this browser. Files stay on this device.'
-      : 'Import a 4–7K osu!mania .osz or .osu with audio. Choose Save to keep a copy in this browser. Files stay on this device.'
-    const rows=new Map(saved)
+    const featured=source==='picks',disk=source==='folder'
+    for(const tab of tabs)tab.setAttribute('aria-pressed',String(tab.dataset.source===source))
+    favorites.hidden=source!=='library'
+    $('.rs-bottom p').textContent=featured
+      ? 'Open a listing on osu!, then import your .osz. For duets, both players need the same difficulty and recording.'
+      : disk?'Choose osu!stable’s Songs folder or an exported collection. Audio opens only when you select or save a chart.'
+      : pending.length?'Save imports to keep them in this browser after the next import. Your files stay on this device.'
+      : 'Import a 4–7K osu!mania .osz or a .osu with its audio. Files stay on this device.'
+    const local=new Map(saved)
     for (const entry of entries) {
       const id=entry.chart.id
-      if (!saved.has(id)) rows.set(id,summary(entry,stars.has(id)))
+      if (!saved.has(id)) local.set(id,summary(entry,stars.has(id)))
     }
-    const filtered=filterSongs([...rows.values()],{query:filter.value,keys:lanes,stars:starred})
+    const rows=disk?folder():featured?matchPicks(picks,[...folder(),...local.values()]):[...local.values()]
+    const filtered=filterSongs(rows,{query:filter.value,keys:lanes,stars:starred})
+    if(featured)filtered.sort((a,b)=>a.stars-b.stars)
     const count=filtered.length,pages=Math.max(1,Math.ceil(count/pageSize))
     page=Math.min(page,pages-1)
     const shown=filtered.slice(page*pageSize,(page+1)*pageSize)
     for (const button of keys) button.setAttribute('aria-pressed',String(Number(button.dataset.keys)===lanes))
     favorites.setAttribute('aria-pressed',String(starred))
-    const counter=count===rows.size ? String(count) : count+' of '+rows.size
-    $('.rs-caption span').textContent=counter+' arrangement'+(rows.size===1?'':'s')+'  ·  '+saved.size+' saved'
-    all.hidden=pending.length<2
+    const counter=count===rows.length ? String(count) : count+' of '+rows.length
+    $('.rs-caption span').textContent=counter+(count===1?' chart':' charts')+'  ·  '+(featured?
+      filtered.filter(r=>r.match).length+' on device':disk?'This session':saved.size+' saved')
+    all.hidden=source!=='library'||pending.length<2
     if (!all.hidden) {
       const bytes=[...new Set(pending.flatMap(entry=>[entry.audio,entry.source]))].reduce((n,data)=>n+(data?.byteLength??0),0)
       all.textContent='Save '+pending.length+' imports · '+recordingSize(bytes)
@@ -272,6 +307,7 @@ export function createSetlist(ctx,root,session,actions) {
     pager.querySelector('span').textContent=(page+1)+' / '+pages
     const at=list.scrollTop
     list.replaceChildren(...shown.map(row=>{
+      if(featured||disk)return discoveryRow(row,featured)
       const line=document.createElement('div')
       const persistent=saved.has(row.id),isConfirm=confirm===row.id
       line.className='rs-row'
@@ -305,9 +341,17 @@ export function createSetlist(ctx,root,session,actions) {
     if (!shown.length) {
       const empty=document.createElement('div')
       empty.className='rs-empty'
-      empty.innerHTML=rows.size ? '<strong>No matches</strong><button style="margin:auto">Clear filters</button>' :
+      empty.innerHTML=rows.length ? '<strong>No matches</strong><button style="margin:auto">Clear filters</button>' :
+        disk?'<strong>Browse your local collection</strong>Choose a folder containing mania charts and their audio.':
         '<strong>Bring your own score</strong>For a duet, both players choose the same chart and recording.'
-      if (rows.size) empty.querySelector('button').onclick=()=>{reset();redraw();filter.focus()}
+      if (rows.length) empty.querySelector('button').onclick=()=>{reset();redraw();filter.focus()}
+      else if(disk&&scan.hidden)empty.textContent='Folder selection is unavailable here. Use Import songs to choose your files.'
+      else if(!disk&&picks.length) {
+        const link=document.createElement('button')
+        link.textContent='Explore osu! picks →'
+        link.onclick=()=>switchSource('picks')
+        empty.append(link)
+      }
       list.append(empty)
     }
     list.scrollTop=at
@@ -317,6 +361,49 @@ export function createSetlist(ctx,root,session,actions) {
       button.focus({preventScroll:true})
       button.scrollIntoView({block:'nearest'})
     }
+  }
+  function discoveryRow(row,featured) {
+    const line=document.createElement('div')
+    const item=featured?row.match:row
+    line.className='rs-row rs-discovery'
+    line.setAttribute('role','listitem')
+    line.dataset.id=row.id
+    line.innerHTML=`<button class="rs-track">
+      <span class="rs-lanes"></span><span class="rs-title"><b></b><small></small></span>
+      <span class="rs-notes"></span><span class="rs-length"></span></button>`
+    const track=line.firstElementChild
+    const subtitle=[row.artist,row.difficulty,row.creator?'by '+row.creator:''].filter(Boolean).join('  ·  ')
+    track.querySelector('.rs-lanes').textContent=row.keys+'K'
+    track.querySelector('b').textContent=row.title
+    track.querySelector('small').textContent=subtitle
+    track.querySelector('.rs-notes').textContent=featured?row.stars.toFixed(2)+' ★':row.count+' notes'
+    track.querySelector('.rs-length').textContent=featured?(item?'Play':'↗'):time(row.finalImpact)
+    track.title=[row.title,subtitle].join('  ·  ')
+    if(featured){
+      const link=document.createElement('a')
+      link.href=row.url
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      link.textContent='osu! ↗'
+      link.setAttribute('aria-label','Open '+row.title+' on osu! in a new tab')
+      line.append(link)
+      track.classList.toggle('rs-found',!!item)
+      if(!item){
+        track.setAttribute('aria-label',link.getAttribute('aria-label'))
+        track.onclick=()=>link.click()
+        return line
+      }
+    }else{
+      const save=document.createElement('button')
+      save.className='rs-save'
+      save.textContent=saved.has(row.localId)?'Saved':'Save'
+      save.disabled=saved.has(row.localId)
+      save.onclick=()=>remember([],row)
+      line.append(save)
+    }
+    track.onclick=()=>choose(item.id,item)
+    if(session.tracks[session.index]?.chart.id===(item.localId??item.id))track.setAttribute('aria-current','true')
+    return line
   }
   // Dismissal cancels late UI work, never an already requested storage write.
   async function run(task,message='') {
@@ -340,11 +427,14 @@ export function createSetlist(ctx,root,session,actions) {
     if (current()) saved=new Map(data.map(row=>[row.id,row]))
     return current()
   }
-  function choose(id) {
+  function choose(id,row) {
     run(async current=>{
+      const folderEntry=row?.load?await row.load():null
+      if(!current())return
+      if(folderEntry)row.localId=id=folderEntry.chart.id
       let index=session.tracks.findIndex(t=>t.chart.id===id)
       if (index<0) {
-        const entry=await storage.read(id)
+        const entry=folderEntry??await storage.read(id)
         if (!current()) return
         // Keep the current import batch and just one additional disk song.
         session.tracks=session.tracks.filter(track=>track!==session.fromSongbook)
@@ -355,14 +445,20 @@ export function createSetlist(ctx,root,session,actions) {
       dlg.close()
     },'Opening score…')
   }
-  function remember(entries) {
+  function remember(entries,row) {
     run(async current=>{
+      if(row){
+        const entry=await row.load()
+        if(!current())return
+        row.localId=entry.chart.id
+        entries=[entry]
+      }
       await storage.remember(entries,stars)
       if (!await reload(current)) return
       for (const entry of entries) stars.delete(entry.chart.id)
       confirm=null
       notice.textContent='Saved in this browser.'
-      redraw({id:entries[0].chart.id,selector:'.rs-track'})
+      redraw({id:row?.id??entries[0].chart.id,selector:'.rs-track'})
     },'Saving a copy in this browser…')
   }
   function favorite(row) {
@@ -409,6 +505,33 @@ export function createSetlist(ctx,root,session,actions) {
     if (!busy) notice.textContent=''
     redraw()
   }
+  function switchSource(next){
+    source=next
+    reset()
+    change()
+  }
+  for(const tab of tabs)tab.onclick=()=>switchSource(tab.dataset.source)
+  scan.onclick=()=>{if(!busy&&!session.selecting)picker.click()}
+  picker.onchange=()=>{
+    const files=Array.from(picker.files)
+    picker.value=''
+    if(!files.length)return
+    run(async current=>{
+      controller=new AbortController()
+      const result=await library.indexFolder(files,{signal:controller.signal,onProgress:(done,total,found)=>{
+        if(current())notice.textContent='Checked '+done+' / '+total+' files · '+found+' playable'
+      }})
+      if(!current())return
+      if(!result.rows.length){
+        notice.textContent='No playable 4–7K osu!mania charts found. Choose a Songs folder or import an exported .osz.'
+        return
+      }
+      session.folderSongs=result.rows
+      switchSource('folder')
+      notice.textContent=result.skipped?result.skipped+' unsupported or incomplete files skipped.':''
+    },'Reading chart details…')
+  }
+  dlg.onclose=()=>{controller?.abort();controller=null}
   function open() {
     if (closed || dlg.open || session.selecting) return
     busy=false
@@ -428,6 +551,7 @@ export function createSetlist(ctx,root,session,actions) {
     for (const id of stars) if (!live.has(id)) stars.delete(id)
     if (!session.tracks.includes(session.fromSongbook)) session.fromSongbook=null
     if (dlg.open) {
+      source='library'
       reset()
       notice.textContent=notices[0]??''
       redraw()
@@ -436,8 +560,8 @@ export function createSetlist(ctx,root,session,actions) {
   function pad(buttons,prev,dir) {
     const pressed=i=>buttons[i]&&!prev[i]
     if (pressed(1)) return dlg.close()
-    if (pressed(3)) return favorites.click()
-    const choices=[...dlg.querySelectorAll('button')].filter(button=>!button.disabled&&!button.closest('[hidden]'))
+    if (pressed(3)&&!favorites.hidden) return favorites.click()
+    const choices=[...dlg.querySelectorAll('button,a')].filter(button=>!button.disabled&&!button.closest('[hidden]'))
     const active=document.activeElement
     const pos=choices.indexOf(active)
     if (dir) choices[(Math.max(0,pos)+dir+choices.length)%choices.length]?.focus()
@@ -470,6 +594,7 @@ export function createSetlist(ctx,root,session,actions) {
   all.onclick=()=>remember(incoming())
   return {open,refresh,pad,get isOpen(){return dlg.open},dispose(){
     closed=true
+    controller?.abort()
     dlg.remove()
     style.remove()
   }}
