@@ -77,7 +77,7 @@ export function createMixer({state,sources,readSource}) {
     }
     // 'at' is a DOMHighResTimeStamp on the same timeline as keyboard events.
     // Convert once per scheduled cue, including the compressor lookahead.
-    function play(name,{gain=1,rate=1,pan=0,delay=0,at}={}) {
+    function play(name,{gain=1,rate=1,pan=0,delay=0,at,offset=0}={}) {
       if(done || !ctx || closed || isMuted() || gain<=0)return
       const clip=data?.[name]
       if(!clip)return
@@ -96,7 +96,7 @@ export function createMixer({state,sources,readSource}) {
         src.playbackRate.value=clamp(rate,.25,4)
         stereo.pan.value=clamp(pan,-1,1)
         amp.gain.value=clamp(gain,0,2)
-        src.start(Math.max(ctx.currentTime,when))
+        src.start(Math.max(ctx.currentTime,when),offset)
       }
       if(clip.buffer)start(clip.buffer)
       else clip.ready.then(start)

@@ -22,7 +22,8 @@ export function createHaven(ctx) {
     audio:mod('transport').createTransport(), pressed:new Set(), holds:new Map(),
     owner:null, frozen:false, selecting:false, weapon:'longsword'
   }
-  const s=session, {audio,pressed,holds}=s
+  const s=session, {pressed,holds}=s
+  let audio=s.audio
   const active=()=>s.phase==='intro'||s.phase==='playing'
   const entry=()=>s.tracks[s.index]
   // Keep one official track beside local songs. An encounter belongs to
@@ -357,7 +358,14 @@ export function createHaven(ctx) {
     s.plan=plan
     hud.status('')
     try {
-      const prepared=audio.prepare(plan.trial?mod('oar'):entry(),sources,ctx.readSource)
+      // An Update can land midway through a held note. Keep that source
+      // running, then adopt the new audio code at the next song boundary.
+      if(audio.rhythmPart!==mod('transport').rhythmPart) {
+        const next=mod('transport').createTransport()
+        audio.dispose()
+        s.audio=audio=next
+      }
+      const prepared=audio.prepare(plan.trial?mod('oar'):entry(),sources,ctx.readSource,plan.chart)
       phase('approach')
       const [,arrived]=await Promise.all([prepared,plan.pans?explore.walkToPans():explore.walkToEncounter(s.tracks[0].chart.id)])
       if (!current()||s.request!==token) return
@@ -417,8 +425,11 @@ export function createHaven(ctx) {
     if (now-lastSound<48) return
     lastSound=now
     const missed=event.grade==='miss'
+    // The score carries the on-beat accent. Retain a softer reactive
+    // weapon sound, starting at its transient rather than its lead-in.
     bank.play(missed?'block':event.defense?'guard':'swish'+(event.index%3),
-      {gain:settings.effects*(missed?.24:.29),rate:.93+(event.lane%4)*.07,pan:event.lane===0?-.17:.09})
+      {offset:missed?.021:event.defense?.042:[.043,.049,.041][event.index%3],
+        gain:settings.effects*(missed?.21:.15),rate:.93+(event.lane%4)*.07,pan:event.lane===0?-.17:.09})
   }
   function launch(plan,at) {
     clear()
@@ -689,7 +700,7 @@ export function createHaven(ctx) {
     if(s.phase!=='town'&&!active())return
     if(explore.wheel(event,active()))event.preventDefault()
   },{passive:false,signal})
-  for (const name of ['pointerdown','keydown']) window.addEventListener(name,audio.unlock,{signal})
+  for (const name of ['pointerdown','keydown']) window.addEventListener(name,()=>audio.unlock(),{signal})
   function loseFocus() {
     explore.interrupt()
     explore.release()
@@ -746,7 +757,7 @@ export function createHaven(ctx) {
       if (tailor.isOpen)tailor.hints()
       if (s.phase==='ready')hud.select(s.tracks,s.index,settings,padKeys(s.selected.keys),s.selected)
     }
-    audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music)
+    audio.setVolume(state.settings.sound===false || document.hidden?0:settings.music,settings.noteGuide)
     let upcoming=null,elapsed=99
     if(s.phase==='ready'&&!s.selecting&&!ensemble.waiting&&!claims.restoring&&
         s.selected?.id==='bellhart'&&!s.selected.local&&

@@ -367,7 +367,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     music.loop('theme','canal',{gain:underground||playing||coastal||wild||journey.zone==='resonator'?0:level*settings.music*(outdoors?.66:.48),fade:playing?.85:1.4})
     const quiet=performance.now()-pealAt<1600
     cistern?.loop('cistern','cup',{gain:underground&&!playing?level*settings.music*(quiet?.26:.76):0,fade:quiet?.092:1.2})
-    kilns?.loop('kilns','kilns',{gain:wild?level*settings.music*.63:0,fade:1.4})
+    kilns?.loop('kilns','kilns',{gain:wild&&!playing?level*settings.music*.63:0,fade:playing?.32:1.4})
     const listening=performance.now()-knockAt<1810
     harbor?.loop('harbor','thimble',{gain:coastal&&!playing?level*settings.music*(listening?.14:.65):0,fade:listening?.085:1.4})
     const bank=coastal?.65+.35*clamp(-player.z/10):wild?.28:outdoors?clamp(1-Math.abs(player.x)/17):.075

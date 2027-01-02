@@ -10,7 +10,7 @@ export function defaults() {
     },
     layoutVersion:5,approach:1160, hitPosition:.8, laneWidth:.81, noteSize:.8, highwayPosition:.75,
     noteShape:'gem', offenseColor:'#51ceff', defenseColor:'#ff766c',
-    visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58,
+    visualOffset:0, inputOffset:0, audioOffset:0, music:.85, effects:.58, noteGuide:.5,
     colorblind:false, reduceMotion:false, reduceFlashes:false,
     personalFx:1, partyFx:1, enemyFx:1, cameraShake:1, cameraMotion:1, backgroundFx:1,
   }
@@ -20,7 +20,7 @@ const ranges = {
   approach:[350,3500,10], hitPosition:[.6,.9,.01], laneWidth:[.7,1.25,.01],
   noteSize:[.6,1.5,.01], highwayPosition:[0,1,.01],
   visualOffset:[-300,300,1], inputOffset:[-250,250,1], audioOffset:[-300,300,1],
-  music:[0,1,.01], effects:[0,1,.01],
+  music:[0,1,.01], effects:[0,1,.01], noteGuide:[0,1,.01],
   ...Object.fromEntries(combatFields.map(key=>[key,[0,1,.05]])),
 }
 const aliases = {
@@ -141,7 +141,7 @@ const resetFields = [
   ['bindings'],
   ['approach','hitPosition','laneWidth','noteSize','highwayPosition','noteShape','offenseColor','defenseColor'],
   ['audioOffset','visualOffset','inputOffset'],
-  ['music','effects','colorblind','reduceMotion','reduceFlashes'],
+  ['music','effects','noteGuide','colorblind','reduceMotion','reduceFlashes'],
   combatFields,
 ]
 const template = `
@@ -210,6 +210,7 @@ const template = `
           <div>
             <h3>Sound</h3>
             ${slider('music','Music')}
+            ${slider('noteGuide','Note accents','Marks each target in the score. Set to zero to mute.')}
             ${slider('effects','Effects')}
             <small class="muted" hidden>Game sound is off. Enable sound in the main menu to hear music and effects.</small>
           </div>
