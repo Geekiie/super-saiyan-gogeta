@@ -261,6 +261,14 @@ export function drawBellhart(brush,pose){
   const angle=.12*sin(t*2.8)-.29*dip+swing
   const bx=nx-11*cos(neck)-7*sin(neck),by=ny+7*cos(neck)-11*sin(neck)
   bell(brush,bx,by,angle)
-  hartHead(brush,hx,hy,-.09-dip*.65+rear*.43+.12*rock-.2*strike,dip,t,blink,pose.freed,swing)
-  return {chime:{x:bx-5*Math.sin(angle),y:by+5*Math.cos(angle)}}
+  const pitch=-.09-dip*.65+rear*.43+.12*rock-.2*strike
+  hartHead(brush,hx,hy,pitch,dip,t,blink,pose.freed,swing)
+  // Match the actual fork endpoints even when the head drops for a low sweep.
+  const tine=(u,v,far=false)=>{
+    const a=pitch*(far?.72:.85)
+    return {x:hx-(far?7:1)+u*cos(a)-v*sin(a),y:hy-(far?7:8)+u*sin(a)+v*cos(a)}
+  }
+  return {chime:{x:bx-5*sin(angle),y:by+5*cos(angle)},
+    brow:tine(-27,-21,true),crown:tine(9,-35),tip:tine(32,-40),
+    flank:{x:px(25,0),y:py(25,0)}}
 }

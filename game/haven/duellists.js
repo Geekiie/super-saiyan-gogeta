@@ -598,6 +598,104 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     bell.ground.scale.y=.48
     bell.ground.material.opacity=.65*(1-clamp(y*2))
   }
+  // Paint an extra cel on the enemy's pixel grid. Keep it separate from
+  // the cutout so the streaks cast no shadow and never paint over a face.
+  // One sheet serves all three enemies, including the long fluke stroke.
+  const smearWidth=274,smearHeight=206,sx=110,sy=184
+  const smearInk=hart?['692440','dd4b27','ff9225','ffe582','fffedf']:
+    windray?['20236b','1462a5','05d9cf','85ffe6','faffd9']:
+      ['642036','c83b2c','ff7712','ffd84f','fff6ce']
+  const swath=createRaster(T,smearWidth,smearHeight,sx,sy,{
+    rim:smearInk[3],shade:smearInk[0],dark:smearInk[1],mid:smearInk[2],hot:smearInk[4]})
+  const smear=mesh(new T.PlaneGeometry(smearWidth/PPM,smearHeight/PPM)
+    .translate((smearWidth/2-sx)/PPM,(sy-smearHeight/2)/PPM,-.067),
+    new T.MeshBasicMaterial({map:own(swath.texture),transparent:true,depthWrite:false,fog:false}))
+  smear.name='Enemy attack smear'
+  smear.visible=false
+  smear.renderOrder=3
+  function drawRush({at,poly,line,dot},age){
+    const span=.28+.72*ease((age+.127)/.161)
+    const scatter=ease((age+.014)/.21)
+    // Split the contours into broken speed lines after contact.
+    function quill(tip,dx,dy,bend,w,delay=0){
+      const stretch=max(.08,span-delay*.24)
+      const rise=(dy-18*scatter)*stretch,run=dx*stretch
+      const width=w*stretch*(1-.79*scatter)
+      const length=Math.hypot(run,rise)
+      const u=-rise/length,v=run/length
+      at(tip.x,tip.y)
+      function pt(t,d=0){
+        const h=4*t*(1-t)*bend*stretch+width*d
+        return [Math.round(t*run+u*h),Math.round(t*rise+v*h)]
+      }
+      function blade(ink,a,b,edge,size){
+        const vertices=[]
+        for(let i=0;i<=8;i++){
+          const t=i/8
+          vertices.push(...pt(mix(a,b,t),edge+size*t*(1-t)*1.4))
+        }
+        for(let i=7;i>0;i--){
+          const t=i/8
+          vertices.push(...pt(mix(a,b,t),edge-size*t*(1-t)*(i===5?1.2:2.7)))
+        }
+        poly(ink,...vertices)
+      }
+      const split=.49*scatter
+      blade('shade',-.065+split,.98,.12,.97)
+      blade('dark',-.026+split,.91,.11,.81)
+      blade('mid',split,.83,.18,.62)
+      blade('rim',split,.76,.24,.39)
+      blade('hot',split,.56,.28,.21)
+      blade('rim',.17+split,.78,-.64,.18)
+      blade('mid',.23+split,1.03,-.76,.24)
+      blade('hot',.29+split,.84,-.75,.13)
+      blade('mid',.25+split,.82,1.02,.24)
+      // Advance the flecks along the edge at a stable rate.
+      for(let i=0;i<4;i++){
+        const t=.08+.168*i+.4*scatter+.09*delay
+        const d=(i%2?-1:1)*(1.2+.1*i+scatter)
+        line(i%2?'rim':'mid',...pt(t,d),...pt(t+.07,d-.16))
+        dot('hot',...pt(t,d),2,1)
+      }
+    }
+    const a=foe.tip
+    if(hart){
+      quill(a.flank,84,-8,-6,7)
+      quill(a.brow,69,-54,-17,13,.23)
+      quill(a.crown,91,-25,-10,12,.44)
+      quill(a.tip,72,-5,-1,7,.81)
+    }else if(windray){
+      quill(a.eyes,100,-49,-11,15)
+      quill(a.far,75,-39,-9,11,.57)
+      quill(a.wing,62,-78,13,16,.3)
+    }else{
+      quill(a.tail,63,-29,-15,12,.44)
+      quill(a.nose,77,-64,-25,17)
+      quill(a.wing,50,-18,9,8,.33)
+    }
+  }
+  let lastSmear=-1
+  function attackSmear(dt,view){
+    smear.visible=false
+    if(!enemy||quiet||view.idle||ending||!foe.sprite.visible||!foe.tip)return
+    // At high density, let contact win over the next windup. A warning
+    // may be a little late while the judgement window is still open.
+    const warning=view.upcoming?.defense?-view.upcoming.inMs/1000:-1
+    const impact=dive-dt
+    const windup=ease((warning+.128)/.113)*(1-ease(warning/.15))
+    const after=1-ease((impact-.048)/.168)
+    const age=after>=windup?impact:warning
+    const strength=max(after,windup)*(1-clamp(view.still??0))
+    if(strength<=.01)return
+    if(lastSmear!==foe.frame || age===0){
+      swath.draw(drawRush,age)
+      lastSmear=foe.frame
+    }
+    smear.visible=true
+    smear.material.opacity=enemy*.96*strength
+    smear.position.copy(foe.sprite.position)
+    smear.quaternion.copy(foe.sprite.quaternion)
+  }
   function animateHart(dt,upcoming){
     const t=ending==='rescue'?finishAge:0
     // With stamina remaining, the hart keeps the chain and retreats
@@ -1060,6 +1158,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     animateKeeper(ally,dt,view,true)
     intensity=enemy
     if(!flight)animateHart(dt,view.upcoming)
+    attackSmear(dt,view)
     intensity=personal
     if(view.art&&!view.idle&&ending===null)seal(view.art)
     intensity=enemy

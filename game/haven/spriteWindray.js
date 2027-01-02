@@ -305,9 +305,9 @@ export function drawWindray(brush,pose={}){
   const head={x:round(-3*tilt-6*sweep),y:-58+round(3*attack-4*hurt-3*brace)}
   const knot={x:head.x-38,y:head.y+10+round(tilt*9)}
   train(brush,time,tilt,wing,run,free,attack,brace,hurt,flare)
-  sail(brush,head,time,wing,bank,tilt,true,free,sweep)
+  const far=sail(brush,head,time,wing,bank,tilt,true,free,sweep)
   const eyes=mantle(brush,head,tilt,time,blink,attack)
   const tip=sail(brush,head,time,wing,bank,tilt,false,free,sweep)
   if(!freed)catchline(brush,knot,eyes,tilt,time,bind)
-  return {knot,eyes,wing:tip}
+  return {knot,eyes,wing:tip,far}
 }
