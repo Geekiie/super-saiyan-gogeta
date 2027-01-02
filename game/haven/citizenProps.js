@@ -29,48 +29,36 @@ export function drawKit({at,poly:p,line:l,dot:d},pose) {
     return
   }
   if(role==='keeper'){
-    // Sling the sword hilt near one shoulder. The hammer sits across the
-    // shoulders. The two knives have short sheaths at the hip instead.
-    // Carry the pommel behind the nape, leaving the profile unobstructed.
-    at(sx-2,sy+10,-.75+.2*side+.05*swing)
+    // Carry the scabbard at the hip, clear of the head in every view.
+    // The short steel throat and dark wrap stay readable on a rear turn.
+    const {hipX,hipY,run,drive}=pose
+    const sway=.055*swing+.035*drive
     if(weapon==='daggers'){
-      for(let i=-1;i<=1;i+=2){
-        at(sx+8*i,sy+16,-i*.39)
-        l('ink',0,-7,0,12,5);l('brass',0,-6,0,11,3)
-        l('teal0',0,2,0,10,2);l('sky',-1,3,-1,8)
-        l('gold',-3,0,3,0,2);l('sun',-3,0,-1,0)
-        d('sky',-1,-6,2)
+      for(const sign of [-1,1]){
+        at(hipX+sign*6,hipY,-sign*(.4+side*.16)+sway)
+        l('ink',0,-6,0,10,4);l('boot',0,-5,0,9,2)
+        l('pewter',0,1,0,8)
+        l('ink',-2,0,3,0,3);l('steel',-2,0,3,0)
       }
       return
     }
     if(weapon==='hammer'){
-      l('ink',0,-24,0,23,6)
-      l('leather',0,-23,0,22,4)
-      for(let i=8;i<22;i+=3)l('seam',-1,i-1,1,i)
-      l('gold',-1,21,1,21,2)
-      p('ink',-12,-27,12,-27,14,-24,14,-13,11,-10,-12,-10,-14,-13,-14,-25)
-      p('pewter',-11,-26,11,-26,13,-24,13,-13,10,-11,-11,-11,-13,-13,-13,-24)
-      p('edge',-12,-21,-4,-19,11,-22,12,-15,10,-12,-11,-12)
-      p('teal1',-8,-25,9,-25,9,-12,-8,-12)
-      p('teal3',-8,-25,9,-25,8,-22,-5,-19)
-      for(let i of [-8,8]){
-        l('brass',i,-25,i,-12,3);l('gold',i,-25,i,-15)
-      }
-      p('gold',-6,-19,0,-25,6,-19,0,-13)
-      p('teal0',-4,-19,0,-23,4,-19,0,-15)
-      d('sky',-1,-20,3,3);d('glow',-1,-20)
-      l('steel',-12,-24,12,-24);l('shine',-12,-24,-9,-24)
+      at(hipX-3,hipY-3,-1.02+.22*side+sway)
+      l('ink',0,-11,0,17,5);l('boot',0,-10,0,16,3)
+      l('seam',-1,-9,-1,15)
+      p('ink',-9,-17,9,-17,11,-15,11,-6,9,-4,-9,-4,-11,-6,-11,-15)
+      p('black',-9,-16,9,-16,10,-14,10,-7,8,-5,-8,-5,-10,-7,-10,-14)
+      p('pewter',-9,-16,9,-16,10,-14,10,-12,-10,-10,-10,-14)
+      for(const i of [-8,8])l('steel',i,-15,i,-6,2)
+      l('shine',-8,-16,-4,-16)
       return
     }
-    l('ink',0,-23,0,27,6);l('boot',0,-22,0,26,4)
-    d('gold',-2,-23,5,3);d('sky',-1,-22,3,2);d('glow',-1,-22)
-    for(let i=-19;i<-10;i+=3)l('seam',-1,i,1,i+1)
-    l('ink',-7,-10,7,-10,4);l('gold',-7,-10,7,-10,2)
-    l('sun',-7,-10,-4,-10);d('brass',-3,-11,6,5)
-    d('teal1',-2,-10,4,3);d('sky',-1,-10,2,2);d('glow',-1,-10)
-    l('teal0',0,-5,0,23,4);l('teal3',-1,-4,-1,22)
-    l('gold',-2,-5,2,-5,2);l('gold',-2,22,2,22,2)
-    d('gold',-1,25,3,3);d('sun',-1,25)
+    at(hipX-5,hipY,.49+side*(.45+.25*run)+sway)
+    l('ink',0,-9,0,23,5);l('bark',0,-8,0,22,3)
+    l('leather',0,-7,0,-2,2)
+    l('pewter',-1,1,-1,21)
+    l('ink',-4,0,4,0,3);l('steel',-4,0,4,0)
+    l('steel',-1,22,1,22)
   }else if(role==='orro'){
     at(sx-side*10,sy+5,.12+.04*swing)
     // Skiff ribs lashed onto the surveyor's pack.

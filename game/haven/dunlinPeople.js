@@ -144,17 +144,19 @@ export function createPeople(ctx,scene,camera) {
     }
     const v=min(9,max(0,actor.speed||0)),dog=role==='dog',reduce=view.reduceMotion
     const run=min(1,max(0,(v-3)/2.4))
-    const target=min(1,v*.58)
+    // A short, slow step still needs a full weight transfer. Scale cadence
+    // and reach together for the townsfolk walking at roughly 1 metre/sec.
+    const target=dog?min(1,v*.58):min(1,Math.sqrt(v/2.45))
     const follow=o.frame===-1?1:1-exp(-dt*20)
     pose.effort+=(target-pose.effort)*follow
     pose.run+=(run-pose.run)*follow
-    const stride=dog ? .98+run*.66 : 1.66+run*.69
+    const stride=dog ? .98+run*.66 : (1.66+run*.69)*max(.42,target)*size/scales.keeper
     pose.phase=(pose.phase+dt*v*2*PI/stride)%(2*PI)
     const idle=pose.effort<.02
     const act=actor.action||'idle'
     const weapon=actor.weapon||'longsword'
     if(idle&&v===0)pose.run=pose.effort=0
-    const frame=idle&&reduce?-2:Math.floor((t+o.seed)*(idle?12:(reduce?16:30)))
+    const frame=idle&&reduce?-2:Math.floor((t+o.seed)*(idle?15:reduce?16:role==='keeper'?60:30))
     const relic=id===local?view.relic:id===guest?view.partnerRelic:0
     if(o.frame===frame&&pose.relic===relic && dir===o.dir && pose.act===act && pose.weapon===weapon&&pose.reduce===reduce)return
     pose.relic=relic

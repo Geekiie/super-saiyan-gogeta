@@ -5,23 +5,45 @@ const {sin,cos,abs,max,min,round,PI}=Math
 const wearApron = new Set(['dessa','cook','fishmonger','potter','eda'])
 const longCoat = new Set(['keeper','pilot','passenger','villager','trader','finch'])
 const longSkirt = new Set(['villager','passenger','dyer'])
+const basket = new Set(['trader','fishmonger'])
+const freeArm = new Set(['villager','tavi','fishmonger','trader','pilot','orro','dessa'])
+
+// A stride starts at heel contact. During support, counter the body's
+// translation at a constant rate. During recovery the heel folds behind the
+// knee first, then the lower leg extends ahead of the body for the landing.
+export function stepAt(cycle,run) {
+  const contact=.48-.085*run
+  const length=(1.66+.69*run)*40
+  const u=max(0,(cycle-contact)/(1-contact))
+  const bend=sin(u*PI)
+  const swing=u*u*(3-2*u)
+  return {
+    travel:length*(contact*.5-cycle+swing),
+    lift:bend*bend*(7+7*run)*(1+.42*cos(u*PI)),
+    toe:sin(2*PI*u)*(.4+.17*run)+.26*bend,
+    bend
+  }
+}
 
 function foot({at,poly:p,line:l,dot:d},pose,sign) {
-  const {front:f,side:s,drive,walk,run,stance,hipX,hipY,sit,role}=pose
-  const far=s>.3?sign===1:sign*drive*f<-.15
-  // A planted boot travels back relative to the body. Match the middle of
-  // that stroke to the metres per step used by the travelling pose clock.
-  const stride=drive*sign*(11+4.5*run), lift=max(0,-sign*walk)*(6+6*run)
+  const {front:f,side:s,phase,run,stance,hipX,hipY,sit,role}=pose
+  const cycle=(phase/(2*PI)+(sign>0?0:.5))%1
+  const {travel,lift:rise,toe:angle,bend}=stepAt(cycle,run)
+  const far=s>.3?sign===1:travel*f<0
   const keeper=role==='keeper',wide=keeper||role==='trader'||role==='dessa'
   const step=pose.effort
+  const stride=travel*step,lift=rise*step
   const stanceWidth=wide?6:longSkirt.has(role)?4:5
-  const resting=keeper?1-step:0
-  const spread=stanceWidth*(1-s)+s*((wide?4:3)*(1-step)+resting)
-  const heelX=round(sign*spread+stride*s+sit*(8*s)+s*resting)
-  const heelY=min(-3,round(-3-lift+f*stride*.36-sign*s*(1+resting)))
+  const resting=1-step
+  const spread=(stanceWidth*resting+4*step)*abs(f)+s*(wide?5:4)*resting
+  const heelX=round(sign*spread+stride*s+sit*(8*s))
+  const depth=f*stride*.29-sign*s*resting
+  const heelY=round(-3-lift+min(2,max(-4.6,depth)))
   const hip=hipX+sign*(3.5-2.5*s)
-  const kneeX=round((heelX+hip)*.5+s*(1.4+lift*.91+sit*8+resting*(sign>0?1.8:-1)))
-  const kneeY=round((hipY+heelY)*.5-lift*.34-sit*5)
+  const fold=step*bend*(6+3*run)
+  const flex=1.65+fold+.32*lift+sit*8+resting*(sign>0?1.5:-1)
+  const kneeX=round((heelX+hip)*.5+s*flex)
+  const kneeY=round((hipY+heelY)*.5-lift*.32-sit*5+f*fold*.2)
   at(0,0)
   const stocking=longSkirt.has(role)||role==='potter'||role==='pilot'
   // Taper the breeches to the knee, then leave a break before the boot
@@ -43,14 +65,14 @@ function foot({at,poly:p,line:l,dot:d},pose,sign) {
   p('ink',-4,-2,4,-2,3,2,0,3,-3,2)
   p('bark',-3,-1,3,-1,2,1,0,2,-2,1)
   l(far?'boot':'leather',-2,-1,2,-1)
-  if(!far&&wide){d('brass',-2,-1,2,2);d('gold',-2,-1,2)}
-  at(heelX,heelY,s*(.033*lift-.16*sign*drive*(1-abs(walk))))
+  if(!far&&wide&&!keeper){d('brass',-2,-1,2,2);d('gold',-2,-1,2)}
+  at(heelX,heelY,s*angle*step)
   const toe=round(4+3*s),turn=s<.3?sign:1
   p('ink',-3*turn,-3,2*turn,-3,3*turn,-1,toe*turn,0,(toe+1)*turn,1,(toe+1)*turn,3,-3*turn,3)
   p(far?'boot':'leather',-2*turn,-2,2*turn,-2,2*turn,-1,toe*turn,1,toe*turn,2,-2*turn,2)
   l(stocking?'trim2':far?'leather':'seam',-2,-2,1,-2)
   l('bark',-2*turn,1,(toe-1)*turn,1)
-  if(!far&&f>=0)l('bone',(toe-3)*turn,0,(toe-2)*turn,0)
+  if(!far&&f>=0&&!keeper)l('bone',(toe-3)*turn,0,(toe-2)*turn,0)
 }
 
 function skirt({at,poly:p,line:l,dot:d},pose) {
@@ -60,7 +82,15 @@ function skirt({at,poly:p,line:l,dot:d},pose) {
   const drift=round(2*swing+run*4)
   const end=length-(sit?5:0)
   const train=round(9+6*s*run+1.6*swing)
-  if(role==='keeper'||role==='pilot'){
+  if(role==='keeper'){
+    const back=7+round(s*(pose.effort+3*run)+swing)
+    p('ink',-6,-3,5,-3,8,7,3,8,1,6,-2,9,-back,7)
+    p('teal1',-5,-2,5,-2,7,6,3,7,1,5,-2,8,1-back,6)
+    p('teal2',-4,-2,4,-2,5,5,1,4,-2,7,3-back,5)
+    l('teal3',-3,0,-5,5)
+    return
+  }
+  if(role==='pilot'){
     const tail=train+4+drift
     const reach=round(4+s*3)
     p('ink',-5,-4,5,-4,6,1,9,end-2,5,end,2,6,-4,end,-tail,end-3,-tail+3,end-6,-tail-1,end-7,-7,2)
@@ -132,13 +162,27 @@ function skirt({at,poly:p,line:l,dot:d},pose) {
 }
 
 function coat({at,poly:p,line:l,dot:d},pose) {
-  const {role,sx,sy,swing,hipX,hipY,front:f,side:s,drive}=pose
+  const {role,sx,sy,swing,hipX,hipY,front:f,side:s}=pose
   const w=round((role==='cook'||role==='trader'?9:longSkirt.has(role)?7:8)-s*2)
-  const k=role==='keeper',apron=wearApron.has(role),light=k||role==='cook'
+  const k=role==='keeper',apron=wearApron.has(role),light=role==='cook'
   const belt=round((role==='cook'||role==='trader'?7:6)-s)
   const pale=light?'shell':'teal3',dark=light?'bone':'teal2',high=light?'ivory':'teal4'
   const length=hipY-sy
-  at(sx,sy,.05*drive-.18*s*pose.run)
+  at(sx,sy,Math.atan2(sx-hipX,length))
+  if(k){
+    // Linen tunic with a broad shadow under the scarf and one side fold.
+    p('ink',-w,-2,-3,-4,3,-4,w,-2,w,5,belt,length+1,-belt,length+1,-w,4)
+    p('teal1',1-w,-1,-3,-3,3,-3,w-1,-1,w-1,5,belt-1,length,1-belt,length,1-w,4)
+    p('teal2',1-w,0,0,2,w-2,0,w-3,6,1,length-1,-belt+2,length-2)
+    p('teal3',2-w,0,0,2,2,4,0,7,2-w,4)
+    l('teal3',3-w,5,2-belt,11)
+    l('teal1',-2,length-4,3,length-6)
+    at(hipX,hipY,.08*swing)
+    l('ink',1-belt,0,belt-1,0,4)
+    l('leather',1-belt,0,belt-1,0,2)
+    if(f>=0){d('brass',round(s*3)-1,-1,3,3);d('seam',round(s*3),0)}
+    return
+  }
   p('ink',-w,-2,-3,-4,3,-4,w,-2,w,5,belt,length,-belt,length,-w,4)
   p(dark,-w+1,-1,-3,-3,3,-3,w-1,-1,w-1,5,belt-1,length,-belt+1,length,-w+1,4)
   p(pale,-w+1,0,-2,-1,2,-3,4,4,0,length-3,-belt+1,length-1)
@@ -188,34 +232,28 @@ function coat({at,poly:p,line:l,dot:d},pose) {
 }
 
 function ribbons({at,line:l},pose) {
-  const {side:s,sx,sy,time,run}=pose
+  const {side:s,sx,sy,time,run,effort,phase}=pose
   at(sx-4,sy-1)
-  const fly=s*(9+18*run)+4
-  const path=pose.ribbon??=new Int16Array(36*3)
-  for(let n=0;n<2;n++){
-    const end=n?29:35
-    for(let j=1;j<=end;j++){
-      const u=j/end
-      const curve=sin(time*4-j*.17+n*2)
-      path[j*3]=round(-(n?.85:1)*fly*u+u*((n?6:-9)+2*curve)+sin(u*PI*2)*1.5)
-      path[j*3+1]=round(u*((n?19:29)-run*11-8*s)+curve*u*3+sin(time*5-j*.29)*u*1.5)
-      path[j*3+2]=curve<-.5?2:curve<-.22?1:0
-    }
-    // Stroke the entire contour before filling it. In a tight fold each
-    // segment would otherwise overwrite the previous one in dark ink.
-    for(let pass=0;pass<3;pass++)for(let j=1;j<=end;j++){
-      const k=j*3,x=path[k],y=path[k+1],px=path[k-3],py=path[k-2]
-      const w=min(n?3:4,end-j+1)
-      if(pass===0)l('ink',px,py,x,y,w+2)
-      else if(pass===1)l('crimson',px,py,x,y,w)
-      else {
-        l(path[k+2]?'silk':'red',px-.5,py-.5,x-.5,y-.5,max(1,w-1))
-        if(path[k+2]===2)l('fire',px-1,py-1,x-1,y-1)
-      }
-    }
-    for(let j=end-7;j<=end-4;j+=3){
-      const x=path[j*3],y=path[j*3+1]
-      l('gold',x-1,y-1,x+1,y+1)
+  const fly=s*(6+9*effort+9*run)+3
+  const end=22
+  const path=pose.ribbon??=new Int16Array((end+1)*3)
+  for(let j=1;j<=end;j++){
+    const u=j/end
+    const curve=sin(time*3-j*.23)+effort*.7*sin(phase-j*.22)
+    path[j*3]=round(-fly*u+u*(-5+2*curve)-sin(u*PI)*2)
+    path[j*3+1]=round(u*(19-run*8-6*s)+curve*u*2+sin(time*5-j*.29)*u)
+    path[j*3+2]=curve<-.5?2:curve<-.22?1:0
+  }
+  // Stroke the entire contour before filling it. In a tight fold each
+  // segment would otherwise overwrite the previous one in dark ink.
+  for(let pass=0;pass<3;pass++)for(let j=1;j<=end;j++){
+    const k=j*3,x=path[k],y=path[k+1],px=path[k-3],py=path[k-2]
+    const w=min(4,end-j+1)
+    if(pass===0)l('ink',px,py,x,y,w+2)
+    else if(pass===1)l('crimson',px,py,x,y,w)
+    else {
+      l(path[k+2]?'silk':'red',px-.5,py-.5,x-.5,y-.5,max(1,w-1))
+      if(path[k+2]===2)l('fire',px-1,py-1,x-1,y-1)
     }
   }
 }
@@ -237,7 +275,6 @@ function collar({at,line:l,poly:p,dot:d},pose) {
     p('silk',-6,-3,-2,-1,4,0,-2,1,-6,0)
     l('fire',-6,-2,-4,-1)
     l('silk',2,1,4,0)
-    d('gold',5,-2,2,3);d('sun',5,-2,2)
   }else{
     p('trim1',-8,-3,-1,-2,6,-3,8,0,1,5,-7,3)
     p('trim3',-8,-2,-2,0,6,-2,5,0,0,3,-7,1)
@@ -253,45 +290,39 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
   const slack=1-pose.effort
   const sway=.6*sin(time*2.1+.4)*slack
   const advance=-reach
-  const roll=k?advance*1.7+sway*.65:0
-  const x0=sx+sign*(k?2.5+5.3*abs(f):7-4*s)+s*roll
-  const y0=sy+2-sign*s+(k?1+sign*(.4*slack-sway*.6)-abs(advance)*1.45:f*reach)
+  const roll=advance*1.9+sway*.65
+  const x0=sx+sign*(1.8+5.4*abs(f))+s*roll
+  const y0=sy+2-sign*s*.75+sign*(.7*slack-sway*.6)-abs(advance)*1.25+f*reach
   let ex=x0+sign-round(s*reach*6), ey=y0+9+sign*pose.walk
   let x=x0+sign*2-s*reach*11+s*4, y=ey+9-abs(reach)*2
-  if(k) {
+  const swingArm=k||(!tool&&freeArm.has(role)&&(act==='walk'||act==='idle'))
+  if(swingArm) {
     // Swing from the shoulder. Let the wrist trail by part of a step,
     // so that the forearm keeps flexing as the upper arm changes direction.
-    const upper=-.24+advance*(.57+.46*run)-.12*pose.walk*sign
-    const inner=sign>0?1:.61
-    const lower=upper+inner*slack+(.51+.94*run)*pose.effort+.14*sign*pose.walk
+    const upper=-.18-.3*run+advance*(.69+.42*run)-.19*pose.walk*sign
+    const lower=upper+(.53+.21*sign)*slack+(.58+.97*run)*pose.effort+.23*sign*pose.walk
     const across=max(0,advance*f)
-    const rest=sign>0?1:0
-    const open=abs(f)*(2.1+.8*slack-across)
-    ex=x0+s*10*sin(upper)+sign*open+rest*slack*s*3
-    ey=y0+10*cos(upper)-2*across
-    x=ex+s*(10*sin(lower)+sway)-sign*abs(f)*(1.55+across*(2.8+run*3)+slack*(rest*1.3+sway))
-    y=ey+10*cos(lower)-across*2-rest*slack*1.8
+    const open=abs(f)*(2.55+.65*slack-across)
+    ex=x0+s*10*sin(upper)+sign*open
+    ey=y0+10*cos(upper)-across
+    x=ex+s*(10*sin(lower)+sway)-sign*abs(f)*(.95+across*(4.4+run*2.4)+slack*sway)
+    y=ey+10*cos(lower)-across*2
     // Seen head-on, the elbow foreshortens while the fist comes up
     // across the chest. Keep its silhouette clear of the neck scarf.
     if(f>.4 && advance>0){
-      const curl=run*advance*f*f
-      ey+=curl*5
-      y+=curl*(sy+6-y)
+      const curl=advance*f*f
+      ey+=curl*(1+4*run)
+      y+=curl*(sy+9-3*run-y)
     }
   }
-  if(carry){
+  if(carry&&!swingArm){
     const u=sign<0?-1:1
     x=sx+u*(9-3*s)+s*9; y=sy+15+u*pose.walk*1.5
-    if(!tool&&['villager','tavi','fishmonger','trader','pilot','orro'].includes(role)){
-      x=sx+12+s*2
-      y=sy+19+pose.walk*2
-      ex=x0+2
-      ey=sy+11
-    }
     if(role==='pilot') {x-=tool?5:0;y-=tool?1:0}
     if(role==='cook'||role==='dessa'){
       x=sx+u*9+s*5
-      y=sy+(tool?10-work*6:14)
+      const tapping=act==='tap'||act==='chisel'
+      y=sy+(tool?tapping?10-work*6:18:14)
       if(tool){ex=x0-2;ey=sy+7}
     }
     if(role==='tavi' && act==='sit'){x=sx+u*6+s*6;y=sy+10}
@@ -299,7 +330,7 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
       x=sx+u*5+s*8
       y=sy+15+(act==='fold'?sin(time*3)*2:0)
     }
-    if((role==='trader'||role==='fishmonger')&&tool){x=sx-11+3*s;y=sy+17}
+    if(basket.has(role)&&tool){x=sx-11+7*s;y=sy+18}
     if(role==='finch'){
       const pull=act==='work'?5*work:0
       x=sx+(tool?-8+10*s:8+5*s+pull)
@@ -358,6 +389,25 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
       ey=sy+7+sign*shake
     }
   }
+  if(carry&&!swingArm){
+    // Tools set the wrist target. Keep a soft bend in the elbow, projecting
+    // it out from the ribs in front view and back behind the hand in profile.
+    const loose=act==='walk'||act==='idle'
+    if(loose){
+      x+=s*(tool&&basket.has(role)?3*advance:1.5*advance)
+      y+=.7*pose.stance+.5*sway
+    }
+    const dx=x-x0,dy=y-y0
+    const span=Math.hypot(dx,dy)
+    if(span>20){x=x0+dx*20/span;y=y0+dy*20/span}
+    const bend=Math.sqrt(max(0,100-.25*span*span))
+    const outside=sign*abs(f)-s*.62
+    const targetX=(x0+x)/2+outside*bend*.7
+    const targetY=(y0+y)/2+bend*(dy<0?.45:.52)
+    const blend=loose?1:.52
+    ex+=(targetX-ex)*blend
+    ey+=(targetY-ey)*blend
+  }
   at(0,0)
   l('ink',x0,y0,ex,ey,6);l(far?'teal1':'teal2',x0,y0,ex,ey,4)
   l(far?'teal2':'teal3',x0-1,y0,ex-1,ey,2)
@@ -376,8 +426,7 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
   if(k){
     p('ink',-3,-2,3,-2,3,1,2,4,-2,4,-3,2)
     p(far?'boot':'leather',-2,-1,2,-1,2,2,0,3,-2,2)
-    l(far?'brass':'gold',-2,0,1,0)
-    d('seam',-2,1,2,2);d('sun',-2,0)
+    l(far?'boot':'seam',-2,0,1,0)
   }else{
     p('ink',-3,-3,4,-2,3,3,-3,2)
     p('trim2',-2,-2,3,-1,2,2,-2,1)
@@ -385,12 +434,9 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
   }
   at(x0,y0,k?Math.atan2(x0-ex,ey-y0)*.65:0)
   if(k){
-    p('ink',-5,0,-3,-5,2,-5,5,-2,4,3,1,5,-5,3)
-    p('bone',-4,0,-2,-4,2,-4,4,-1,3,2,1,4,-4,2)
-    p('shell',-4,0,-2,-4,2,-4,3,-1,0,2,-4,1)
-    p('ivory',-3,-2,-2,-4,2,-3,-1,0,-3,0)
-    l('gold',-4,2,2,3);d('brass',-2,1,2,2);d('sun',-2,1)
-    d('brass',1,2,2,2);d('gold',1,2)
+    p('ink',-4,-1,-2,-4,2,-4,4,-1,3,4,-3,4)
+    p('teal2',-3,-1,-2,-3,2,-3,3,-1,3,3,-2,3)
+    p('teal3',-3,-1,-2,-3,2,-3,1,0,-3,2)
   }else{
     p('teal2',-3,-2,0,-4,3,-2,3,3,-3,3)
     l('teal3',-3,-2,0,-3,2);d('teal4',-4,-2,2)
@@ -402,7 +448,6 @@ function arm({at,poly:p,line:l,dot:d},pose,sign,artist) {
     p('boot',-2,-2,2,-2,2,1,0,3,-2,2)
     p(far?'boot':'leather',-2,-2,1,-2,1,1,-1,2,-2,1)
     l(far?'leather':'seam',-2,-1,-2,1)
-    l(far?'brass':'gold',-2,-3,1,-3)
     d('seam',1,1)
     return
   }
@@ -429,21 +474,26 @@ export function drawFigure(brush,pose){
   const {side:s,front:f,role,act,phase,time,run,effort,artist,portrait}=pose
   const sit=act==='sit'?1:0
   const impact=act==='tap'||act==='chisel'||act==='work'
-  const swing=sin(time*3)*.43+effort*sin(phase)*.57
-  const drive=cos(phase)*effort
+  const swing=sin(time*2.6)*.28+effort*sin(phase-.55)*.72
+  const drive=cos(phase-.12)*effort
   const walk=sin(phase)*effort
   const stance=sin(phase*2)*effort
-  const spring=round((walk*walk)*(2+run*2))
+  const spring=round(effort*(.5-(1.45+run*.85)*cos(phase*2-.62)))
   const bow=act==='bow'?1.8+sin(time*3):act==='work'&&role==='eda'?1.2+.3*sin(time*5.5):0
-  const hipX=round(drive*(1-s)*1.2)
+  // Let the pelvis settle over the support leg. The ribcage counter-rotates
+  // while the head tracks the direction of travel instead of the shoulders.
+  const rest=1-effort
+  const balance=basket.has(role)?1.6:role==='orro'?1:role==='pilot'?-1:.75
+  const hipX=round(abs(f)*(balance*rest+1.6*walk)+s*.7*stance)
   // A longer supporting leg gives the belt room to turn independently
   // of the shoulders. Tavi still sits exactly on his crate.
   const hipY=sit?-17:-(role==='tavi'?30:33)-spring
-  const tilt=role==='passenger'?1:role==='trader'||role==='cook'?-1:0
-  const sx=hipX+round(s*(effort*1.3+run*3.5+bow*2)+tilt*(1-effort)-.75*f*drive)
-  const sy=hipY-17+round(.54*cos(time*2.1)+1.6*bow)
-  const hx=sx+round(s*(1+run*2)+.5*f*drive)
-  const hy=sy-8+round(.38*bow+.6*sit)
+  const lean=role==='orro'?2:role==='potter'||role==='passenger'?-.8:0
+  const sx=hipX+round(s*(effort*1.9+run*3.5+bow*2+lean)-.72*f*drive-.5*walk+
+    (.66*sin(time*1.8)-abs(f)*balance*.8)*rest)
+  const sy=hipY-17+round(.6*cos(time*2.1)*rest+1.6*bow+.8*stance+run)
+  const hx=sx+round(s*(1+run*2)+.5*f*drive+.4*walk)
+  const hy=sy-7+round(.38*bow+.6*sit-.55*stance)
   const gaze=act==='listen'?-.14:act==='fold'?.11:act==='talk'?.065*sin(time*7):0
   const nod=.023*stance+.045*drive+.07*run+.08*bow+.12*sit+gaze
   const work=impact ? abs(sin(time*3.15)) : .13+.1*sin(time*2.1)
