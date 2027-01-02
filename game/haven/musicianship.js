@@ -66,12 +66,12 @@ function judgements(chart,stats,events,heads,tails) {
 
 export function measure(chart,stats,events) {
   const song=chart?.id,weapon=chart?.weapon,index=part(song,weapon)
-  if(index<0 || chart.version!==1 || chart.keys!==4 || !Array.isArray(chart.notes) ||
+  if(index<0 || (chart.version!==1 && !(song==='bellhart' && chart.version===2)) || chart.keys!==4 || !Array.isArray(chart.notes) ||
      chart.local || chart.private || chart.lesson || chart.tutorial || chart.modifiers!=null || chart.generatorVersion!=null ||
      (chart.seed==null ? chart.practice || chart.algorithmVersion!=null || weapon!=='longsword' :
        !integer(chart.seed,0,0xffffffff) || chart.algorithmVersion!==1))return null
   const edition=editions[song]
-  if(chart.duration!==edition.duration || chart.finalImpact!==edition.finalImpact ||
+  if(chart.duration!==edition.duration || chart.finalImpact!==(chart.version===2?55012:edition.finalImpact) ||
      chart.beatMs!==edition.beatMs || !Array.isArray(chart.phrases) || chart.phrases.length!==edition.phrases)return null
   const [heads,tails]=counts[index]
   const input=judgements(chart,stats,events,heads,tails)

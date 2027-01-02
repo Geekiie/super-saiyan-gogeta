@@ -1,4 +1,4 @@
-import { encounter, opening } from '../game/haven/catalog.js'
+import { encounter, firstEdition } from '../game/haven/catalog.js'
 import { selection, scoreFor, discardInputs, submitInputs } from './haven-verdict.js'
 import { canOffer, cancelRecovery, resumeDuet } from './haven-reconnect.js'
 import { createDunlinTerrain } from '../game/haven/dunlin.js'
@@ -41,7 +41,7 @@ const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 const live = (p, now) => p?.haven?.expires > now ? p.haven : null
 // Original room snapshots stored only the opening score's weapon and seed.
 const songOf = choice => choice && (choice.id === undefined && choice.version === undefined
-  ? opening : encounter(choice.id, choice.version))
+  ? firstEdition : encounter(choice.id, choice.version))
 const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
   b => b.toString(16).padStart(2, '0')).join('')
 

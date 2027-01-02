@@ -11,13 +11,14 @@ const interval = .75, timeout = 2.5
 // identify themselves on every packet, including after a lost start.
 function identity(msg,catalog) {
   const {id,version,keys=4} = msg
-  if (keys!==4 && !(keys===5 && (id??'bellhart')==='bellhart' && (version??1)===1)) return
+  if (keys!==4 && !(keys===5 && (id??'bellhart')==='bellhart' && [1,2].includes(version??1))) return
   if (id===undefined && version===undefined) return catalog?.opening??{id:'bellhart',version:1}
   if (catalog) return catalog.encounter(id,version)
+  if (id==='bellhart' && version===2) return msg
   if (version===1 && (id==='bellhart'||id==='windray'||id==='dredger')) return msg
 }
 function wire({id,version},keys) {
-  if (id==='bellhart' && version===1 || id===undefined) return keys===5?{keys}:{}
+  if (id==='bellhart' || id===undefined) return keys===5?{keys}:{}
   return {id,version}
 }
 function same(view,packet) {
@@ -50,7 +51,7 @@ export function readPerformance(msg,catalog) {
   const kind=msg.kind==='scene'?msg.action:msg.kind
   const encounter=identity(msg,catalog)
   if (!positive(run) || !positive(seq) || !encounter) return
-  if (msg.kind==='scene' && encounter.id==='bellhart' && encounter.version===1) return
+  if (msg.kind==='scene' && encounter.id==='bellhart') return
   const packet = {type:'haven',op:'performance',kind,run,seq,...wire(encounter,msg.keys)}
   if (kind==='stop') return packet
   if (kind==='strike') {
@@ -79,8 +80,8 @@ function publicPose(plan,catalog) {
   const pose={weapon:c.weapon,...wire(encounter,c.keys)}
   if (!plan.chart && Object.keys(plan).every(k=>k==='weapon'||k==='id'||k==='version'||k==='keys')) return pose
   if (catalog) return catalog.campaignPlan(plan,encounter) && pose
-  if (!c.local && !c.tutorial && c.id==='bellhart' && c.version===1 &&
-      (c.keys===4||c.keys===5) && c.duration===66000 && c.finalImpact===55034 &&
+  if (!c.local && !c.tutorial && c.id==='bellhart' && [1,2].includes(c.version) &&
+      (c.keys===4||c.keys===5) && c.duration===66000 && c.finalImpact===(c.version===2?55012:55034) &&
       c.notes?.length===heads.get(c.weapon) && c.phrases?.length===10) return pose
 }
 

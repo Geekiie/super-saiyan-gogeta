@@ -29,7 +29,7 @@ function round({reconnect=true,resumeKey=key}={}){
   function receive(op,data={}){
     c.receive({type:'haven',token,op,start:epoch+start,...data})
   }
-  receive('start',{resumeKey})
+  receive('start',{resumeKey,id:chart.id,version:chart.version})
   assert.deepEqual(starts,[start])
   return {
     get client(){return c},get at(){return clock-start},start,sends,hits,verdicts,starts,updates,cancelled,channel,

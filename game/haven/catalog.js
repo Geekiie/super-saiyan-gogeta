@@ -1,6 +1,6 @@
 // Each world module loads from its own Blob URL. Keep the registry import-free
 // so room workers can use the same identity and selection rules as the player.
-export const opening=Object.freeze({
+export const firstEdition=Object.freeze({
   id:'bellhart',version:1,name:'The Bellhart',zone:'dunlin',landmark:'causeway',
   title:'A Bell Beneath the Reeds',keys:4,weapon:'longsword',duration:66000,finalImpact:55034,
   chartModule:'haven/bellhart.js',music:'haven/music/bellhart.json',
@@ -15,6 +15,14 @@ export const opening=Object.freeze({
   sha256Chart:'ed98423513c882cfe7d7825c98cabd97f95ca294f3e8a74c20aaa6256b6993d2',
   sha256Wav:'9fa7a74c5af9027109def62314c2a199324381d0166c000e94d01fb5affddb86',
   sha256Ogg:'99ddf757baf90f2364ac50cbc057d611ea2ad9cded5da513eb7a17243e349948'
+})
+export const opening=Object.freeze({
+  ...firstEdition,version:2,finalImpact:55012,
+  phraseStarts:Object.freeze([0,8012,12012,16012,24012,32012,36012,40012,48012,52012]),
+  chartChecksum:'45cf8acb',fifthChecksum:'32b1757d',
+  sha256Chart:'f59045af8b267c5b5d96085c174dbf612e51949ba89e67567bc6a41425b27011',
+  sha256Wav:'971ace3f9ec1be1996cbbb571d8b154ca2a551563b56a4453d4922573808e42c',
+  sha256Ogg:'d8e9570b5d905f11ece9b00d0dc098b2f595654c3217d88d64c32fd1b09ebbca'
 })
 export const windray=Object.freeze({
   id:'windray',version:1,name:'The Windray',zone:'latch',landmark:'windray',
@@ -47,6 +55,7 @@ export const dredger=Object.freeze({
 })
 export const encounters=Object.freeze([opening,windray,dredger])
 export function encounter(id,version) {
+  if(id==='bellhart' && version===1)return firstEdition
   return encounters.find(entry=>entry.id===id && entry.version===version)
 }
 
@@ -108,7 +117,8 @@ export function validateChart(chart,entry=opening) {
 // A stale Blob after a content update must not give an authored record a
 // different timing identity. The replay checksum is only a consistency check.
 export function campaignChart(modules,entry=opening) {
-  const chart=validateChart(modules[entry.chartModule]?.chart,entry)
+  const score=modules[entry.chartModule]
+  const chart=validateChart(entry===firstEdition?score?.firstEdition:score?.chart,entry)
   if (chart.seed!=null || modules['haven/timing.js'].chartInfo(chart).chartChecksum!==entry.chartChecksum)
     throw new RangeError(entry.id+' · The installed score does not match its chart version')
   return chart

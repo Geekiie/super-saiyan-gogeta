@@ -14,7 +14,7 @@ const lessons={
 // Full seeded arrangements are marked practice to exclude them from ranked
 // records. Recognize them separately from excerpts and imported arrangements.
 function eligible(c,catalog) {
-  if (!c || c.local || c.tutorial || c.drill || c.modifiers!=null || c.version!==1 ||
+  if (!c || c.local || c.tutorial || c.drill || c.modifiers!=null || (c.version!==1&&!(c.id==='bellhart'&&c.version===2)) ||
       !Array.isArray(c.notes) || !Array.isArray(c.phrases) || !c.phrases.length ||
       (c.keys!==4 && !(c.keys===5 && c.id==='bellhart'))) return false
   if(catalog){
@@ -26,7 +26,7 @@ function eligible(c,catalog) {
   const song=['bellhart','windray','dredger'].indexOf(c.id)
   const part=['longsword','hammer','daggers'].indexOf(c.weapon)
   if (song<0 || part<0 || c.duration!==[66000,79000,129000][song] ||
-      c.finalImpact!==[55034,69007,119999][song] || c.notes.at(-1)?.time!==c.finalImpact ||
+      c.finalImpact!==[c.version===2?55012:55034,69007,119999][song] || c.notes.at(-1)?.time!==c.finalImpact ||
       c.notes.length!==[[90,142,141],[214,280,317],[408,529,535]][song][part] ||
       c.phrases.length!==[10,12,18][song] || c.phrases[0]?.start!==0 || !(c.beatMs>0) ||
       c.notes.some(n=>!Number.isFinite(n?.time) || !Number.isInteger(n.lane) || n.lane<0 || n.lane>=c.keys) ||

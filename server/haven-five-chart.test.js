@@ -7,12 +7,12 @@ import {arrange,analyze} from '../game/haven/quantum.js'
 import {chartInfo,createJudge,createPlayback,replayJudge} from '../game/haven/timing.js'
 
 const profiles={
-  longsword:{difficulty:'Tollgate',thumb:19,presses:90,holds:6,peak:4,minGap:484,
-    digest:'70abc85b4dfa2f8b40f5b133f99163c039b24bfbe2d168911e5e04626ecb1194'},
-  hammer:{difficulty:'Bellfounder',thumb:25,presses:142,holds:0,peak:6,minGap:233,
-    digest:'e1c33904f21093ea9b2680391c098914966d238cdfc3968671fc8d3e878d6de9'},
-  daggers:{difficulty:'Skimming',thumb:26,presses:141,holds:0,peak:5,minGap:479,
-    digest:'a2a9045f41b3affb32e386e6796ad63cb44c9ffa7123298ef0347606ce8ccab9'}
+  longsword:{difficulty:'Tollgate',thumb:19,presses:90,holds:6,peak:4,minGap:500,
+    digest:'2e7e07f9ec213183425f16ac6d719ab6c8accd7587027ea6b8cbb79967472d07'},
+  hammer:{difficulty:'Bellfounder',thumb:25,presses:142,holds:0,peak:6,minGap:250,
+    digest:'2a8d0e9ed2a6686340e07f2eca1757bff90f46696db6b2840bef95ae4ba4652c'},
+  daggers:{difficulty:'Skimming',thumb:26,presses:141,holds:0,peak:4,minGap:500,
+    digest:'d7d6f4e84b3cbb7c9d386341d33815450a0213ba87971992c0c1f2598fb00a1c'}
 }
 const thumbTimes=part=>part.notes.filter(n=>n.lane===2).map(n=>n.time)
 function play(part,arts=0){
@@ -29,13 +29,13 @@ function play(part,arts=0){
 test('Tollgate keeps its own standard identity and plays on the recorded handbell attacks',()=>{
   const before=structuredClone(chart)
   const part=arrangeFive(chart)
-  assert.equal(chartInfo(part).chartChecksum,'a5aa0125')
+  assert.equal(chartInfo(part).chartChecksum,'32b1757d')
   assert.equal(part.keys,5)
   assert.equal(part.seed,undefined)
   assert.equal(part.practice,undefined)
-  assert.deepEqual(thumbTimes(part),[1504,3520,5526,7518,9026,13025,17029,19543,22023,30521,
-    39015,40761,42792,44766,46778,48785,50773,53269])
-  assert.deepEqual(part.notes.filter(n=>n.end&&n.lane===2),[{lane:2,time:30521,end:31525,defense:false}])
+  assert.deepEqual(thumbTimes(part),[1512,3512,5512,7512,9012,13012,17012,19512,22012,30512,
+    39012,40762,42762,44762,46762,48762,50762,53262])
+  assert.deepEqual(part.notes.filter(n=>n.end&&n.lane===2),[{lane:2,time:30512,end:31512,defense:false}])
   const judge=play(part,2)
   assert.equal(judge.stats.maxCombo,96)
   assert.equal(judge.work,play(chart,2).work)
@@ -83,7 +83,7 @@ for(const [weapon,profile] of Object.entries(profiles)){
         if(weapon==='daggers' && prev && n.time-prev.time<400 && n.time<part.finalImpact)
           assert.notEqual(Math.sign(prev.lane-2),Math.sign(n.lane-2))
       }
-      assert.deepEqual(doubles,weapon==='hammer'?[37015,39248,53520,53520]:[])
+      assert.deepEqual(doubles,weapon==='hammer'?[37012,39262,53512,53512]:[])
       if(weapon==='longsword'){
         const motif=i=>notes.slice(phrases[i].first,phrases[i].first+7).map(n=>n.lane)
         assert.deepEqual(motif(1),motif(2).map(lane=>4-lane))
@@ -116,7 +116,7 @@ for(const [weapon,profile] of Object.entries(profiles)){
 }
 
 test('reject unrelated scores, changed phrase boundaries, broken chords and seeded charts without decisions',()=>{
-  for(const change of [{keys:5},{version:2},{local:true},{weapon:'daggers'},{weapon:'constructor'},
+  for(const change of [{keys:5},{version:3},{local:true},{weapon:'daggers'},{weapon:'constructor'},
     {id:'oar'},{seed:1,algorithmVersion:1,practice:true},{phrases:chart.phrases.slice(1)},
     {notes:chart.notes.map((n,i)=>i===53?{...n,time:n.time+1}:n)},
     {notes:chart.notes.filter((_,i)=>i!==14)}])

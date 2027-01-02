@@ -156,7 +156,7 @@ test('Equipped arts follow a signed keeper and stay bound to each official attem
       const judge=createJudge(hart,{arts})
       let strike=0
       for(const n of hart.notes){
-        if(arts&&n.time===12020)assert.ok(judge.cast(3,12000))
+        if(arts&&n.time===hart.phrases[2].start)assert.ok(judge.cast(3,12000))
         const delta=n.defense?0:strike++<40?80:35
         judge.press(n.lane,n.time+delta)
         judge.release(n.lane,(n.end??n.time+38)+delta)

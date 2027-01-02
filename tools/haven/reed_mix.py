@@ -1,4 +1,4 @@
-"""Cut the Bellhart's second Sound performance to the existing score.
+"""Keep the Bellhart performance on the band's original 120 BPM pulse.
 Run from the repository root with the original PCM masters in output/haven-source.
 This creates the master, encoded audio and timing report. No game files are changed.
 """
@@ -43,24 +43,12 @@ def stamps(parts):
     return sorted({n[k] for c in parts for n in c['notes'] for k in ('time','end') if k in n})
 
 song=source('music-66s-07d5cce8dafd.wav')
-# Skip four repeated opening bars before the violin entry. Cut the
-# penultimate sustained note to give the final crash to the player.
-_,_,flux,_=analyze(folder/'music-66s-07d5cce8dafd.wav')
-marks=[(0, -ms(238))]
-for t in stamps(scores):
-    base=250 if t<7000 else 8250 if t<55000 else 9250
-    beat=round(t/250)*250+base
-    hit=beat-10+np.argmax(flux[beat-10:beat+11])
-    if flux[hit]<.24:
-        hit=beat
-    marks.append((ms(t),ms(t-hit)))
-marks.append((ms(56755),marks[-1][1]))
-parts=[]
-for (t,a),(u,b) in zip(marks,marks[1:]):
-    lo=t+ms(64)
-    hi=u-ms(44)
-    parts.extend((song[t-a:lo-a],splice(song,a,b,lo,hi),song[hi-b:u-b]))
-take=np.vstack(parts)
+# Sample 238 ms of intro silence out, then cut four whole repeated bars.
+# Two stereo splices total. Never shift or stretch individual drum strokes.
+intro,body,final=[-ms(leading) for leading in (238,8238,9238)]
+a,b,c,d=map(ms,(7080,7210,54830,54970))
+take=np.vstack((song[-intro:a-intro],splice(song,intro,body,a,b),
+                song[b-body:c-body],splice(song,body,final,c,d),song[d-final:]))
 mix=np.zeros_like(song)
 mix[:len(take)]=take
 # Foreground the quiet piano answer and leave an audible attack for
@@ -71,10 +59,10 @@ def ring(at,hz,level):
     strike[-ms(190):]*=np.linspace(1,0,ms(190))[:,None]
     idx=ms(at-6*1119/hz)
     mix[idx:idx+len(strike)]+=strike*level
-for at,hz,gain in [(24508,990,1.4),(28531,990,1.4),
-                   (26515,1320,1.4),(26765,1048,1.6),(27015,990,1.2),(27524,880,2.4),
-                   (30521,1320,1.7),(30774,1048,1.5),(31025,990,1.3),(31525,880,2.3),
-                   (55034,1320,3.0)]:
+for at,hz,gain in [(24512,990,1.4),(28512,990,1.4),
+                   (26512,1320,1.4),(26762,1048,1.6),(27012,990,1.2),(27512,880,2.4),
+                   (30512,1320,1.7),(30762,1048,1.5),(31012,990,1.3),(31512,880,2.3),
+                   (55012,1320,3.0)]:
     ring(at,hz,gain)
 # An eight-second piano reprise after the resolve, tapered under results.
 mix[ms(55900):len(take)]*=np.linspace(1,0,len(take)-ms(55900))[:,None]
@@ -85,13 +73,13 @@ mix[ms(57000):ms(57000)+len(tail)]+=tail*.78
 mix[:ms(6)]*=np.linspace(0,1,ms(6))[:,None]
 mix*=10**(-5/20)
 assert abs(mix).max()<.98
-wav=folder/'bellhart-river.wav'
+wav=folder/'bellhart-pulse.wav'
 ogg=wav.with_suffix('.ogg')
 wavfile.write(wav,48000,np.round(mix*32767).astype(np.int16))
 def encode(src,*args):
     subprocess.run(['ffmpeg','-y','-v','error','-i',src,*args],check=True)
 encode(wav,'-c:a','libvorbis','-q:a','5','-fflags','+bitexact',ogg)
-test=folder/'bellhart-audit.wav'
+test=folder/'bellhart-pulse-audit.wav'
 encode(ogg,test)
 _,_,flux,periods=analyze(test)
 print('Strongest periods (ms)',periods)

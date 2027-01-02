@@ -26,22 +26,17 @@ test('The packaged soundtrack still covers the 66 s chart with no trimmed tail',
   assert.equal(samples * 1000 / sampleRate, duration)
 })
 
-test('Bellhart follows the original recording from first toll through the last chord', () => {
+test('Bellhart follows the 120 BPM recording from first toll through the last chord', () => {
   assert.equal(chart.id, 'bellhart')
   assert.equal(chart.keys, 4)
   assert.equal(duration, 66000)
   assert.equal(beatMs, 60000 / chart.bpm)
   assert.deepEqual(chart.tempoMap, [{time:12, bpm:120, beatLength:500, meter:4, inherited:false}])
-  assert.equal(instants[0], 1504)
+  assert.equal(instants[0], 1512)
   assert.equal(instants.at(-1), finalImpact)
-  assert.equal(finalImpact, 55034)
+  assert.equal(finalImpact, 55012)
   assert.equal(instants.length, 92)
-  // The actual player attacks land on the recorded transients, which
-  // drift up to 53 ms away from a mechanical eighth-note grid.
-  for (const time of instants) {
-    const subdivision = (time-offset) / (beatMs/2)
-    assert.ok(Math.abs(subdivision-Math.round(subdivision)) * (beatMs/2) <= 60, String(time))
-  }
+  for (const time of instants) assert.equal((time-offset)%(beatMs/2),0)
 })
 
 test('Prelude progresses from single key attacks to isolated sustains and two-hand chords', () => {
@@ -68,11 +63,11 @@ test('Prelude progresses from single key attacks to isolated sustains and two-ha
     hands[n.lane < 2 ? 0 : 1] += n.end ? 2 : 1
   }
   assert.deepEqual(hands,[49,47])
-  assert.deepEqual(chordTimes,[35999,43996,51995,finalImpact])
-  assert.deepEqual(notes.filter(n=>n.end).map(n=>n.end),[24766,26765,28770,31525,32741,34752])
+  assert.deepEqual(chordTimes,[36012,44012,52012,finalImpact])
+  assert.deepEqual(notes.filter(n=>n.end).map(n=>n.end),[24762,26762,28762,31512,32762,34762])
   for (let i=1; i<instants.length; i++) {
     const gap = instants[i] - instants[i-1]
-    assert.ok(gap >= (instants[i] < 39757 ? 450 : 235) && gap <= 1050, String(instants[i]))
+    assert.ok(gap >= (instants[i] < 39762 ? 450 : 235) && gap <= 1050, String(instants[i]))
   }
 })
 
@@ -92,7 +87,7 @@ test('Each answer has a full phrase of authored defensive notes and a clear entr
     }
   }
   assert.equal(next, notes.length)
-  assert.deepEqual(phrases.filter(p=>p.defense).map(p=>p.start),[12020,32009,48028])
+  assert.deepEqual(phrases.filter(p=>p.defense).map(p=>p.start),[12012,32012,48012])
   const lanes = p => phraseNotes(p).map(n=>n.lane)
   const call = lanes(phrases[1])
   assert.deepEqual(lanes(phrases[2]),call.map(lane=>3-lane))

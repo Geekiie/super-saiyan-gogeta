@@ -132,7 +132,7 @@ test('Overall marks give both songs equal weight and omit weapons without eviden
 test('No private tracks, lessons, trials, incomplete judgements, invalid weights or stale totals',()=>{
   const {stats,events}=performance(hart)
   for(const delta of [{local:true},{private:true},{lesson:true},{tutorial:true},{id:'oar'},
-    {practice:true},{seed:1},{algorithmVersion:1,seed:-1},{version:2},{modifiers:[]},
+    {practice:true},{seed:1},{algorithmVersion:1,seed:-1},{version:3},{modifiers:[]},
     {phrases:[]},{duration:0},{weapon:'hammer'},{keys:7}]){
     assert.equal(measure({...hart,...delta},stats,events),null)
   }

@@ -1,4 +1,4 @@
-import { chart as opening } from '../game/haven/bellhart.js'
+import { chart as opening,firstEdition } from '../game/haven/bellhart.js'
 import { arrangeFive } from '../game/haven/bellhartFive.js'
 import { chart as windray } from '../game/haven/windray.js'
 import { chart as dredger } from '../game/haven/dredger.js'
@@ -8,14 +8,14 @@ import { discardInputs, inputKey as key, saveReceipts } from './haven-reconnect.
 
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi
 const cache = new Map()
-const songs = [opening, windray, dredger]
+const songs = [opening, firstEdition, windray, dredger]
 
 export { selection } from '../game/haven/catalog.js'
 
 export function scoreFor({ id, version, weapon, seed, keys = 4 }) {
   const song = id === undefined && version === undefined ? opening :
     songs.find(chart => chart.id === id && chart.version === version)
-  if (!song || (keys !== 4 && !(keys === 5 && song === opening))) return
+  if (!song || (keys !== 4 && !(keys === 5 && song.id === 'bellhart'))) return
   if (seed === null && keys === 4) return song
   const key = [song.id, song.version, keys, weapon, seed].join('/')
   if (!cache.has(key)) {

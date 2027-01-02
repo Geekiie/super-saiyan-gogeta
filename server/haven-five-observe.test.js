@@ -93,7 +93,7 @@ test('The room and the viewer bind lane count for the entire run and retain lega
   r.actor.stop()
   assert.equal(r.client.watching,null)
   for(const edit of [{keys:3},{keys:4.5},{keys:6},{keys:7},{keys:'5'},{keys:null},
-      {id:'windray'},{id:'dredger'},{id:'local'},{version:2}]){
+      {id:'windray'},{id:'dredger'},{id:'local'},{version:3}]){
     assert.equal(readPerformance({...win,...solo,...edit},catalog),undefined)
     assert.equal(r.actor.start({...solo,...edit}),false)
   }

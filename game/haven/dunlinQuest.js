@@ -622,10 +622,12 @@ function roomRoster(stage) {
 // Imported songs, replays and ordinary rehearsals cannot advance the gate.
 // A survival opens one opt-in exception for Dessa's assisted last phrase.
 // Rehearsals retain source times but world.practice filters the phrase list.
-const phraseStarts=[0,8024,12020,15959,24021,32009,35999,40003,48028,51995]
+const firstPhrases=[0,8024,12020,15959,24021,32009,35999,40003,48028,51995]
+const steadyPhrases=[0,8012,12012,16012,24012,32012,36012,40012,48012,52012]
 function consequence(s,result) {
   const {chart,stats,practice,replay,duet,won}=result??{}
-  if (replay||chart?.id!=='bellhart'||chart.version!==1||!(chart.keys===4||
+  const phraseStarts=chart?.version===2?steadyPhrases:firstPhrases
+  if (replay||chart?.id!=='bellhart'||![1,2].includes(chart.version)||!(chart.keys===4||
       (chart.keys===5&&!practice&&Array.isArray(chart.notes)&&chart.notes.some(n=>n?.lane===4)))||
       chart.local||chart.tutorial||!stats||!Number.isFinite(stats.hp)||stats.hp<0||stats.hp>100||
       !Number.isFinite(stats.accuracy)||stats.accuracy<0||stats.accuracy>1||

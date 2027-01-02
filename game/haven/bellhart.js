@@ -80,11 +80,21 @@ phrase(51995, 'Unbound', 'Orchestral cadence', false,
   [tap(53998,1), tap(54499,3), tap(54769,0), pair(55034,1,2)]
 )
 
-export const chart = {
+export const firstEdition = {
   id:'bellhart', version:1, keys:4, duration:66000,
   title:'A Bell Beneath the Reeds', artist:'Rhythm Haven', difficulty:'Prelude',
   // Keep the first encounter forgiving without altering timing grades.
   weapon:'longsword', staminaRatio:.70, bpm:120, beatMs:500, offset:12,
   tempoMap:[{time:12, bpm:120, meter:4, beatLength:500, inherited:false}],
   finalImpact:55034, phrases, notes
+}
+
+// Edition 2 keeps the fingerings but follows the recorded band's straight
+// eighths. Keep the first edition intact for rooms already playing at deploy.
+const onBeat=t=>12+250*Math.round((t-12)/250)
+export const chart={
+  ...firstEdition,version:2,
+  notes:notes.map(n=>({...n,time:onBeat(n.time),...(n.end!=null&&{end:onBeat(n.end)})})),
+  phrases:phrases.map(p=>({...p,start:p.start===0?0:onBeat(p.start)})),
+  finalImpact:onBeat(firstEdition.finalImpact)
 }

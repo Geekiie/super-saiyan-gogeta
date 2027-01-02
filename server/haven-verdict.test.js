@@ -149,7 +149,7 @@ test('Bellhart duet validates weapon choices and rejects unsupported variations'
   assert.deepEqual(selection(chart), { weapon:'longsword', seed:null })
   for (const bad of [{ seed:-1 }, { seed:null }, { seed:0x100000000 }, { seed:'5' },
     { algorithmVersion:0 }, { weapon:'unknown' }, { duration:65999 }, { local:true },
-    { version:2 }, { modifiers:{ speed:2 } }]) {
+    { version:3 }, { modifiers:{ speed:2 } }]) {
     assert.equal(selection({ ...hammer, ...bad }), undefined)
   }
 })

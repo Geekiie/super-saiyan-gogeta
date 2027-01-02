@@ -92,6 +92,14 @@ const bellhart = {
     peakStrain:2.1,handImbalance:.08,maxLaneShare:.35}
 }
 
+// Keep the original additions available for in-flight and saved v1 rounds.
+// All three weapon arrangements use the same eighth-note grid in edition 2.
+const steadyHart={...bellhart,version:2,scores:Object.fromEntries(
+  Object.entries(scores).map(([name,part])=>[name,{...part,extras:Object.fromEntries(
+    Object.entries(part.extras).map(([section,marks])=>[section,marks.map(t=>12+250*Math.round((t-12)/250))])
+  )}])
+)}
+
 // A Net Full of Stars. Two related themes return above a changing
 // bass part. Preserve their connection, and let the last dive depart
 // from both themes when the orchestra descends into the final run.
@@ -442,11 +450,11 @@ export function arrange(chart,{weapon='longsword',seed=0}={}) {
       'Use the original four-key Windray chart for this arrangement.')
     return compileArrangement(chart,windray,{weapon,seed})
   }
-  check(chart?.id==='bellhart' && chart.version===1 && chart.keys===4 && chart.duration===66000 &&
+  check(chart?.id==='bellhart' && (chart.version===1||chart.version===2) && chart.keys===4 && chart.duration===66000 &&
     chart.weapon==='longsword' && chart.notes?.length===90 && chart.phrases?.length===bellhart.motifs.length &&
     chart.finalImpact===chart.notes.at(-1)?.time && !chart.practice && !chart.local,
     'Use the original four-key Bellhart chart for this arrangement.')
-  return compileArrangement(chart,bellhart,{weapon,seed})
+  return compileArrangement(chart,chart.version===2?steadyHart:bellhart,{weapon,seed})
 }
 
 // These are authoring limits for practice. A mapper can set a song-wide

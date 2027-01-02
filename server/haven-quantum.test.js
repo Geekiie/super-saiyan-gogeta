@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {chart} from '../game/haven/bellhart.js'
+import {chart,firstEdition} from '../game/haven/bellhart.js'
 import {arrange,compileArrangement,analyze,algorithmVersion,weapons} from '../game/haven/quantum.js'
 import {createJudge,createPlayback,replayJudge,chartInfo} from '../game/haven/timing.js'
 
@@ -18,7 +18,7 @@ function play(q) {
 const profile={
   longsword:{presses:90,holds:6,chords:4,maxChord:2,peakNps:4},
   hammer:{presses:142,holds:0,chords:46,maxChord:3,peakNps:6},
-  daggers:{presses:141,holds:0,chords:1,maxChord:2,peakNps:5}
+  daggers:{presses:141,holds:0,chords:1,maxChord:2,peakNps:4}
 }
 
 // Version 1 fixtures recorded from the original practice player. Keep
@@ -31,6 +31,18 @@ const referenceV1={
   daggers:['60a70a47','bb3d7d79','087ae989','442ca19f','92d96190',
     '3e1cc6aff2dd6cab999e272c412aeee27ea9df57220c25eb5ceb4bd3899c6826']
 }
+
+const referenceV2={
+  longsword:['d91106d8','89d70561','26b0ef26','7f98d596','ca2873d3','41c57f5421f860b42ad8305f026b2af3a92f27a5f8a97dbd83bba3218954fc01'],
+  hammer:['e8591feb','39088c88','8ed0ff5b','5b8bf9c4','d5d8cdfc','06119ba3e73f0c5070a3d223335489439dcc8da639f7209d63fa76aac7cc3736'],
+  daggers:['58a75517','3be975e9','3531eb79','c6a9a58f','e9e58590','b54b62d43e7b898fee1bb599a76e18cb6969c101aa06c2463076ae87e689e9cf']
+}
+test('Original duet editions retain their full generator cycle',()=>{
+  for(const weapon of weapons){
+    const sums=Array.from({length:512},(_,seed)=>chartInfo(arrange(firstEdition,{weapon,seed})).chartChecksum)
+    assert.equal(createHash('sha256').update(sums.join(' ')).digest('hex'),referenceV1[weapon][5])
+  }
+})
 
 // The low nine bits permute all eight motif decisions and both stances.
 // Larger seeds fold onto the same paths. Play every possible outcome.
@@ -83,7 +95,7 @@ for (const weapon of weapons) test(weapon+' • all 512 phrase paths are distinc
   assert.equal(algorithmVersion,1)
   assert.deepEqual([checksums[0],checksums[1],checksums[287],checksums[288],
     chartInfo(arrange(chart,{weapon,seed:0xffffffff})).chartChecksum,
-    createHash('sha256').update(checksums.join(' ')).digest('hex')],referenceV1[weapon])
+    createHash('sha256').update(checksums.join(' ')).digest('hex')],referenceV2[weapon])
 })
 
 test('Longsword mirrors the fiddle response, hammer doubles snare and final hits, daggers alternate in runs',()=>{
@@ -98,7 +110,7 @@ test('Longsword mirrors the fiddle response, hammer doubles snare and final hits
       if (n.time-last[n.lane]<400) repeated.push(n.time)
       last[n.lane]=n.time
     }
-    assert.deepEqual(repeated,[37015,39248,53520,53520])
+    assert.deepEqual(repeated,[37012,39262,53512,53512])
     const daggers=arrange(chart,{weapon:'daggers',seed})
     for (const [i,n] of daggers.notes.entries()) {
       if (i && n.time<daggers.finalImpact && n.time-daggers.notes[i-1].time<400)
@@ -139,7 +151,7 @@ test('Arrangement generation is deterministic and does not mutate the source cha
   assert.throws(()=>arrange(q),/original/)
   for (const seed of [-1,1.5,'25',NaN,Infinity,4294967296]) assert.throws(()=>arrange(chart,{seed}),/Seed/)
   for (const weapon of ['bow','constructor','__proto__',null]) assert.throws(()=>arrange(chart,{weapon}),/weapon/)
-  for (const patch of [{local:true},{practice:true},{id:'tavern'},{keys:5},{version:2},{phrases:[]},{notes:[]}])
+  for (const patch of [{local:true},{practice:true},{id:'tavern'},{keys:5},{version:3},{phrases:[]},{notes:[]}])
     assert.throws(()=>arrange({...chart,...patch}),/original/)
   const altered=structuredClone(chart)
   altered.notes[0].time=altered.notes[1].time-120
@@ -187,9 +199,9 @@ test('Editor validation handles time quantization, holds, odd-key center lanes a
 test('Density and strain checkpoints are reproducible on the recording',()=>{
   // Seed zero is a stable reference for future changes to phrasing or strain.
   const reference={
-    longsword:[39015,2.75,51269,1.562,24021,0],
-    hammer:[29547,4.25,51269,1.921,39248,3],
-    daggers:[38522,3.75,50004,1.663,53998,2]
+    longsword:[54512,2.75,51262,1.563,24012,0],
+    hammer:[52762,4.25,51262,1.895,39262,3],
+    daggers:[24512,3.75,51262,1.638,40012,1]
   }
   for (const weapon of weapons) {
     const {metrics:m}=analyze(arrange(chart,{weapon,seed:0}))
@@ -201,8 +213,8 @@ test('Density and strain checkpoints are reproducible on the recording',()=>{
     assert.equal(m.strain.reduce((sum,s)=>sum+s.inputs,0),m.judgements)
     assert.equal(m.maxJack,weapon==='hammer'?2:0)
     assert.equal(m.maxChordJack,weapon==='hammer'?2:0)
-    assert.equal(m.jackAt,weapon==='hammer'?36774:null)
-    assert.equal(m.chordJackAt,weapon==='hammer'?53269:null)
+    assert.equal(m.jackAt,weapon==='hammer'?36762:null)
+    assert.equal(m.chordJackAt,weapon==='hammer'?53262:null)
   }
 })
 

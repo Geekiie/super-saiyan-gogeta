@@ -299,7 +299,7 @@ test('Claim survives a live module replacement during both the start and finish 
   await latest.finish(result,replay)
   assert.deepEqual(calls.map(r=>r.path),['/haven/character/start','/haven/character/finish'])
   assert.deepEqual(calls[0].data,{accountId:'A',chart:{
-    id:'bellhart',version:1,keys:4,weapon:'longsword',duration:66000}})
+    id:'bellhart',version:2,keys:4,weapon:'longsword',duration:66000}})
   assert.deepEqual(calls[1].data,{accountId:'A',attempt:'dont-leak',replay})
   for (const {opts} of calls) {
     assert.equal(opts.credentials,'same-origin')

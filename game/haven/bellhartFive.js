@@ -64,15 +64,15 @@ const parts={
 }
 
 function check(ok) {
-  if(!ok)throw new RangeError('Expected a four-key Bellhart part, version 1.')
+  if(!ok)throw new RangeError('Expected a four-key Bellhart part.')
 }
 
 export function arrangeFive(chart){
-  check(chart?.id==='bellhart' && chart.version===1 && chart.keys===4 &&
-    chart.duration===66000 && chart.finalImpact===55034 && !chart.local &&
+  check(chart?.id==='bellhart' && (chart.version===1||chart.version===2) && chart.keys===4 &&
+    chart.duration===66000 && chart.finalImpact===(chart.version===2?55012:55034) && !chart.local &&
     typeof chart.weapon==='string' && Object.hasOwn(parts,chart.weapon) &&
     Array.isArray(chart.phrases) && chart.phrases.length===10 &&
-    Array.isArray(chart.notes) && chart.notes[0]?.time===1504 &&
+    Array.isArray(chart.notes) && chart.notes[0]?.time===(chart.version===2?1512:1504) &&
     chart.notes.at(-1)?.time===chart.finalImpact && Array.isArray(chart.tempoMap))
   const {weapon,seed}=chart
   const generated=seed!=null

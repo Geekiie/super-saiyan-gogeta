@@ -44,7 +44,8 @@ function eligible(chart,stats,entry) {
     Number.isInteger(score) && score===Math.round(accuracy*1e6) && (accuracy<1 || fullCombo)
 }
 
-export function advance(saved,{stats,chart,practice=false,replay=false}={},entry=firstEdition) {
+const currentHart={...firstEdition,version:2,finalImpact:55012}
+export function advance(saved,{stats,chart,practice=false,replay=false}={},entry=chart?.version===2?currentHart:firstEdition) {
   if (practice || replay || !eligible(chart,stats,entry)) return saved
   const {score,accuracy,fullCombo,hp,stamina}=stats
   const cleared=hp>0 && stamina===0

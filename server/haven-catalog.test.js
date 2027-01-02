@@ -40,7 +40,7 @@ test('Catalog and server agree on exact authored and seeded song selections',()=
       Object.keys({...command,weapon:accepted.weapon}).sort())
   }
   for(const wrong of [null,{}, {...descriptor,weapon:'daggers'}, {...descriptor,algorithmVersion:1},
-    ...[{version:2},{duration:65999},{id:'local-x'},{keys:7},{weapon:'constructor'},{weapon:['hammer']},
+    ...[{version:3},{duration:65999},{id:'local-x'},{keys:7},{weapon:'constructor'},{weapon:['hammer']},
       {seed:null},{seed:-1},{seed:1.25},{seed:2**32},{seed:'17'},{algorithmVersion:2},{algorithmVersion:'1'},
       {local:true},{modifiers:{speed:1}}].map(patch=>({...seeded,...patch}))]) {
     assert.equal(selection(wrong),undefined)
@@ -99,12 +99,12 @@ test('Campaign audit checks unique assets, a walkable landmark and perfect play 
   await assert.rejects(auditCatalog([opening,opening]),/Duplicate encounter/)
   for(const patch of [{landmark:'missing'},{draw:'missing'},{sha256Chart:'stale'},{algorithmVersion:2},
     {heads:{...opening.heads,hammer:141}},{releases:{...opening.releases,daggers:1}}])
-    await assert.rejects(auditCatalog([{...opening,...patch}]),/bellhart v1/)
+    await assert.rejects(auditCatalog([{...opening,...patch}]),/bellhart v2/)
 })
 
 test('The packaged recording must agree with both the source record and the Vorbis stream',async()=>{
   const record=JSON.parse(await readFile(new URL('../game/'+opening.music,import.meta.url),'utf8'))
-  for(const patch of [{title:''},{version:2},{duration:65999},{sha256Wav:'fake'},{source:''},{ogg:''}])
+  for(const patch of [{title:''},{version:3},{duration:65999},{sha256Wav:'fake'},{source:''},{ogg:''}])
     assert.throws(()=>checkRecording({...record,...patch},opening))
   for(const [change,reason] of [
     [b=>b.subarray(0,b.length-1),/Truncated/],

@@ -1,6 +1,6 @@
 const rejected = {
   chart: 'This song or version is unavailable for duets.',
-  encounter: 'Choose the same opponent and song version for a duet.',
+  encounter: 'Both players need the same opponent and song version. Check Esc → Update.',
   busy: 'A duet is already in progress.',
   declined: 'Your partner declined the duet.',
   expired: 'This duet invitation has expired.',
@@ -35,6 +35,7 @@ export function createEnsemble(state, callbacks = {}) {
     if (!m || m.practice) return
     if (m.id === undefined && m.version === undefined) return { id:'bellhart', version:1 }
     if (callbacks.catalog) return callbacks.catalog.encounter(m.id, m.version)
+    if (m.version === 2 && m.id==='bellhart') return m
     if (m.version === 1 && (m.id === 'bellhart' || m.id === 'windray' || m.id === 'dredger')) return m
   }
 

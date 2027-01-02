@@ -72,7 +72,7 @@ test('scope includes version, chart checksum, rules, keys and weapon', async () 
   const run = play(base)
   assert.equal((await records.submit(base,run.stats,run.replay)).saved,true)
   for (const edit of [
-    {version:2}, {keys:5}, {weapon:'hammer'}, {duration:chart.duration+10},
+    {version:3}, {keys:5}, {weapon:'hammer'}, {duration:chart.duration+10},
     {notes:chart.notes.slice(1)}, {staminaRatio:.97}
   ]) {
     const next = {...base,...edit}

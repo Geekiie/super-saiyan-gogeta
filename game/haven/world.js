@@ -338,6 +338,17 @@ export function createHaven(ctx) {
   }
   async function prepare(plan) {
     if (s.selecting || s.phase!=='ready') return
+    // A hot update during a take keeps its old source, judge and replay.
+    // Never launch the old score on top of the newly installed recording.
+    if(!plan.chart.local && plan.chart.id==='bellhart' && plan.chart.version!==catalog.opening.version) {
+      refreshScore('bellhart')
+      select(0)
+      if(plan.replay||plan.practice) {
+        hud.status('Bellhart timing updated. Choose a new practice passage or start a new run.')
+        return
+      }
+      plan.chart=s.selected
+    }
     if(plan.chart.id==='bellhart'&&plan.chart.keys===5&&!plan.chart.local&&!plan.replay&&claims.hunter?.rank!=='F'){
       select(s.index)
       hud.status('Pass All Hands at the Knotted Oar to unlock five keys.')

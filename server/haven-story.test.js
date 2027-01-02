@@ -229,7 +229,7 @@ test('Out-of-scope results, incomplete attempts and stale choices leave the jour
   const before=q.snapshot(), full=performance(), short=rehearsal(0)
   for (const attempt of [null,{},undefined,{...full,replay:true},{...full,practice:true},
       {...full,chart:{...chart,id:'another'}},{...full,chart:{...chart,local:true}},
-      {...full,chart:{...chart,tutorial:true}},{...full,chart:{...chart,version:2}},
+      {...full,chart:{...chart,tutorial:true}},{...full,chart:{...chart,version:3}},
       {...full,chart:{...chart,phrases:null}},{...full,stats:{...full.stats,accuracy:NaN}},
       {...full,stats:{...full.stats,hp:-1}},{...full,stats:{...full.stats,judged:95}},
       {...full,stats:{...full.stats,total:95,judged:95}},{...short,practice:false},

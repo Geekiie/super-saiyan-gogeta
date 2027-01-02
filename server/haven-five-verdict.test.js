@@ -88,7 +88,7 @@ test('Bellhart keeps separate trusted scores for the same weapon and seed at two
     const part5=scoreFor(selected)
     assert.deepEqual(part5,part)
     assert.deepEqual(scoreFor(selection(four[i])),four[i])
-    assert.equal(scoreFor({...selected,id:'bellhart',version:1}),part5)
+    assert.equal(scoreFor({...selected,id:'bellhart',version:chart.version}),part5)
     assert.equal(scoreFor({...selected,id:windray.id,version:windray.version}),undefined)
   }
   assert.equal(scoreFor({...selection(chart),keys:6}),undefined)
