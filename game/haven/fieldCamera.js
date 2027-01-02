@@ -61,14 +61,17 @@ export function frameCamera(view,elapsed,t,origin=mark) {
   const fight=entering?1-motion*ease(1-progress):motion*ease(1-progress)
   const stance=entering?ease((elapsed-.11)/.72):0
   const shake=view.reduceMotion?0:(view.shake||0)
+  const lead=motion*(view.impact||0)*(view.peer?.42:origin===mark?1:.64)
   return {fight,stance,
     frameCamera(camera) {
       const {position:p,rotation:r,aspect}=camera
       const distance=12.9
-      const pitch=.214
+      // Drop toward the paving as the blade extends. Ease back with the
+      // defender to let the oncoming antlers clear the health display.
+      const pitch=.214-.061*lead
       const heroZ=origin.z+distance*cos(pitch)
       const heroY=origin.y+1.29+distance*sin(pitch)
-      const aimX=origin.x+shake*.05*sin(79*t)
+      const aimX=origin.x+lead*.36+shake*.05*sin(79*t)
       const aimY=heroY+shake*.048*sin(67*t)
       // Keep eye on the keeper throughout the lowering of the camera.
       const z=mix(p.z,heroZ,fight)
@@ -79,7 +82,7 @@ export function frameCamera(view,elapsed,t,origin=mark) {
       // even at maximum recoil and during the closing camera push.
       const lock=origin===sites.drum.origin
       const scale=min(view.battleZoom??1,lock||view.peer?1.025:1.06)
-      camera.zoom=mix(camera.zoom,scale*min(1.08,aspect/(lock?1.84:1.68))*(1+(view.zoom||0)*(lock?.046:.093)),fight)
+      camera.zoom=mix(camera.zoom,scale*min(1.08,aspect/(lock?1.84:1.68))*(1+(view.zoom||0)*(lock?.046:.093)+lead*.085),fight)
     },
     lens(camera) {
       camera.projectionMatrix.elements[8]=-fight*(view.peer?.367:.33)

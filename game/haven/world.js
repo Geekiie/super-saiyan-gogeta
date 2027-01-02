@@ -188,6 +188,7 @@ export function createHaven(ctx) {
   const padButtons=n=>({4:[6,4,5,7],5:[6,4,0,5,7],6:[6,4,14,2,5,7],7:[6,4,14,0,2,5,7]})[n]
   const padKeys=n=>state.gamepad?padButtons(n).map(i=>['A','','X','','LB','RB','LT','RT'][i]??'←'):null
   let focus, shaking=0, zoom=0, lastSound=-Infinity, previousPad=state.gamepad
+  let impactAt=-Infinity,drive=0
   const clear=()=>{pressed.clear();holds.clear();focus=null;arts.reset()}
   function phase(name) {
     s.phase=name
@@ -401,6 +402,16 @@ export function createHaven(ctx) {
     actors.strike(hit)
     observer.strike(hit)
     if (s.plan.duet) ensemble.strike(hit)
+    // Use the musical clock for the lens. A rolled chord strengthens the
+    // same move. Dense runs keep the camera steady between accents.
+    const at=audio.position()
+    const gap=at-impactAt
+    if(gap<58&&gap>=0)drive=Math.sign(drive)
+    else if(gap>320||event.phase==='release'||event.defense!==(drive<0)){
+      impactAt=at
+      drive=event.grade==='miss'?-.38:event.defense?-.82:
+        s.plan.chart.weapon==='hammer'?.89:event.phase==='release'?.83:gap>700?.65:.39
+    }
     shaking=Math.max(shaking,event.grade==='miss'?.28:event.defense?.14:.19)
     const now=performance.now()
     if (now-lastSound<48) return
@@ -411,6 +422,8 @@ export function createHaven(ctx) {
   }
   function launch(plan,at) {
     clear()
+    impactAt=-Infinity
+    drive=0
     s.chapterOwner=explore.chapterOwner
     s.ending=false
     s.finalPose=false
@@ -789,7 +802,9 @@ export function createHaven(ctx) {
     }
     const {reduceMotion,reduceFlashes}=settings
     const paused=s.frozen && active()
-    const view={phase:s.phase,blocked:tailor.isOpen||profile.isOpen||arts.book.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
+    const age=Math.max(0,(songMs+settings.audioOffset-impactAt)/1000)
+    const impact=active()&&!s.finalPose&&age<.42?drive*Math.sin(Math.PI*age/.42)*Math.exp(-age*4.7):0
+    const view={phase:s.phase,impact,blocked:tailor.isOpen||profile.isOpen||arts.book.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       relic:s.plan?.relic??claims.relic,partnerRelic:s.partnerRelic,
       partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,

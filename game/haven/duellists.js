@@ -794,6 +794,60 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     }
     if(!quiet)gleam(tx,ty,tz,.18+.094*sin(age*30),gold,fade)
   }
+  // A moving stroke leaves the light on the edge until it reaches the
+  // creature. The last glint hangs in space while the weapon follows through.
+  function bladeContact(e,actor,age) {
+    const sign=e.direction
+    const windup=e.attack===2?.065:.052
+    if(!e.connected) {
+      const tip=edgePose(actor,actor.frame)
+      const tx=foe.x-(dredger?1.22:windray?.79:.92)
+      const head=foe.sprite.position.y+(dredger?1.65:windray?1.38:1.32)
+      const separation=Math.hypot(tip.x-tx,(tip.y-head)*.68)
+      if(separation<.55||age>=windup) {
+        e.connected=true
+        // Foreshortened sweeps that fall short leave wisps at the tip.
+        // Only actual close passes produce a second contact star.
+        e.star=separation<.79&&!e.chord
+      }
+      e.contact={x:tip.x,y:tip.y,z:tip.z}
+    }
+    if(!e.star||quiet||e.replaced||age>.21)return
+    const {x,y,z}=e.contact
+    const v=clamp(age/.21),open=ease(v*1.75),energy=(1-v*v)*(e.perfect?1:.65)
+    const angle=sign*.98
+    const radius=.16+.71*open
+    for(const side of [-1,1]){
+      const a=angle+(side<0?PI:0)
+      lozenge(x+cos(a)*radius*.46,y+sin(a)*radius*.46,z,a,radius*.74,.047*(1-v),white,energy)
+      sweep(x,y,z,a+.21+open*.2,1.33,radius,.082*(1-v),ice,energy)
+    }
+    gleam(x,y,z,.27*energy,white,energy)
+  }
+  // The foot pushes dust in the opposite direction from the dash.
+  // The low, broken crescents stay on the plane of the cobbles.
+  function heelWake(e,actor,age){
+    if(age>.285||e.chord||e.miss||reduced||quiet||e.defense&&!e.evade)return
+    const sign=e.evade?1:-1
+    e.foot??={x:actor.x+sign*.32,z:actor.z}
+    const {x,z}=e.foot
+    const p=clamp(age/.285),u=1-(1-p)**2,alpha=(1-p)*(e.remote?.36:.68)
+    const dust=e.remote?violet:e.evade?gold:e.weapon==='hammer'?ember:aqua
+    for(let j=0;j<7;j++){
+      const seed=Math.sin(19*j+e.phase)
+      const d=.25+.095*j+.12*seed
+      const h=(.08+.085*(seed+1))*4*p*(1-p)
+      lozenge(x+sign*d*u,.038+h,z+.17*seed,sign*.36*(1-2*p),.04+.085*(1-p),.017,
+        j%3?dust:white,alpha)
+    }
+    for(let i=0;i<14;i++){
+      const a=(i/14-.5)*PI*1.1,b=a+PI*1.1/14
+      const r=.13+.67*u,inner=r-.087*(1-p)
+      const tip=(t,d,f)=>point(x+sign*cos(t)*d,.032,z+sin(t)*d*.48,dust,f*alpha*cos(t*.84))
+      tip(a,r,1);tip(a,inner,0);tip(b,r,1)
+      tip(a,inner,0);tip(b,inner,0);tip(b,r,1)
+    }
+  }
   function effects(dt){
     if(!flight){spirits();crossing()}
     for(let j=impacts.length-1;j>=0;j--){
@@ -806,6 +860,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       // Place each spark once on the *rendered* edge. A dodge brushes
       // the paving under the rear heel. No collision spark in empty air.
       const actor=e.remote?ally:keeper
+      heelWake(e,actor,age)
       if(!e.contact){
         const ax=actor.x,ay=actor.sprite.position.y
         const tip=actor.tip&&edgePose(actor,actor.frame)
@@ -815,6 +870,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
           {x:(tip?.x??ax+.9)+gap,y:(tip?.y??ay+1)+gap,z:tip?.z??actor.z+.07}
         e.heading=-actor.angle
       }
+      if(!e.miss&&!e.defense&&!e.replaced&&actor.tip&&!e.remote&&e.weapon==='longsword'&&!reduced)
+        bladeContact(e,actor,age)
       let {x,y,z}=e.contact
       const {phase}=e
       if((e.remote||e.weapon==='daggers')&&e.weapon!=='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
