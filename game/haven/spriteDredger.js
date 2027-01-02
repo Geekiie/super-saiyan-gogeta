@@ -105,15 +105,15 @@ function sunrise({at,poly:p,dot:d,line:l},x,y,clock,free,fury){
 
 // Caudal muscle. The rear half of the spine turns through a narrowing
 // bend. The upper lobe folds back towards the bow like a high pennant.
-function caudal(brush,wheel,t,power,charge,sink,rise,hit){
+function caudal(brush,wheel,t,power,charge,sink,rise,hit,brace,follow){
   const {at,poly:p,line:l,dot:d}=brush
-  const sweep=sin(stroke*t-.8)*power
-  const beat=sin(stroke*t-1.8)*power
-  const tail=pt(56+6*sweep-7*charge+6*hit,
-    -94+5*beat+11*sink+4*hit-4*rise)
+  const sweep=sin(stroke*t-.8-.72*brace+follow)*power
+  const beat=sin(stroke*t-1.8-.9*brace+.76*follow)*power
+  const tail=pt(56+7*sweep-10*charge+5*hit+4*brace-5*follow,
+    -94+6*beat+11*sink+7*hit-4*rise+14*brace+10*follow-4*charge)
   const x=tail.x,y=tail.y
   const h=wheel.y+4
-  const q=round(46+5*sweep-4*sink)
+  const q=round(46+6*sweep-4*sink-7*charge+4*brace)
   const tip=pt(x-40+7*beat+10*sink-7*rise,max(-142,y-30-6*charge+5*beat-10*rise))
   const end=pt(min(92,x+28+5*beat-4*charge),max(-137,y-38+3*sweep+6*charge+3*sink))
   at()
@@ -163,6 +163,11 @@ function caudal(brush,wheel,t,power,charge,sink,rise,hit){
   // The tail bends in three parts, with yaw delayed at the fork.
   const a=q+18
   p('ink',8,h-18,q-4,h-10,q+3,h-13,x-5,y+10,x-9,y+1,x-4,y-5,x+6,y-7,x+12,y-4,x+17,y+6,a+9,h-11,a+4,h+2,q+10,h+13,q-1,h+17,15,h+16)
+  // The trailing edge can be thinner than one pixel when the fluke
+  // folds into the body. Keep its tip joined to the collar.
+  l('ink',x+11,y-4,x+16,y+5,2)
+  l('ink',a+8,h-11,a+3,h+1,2)
+  l('ink',x+16,y+5,a+8,h-11,2)
   p('blue',9,h-15,q-3,h-9,q+4,h-12,x-3,y+11,x-7,y+1,x-3,y-4,x+5,y-5,x+10,y-3,x+15,y+7,a+7,h-11,a+3,h+1,q+9,h+12,q-1,h+15,15,h+14)
   p('shell',9,h-15,q-3,h-9,q+4,h-12,x-3,y+11,x-6,y+2,x+1,y-4,x+9,y-1,x+13,y+7,a+4,h-12,a,h-1,q+7,h+9,q,h+12,15,h+12)
   p('ivory',8,h-16,q-3,h-9,q+4,h-12,x-3,y+11,x-6,y+2,x+1,y-4,x+7,y+1,x+6,y+10,q+13,h-7,q+4,h+3,q,h+5,15,h+8)
@@ -195,11 +200,11 @@ function caudal(brush,wheel,t,power,charge,sink,rise,hit){
 }
 
 // The plated dorsal fin opens like a fan when the drum starts turning.
-function cuirass(brush,w,t,swim,rush,sink,lift){
+function cuirass(brush,w,t,swim,rush,sink,lift,brace){
   const {at,poly:p,line:l,dot:d}=brush
   const x=w.x,y=w.y
-  const gust=round(4*sin(t*stroke)*swim+3*rush-4*lift)
-  const spread=round(9*sink+4*rush-7*lift)
+  const gust=round(4*sin(t*stroke)*swim+10*rush-4*lift-9*brace)
+  const spread=round(9*sink+9*rush-7*lift-9*brace)
   at(x,y)
   const top=-48+spread
   p('ink',-31,-15,-22,-29,-16,-31,-9,top+7,7+gust,top,4+gust,top+7,
@@ -215,7 +220,7 @@ function cuirass(brush,w,t,swim,rush,sink,lift){
     l('rim',i-1,j-2,ax+gust-2,top+ay+3)
   }
   // Far pectoral fin, swept under the hull.
-  at(x-25,y+10,.1*sin(3*t)*swim-.25*rush)
+  at(x-25,y+10,.22*sin(3*t)*swim-.65*rush+.38*brace)
   p('ink',-4,0,16,2,22,24,16,21,22,32,2,24,-8,30,-5,19,-12,22)
   p('blue',-4,1,13,3,19,21,13,18,18,30,3,22,-6,27,-2,18,-10,20)
   p('kelp',-2,6,9,6,10,15,15,26,9,21,4,18,-4,24,0,14,-7,18)
@@ -316,11 +321,11 @@ function lens({at,dot},eye,closed){
 // trail independently under the bill, upstream of the hinged mouth.
 function face(brush,eye,t,energy,aim,effort,blink,loose,heat){
   const {at,poly:p,line:l,dot:d}=brush
-  const a=-.115*aim-.1*effort+.07*loose
+  const a=-.23*aim-.16*effort+.07*loose
   const home=(u,v)=>pt(eye.x+cos(a)*u-sin(a)*v,eye.y+sin(a)*u+cos(a)*v)
   const nose=home(-26,16)
   const knot=home(3,18)
-  const gape=round(7*effort)
+  const gape=round(11*effort)
   for(let i=0;i<4;i++){
     const far=i<2,short=i%2
     const {x,y}=home(-23+short*5+(far?3:0),20)
@@ -328,9 +333,9 @@ function face(brush,eye,t,energy,aim,effort,blink,loose,heat){
     const phase=t*2.67-i*.73
     const sway=sin(phase)*energy
     const reach=sin(phase-.58)*energy
-    const u=round((far?8:-4)+2*sway)
+    const u=round((far?8:-4)+3*sway+6*effort)
     const length=min(-y-3,(short?14:25)+(far?-4:1)+2*sway+effort)
-    const v=round((far?18:9)+3*reach+6*effort)
+    const v=round((far?18:9)+5*reach+13*effort)
     const lip=round(length*.5)
     const thread=[0,-3,0,4,u,lip,u+3,round(length*.77),v-3,length-1,
       v+5,length+1,v+13,length-2,v+15,length-6]
@@ -396,7 +401,7 @@ function face(brush,eye,t,energy,aim,effort,blink,loose,heat){
   // Three cheek scutes overlap the hinge in decreasing size.
   for(let i=0;i<3;i++){
     const s=home(15+i,-7+i*8)
-    at(s.x,s.y,a+.18*i-.08*effort)
+    at(s.x,s.y,a+.18*i-.18*effort+energy*.08*sin(stroke*t-i*.66))
     const len=22-2*i
     p('navy',0,4,7,-6,len,-11,len-4,-2,9,5,4,6)
     p('haze',1,4,8,-5,len-2,-9,len-5,-3,8,4)
@@ -410,17 +415,17 @@ function face(brush,eye,t,energy,aim,effort,blink,loose,heat){
 
 // A fan of ray bones. Their roots move together while the narrow ends
 // and the two loose threads follow the previous stroke.
-function silk({at,poly:p,line:l,dot:d},wheel,t,swim,rush,sink,rise){
+function silk({at,poly:p,line:l,dot:d},wheel,t,swim,rush,sink,rise,brace,follow){
   const x=wheel.x-19,y=wheel.y+12
   const sway=sin(t*stroke)*swim
   const lag=sin(t*stroke-.7)*swim
-  const span=round(56+8*lag-10*rush-5*sink+5*rise)
-  const down=round(min(-y-4,39+4*sway+5*rush-15*sink+8*rise))
+  const span=round(56+8*lag+9*rush-5*sink+5*rise-13*brace-9*follow)
+  const down=round(min(-y-4,39+5*sway-14*rush-15*sink+8*rise+7*brace+8*follow))
   at(x,y)
   const m=round(down*.76)
   // Two filaments sweep past the breastplate, lifting clear of the
   // water late in the stroke. Keep space between the two plumes.
-  const fly=round(4*lag+3*rush)
+  const fly=round(5*lag-7*rush+5*follow)
   const end=span+24
   const hem=min(-y-3,down+4)
   const plume=[17,16,span-6,m+4,span+8,hem,end-4,hem-4+min(fly,1),end+2,hem-12+fly]
@@ -506,14 +511,15 @@ export function drawDredger(brush,pose={}){
   const aim=max(-1,min(1,pose.tilt??0))
   const swim=pose.reduced?0:1-unit(pose.still??0)
   const t=pose.t??pose.time??0
-  const bob=2*swim*sin(stroke*t)
-  const eye=pt(-53+6*hit-3*rush+2*rise,-65+bob+20*sink+4*aim-9*rise-5*hit)
-  const wheel=pt(3*hit-2*rush,-62+bob+10*sink-3*rise+aim)
-  const tail=caudal(brush,wheel,t,swim,rush,sink,rise,hit)
-  cuirass(brush,wheel,t,swim,rush,sink,rise)
+  const brace=unit(pose.brace??0),follow=unit(pose.follow??0)
+  const bob=3*swim*sin(stroke*t)
+  const eye=pt(-53+9*hit-5*rush+2*rise+7*brace,-65+bob+18*sink+6*aim-9*rise-8*hit-8*brace-5*follow+3*rush)
+  const wheel=pt(5*hit-6*rush+4*brace,-62+bob+9*sink-3*rise+aim+3*rush-3*brace)
+  const tail=caudal(brush,wheel,t,swim,rush,sink,rise,hit,brace,follow)
+  cuirass(brush,wheel,t,swim,rush,sink,rise,brace)
   const {knot,nose}=face(brush,eye,t,swim,aim,rush,pose.blink,rise,heat)
-  sunrise(brush,wheel.x,wheel.y,.21*sin(t*.75)*swim+heat*.6+rise*1.3,rise,heat)
-  const wing=silk(brush,wheel,t,swim,rush,sink,rise)
+  sunrise(brush,wheel.x,wheel.y,.21*sin(t*.75)*swim+heat*.6+rise*1.3+.72*rush-.38*brace-.27*hit,rise,heat)
+  const wing=silk(brush,wheel,t,swim,rush,sink,rise,brace,follow)
   if(!pose.freed)fetter(brush,knot,eye,wheel,t,swim)
   return {knot,eyes:eye,nose,wing,wheel,tail}
 }

@@ -2,33 +2,48 @@
   border:1px solid #dfbe83ca;background:#102136ea;box-shadow:inset 0 0 0 3px #152335,inset 0 0 0 4px #ceac704a,0 3px 18px #0b10172b}
 #rh-explore svg{color:var(--rh-gold);width:2em;height:2em}
 #rh-explore:hover,.rh-town button:hover{color:#fff8df;background-color:#2d4352}
-.rh-town{position:absolute;inset:0;font-size:clamp(13px,1.14vw,22px);line-height:1.35;text-shadow:0 1px 5px #000c;
+.rh-town{position:absolute;inset:0;font-size:clamp(13px,1.14vw,22px);line-height:1.35;text-shadow:0 1px 4px #040d1c;
   background:linear-gradient(#07131d94,transparent 18%,transparent 80%,#08131fd6)}
 .rh-town [hidden],.rh-town[hidden]{display:none}
 .rh-town header,.rh-town nav,.rh-town footer,.rh-byline{display:flex;align-items:center}
-.rh-town header{position:absolute;left:2.75vw;top:3.7vh;gap:.85em}
-.rh-town header svg{width:3.25em;height:3.25em;color:#ffde99;filter:drop-shadow(0 1px 6px #140e19)}
+.rh-town header{position:absolute;left:2.75vw;top:3.3vh;gap:.95em;isolation:isolate;max-width:46vw}
+.rh-town header:before{content:'';position:absolute;inset:-.6em -4em -.65em -3vw;z-index:-1;
+ background:linear-gradient(90deg,#081626e8 20%,#081626c9 68%,transparent)}
+.rh-town header:after{content:'';position:absolute;left:2em;right:-3em;bottom:-.38em;height:1px;background:linear-gradient(90deg,#f0ca85,#bf9e67aa,transparent)}
+.rh-town header svg{width:3.35em;height:3.35em;color:#ffdf97;filter:drop-shadow(0 1px 4px #0a101e);outline:1px solid #c39e5677;outline-offset:-.15em;border-radius:50%}
 .rh-town h2{font:normal 2em/1.08 Georgia,serif;color:#fff4d8;letter-spacing:-.025em;margin:0;text-transform:none}
 .rh-town :is(.rh-district,small,.rh-byline span){display:block;font-size:.76em;font-weight:650;color:#ffdf9d;letter-spacing:.16em;text-transform:uppercase;margin-bottom:.3em}
-.rh-town nav{position:absolute;right:2.8vw;top:4.5vh;gap:.5em}
-.rh-town nav button,.rh-town #rh-interact{display:flex;align-items:center;gap:.6em;background-color:#0c1c2beb;border:1px solid #eece9173;
-  font-size:.95em;letter-spacing:.025em;color:#fff1cf;padding:.64em 1em;height:2.9em;box-shadow:0 5px 14px #040d1822}
+.rh-town nav{position:absolute;right:2.8vw;top:3.7vh;gap:0;
+  background:#081625ed;border-block:1px solid #e0ba7680;box-shadow:0 4px 12px #060e1e4a}
+.rh-town nav button,.rh-town #rh-interact{display:flex;align-items:center;gap:.57em;position:relative;
+  font-size:.96em;letter-spacing:.01em;color:#fff2d5;padding:.55em 1.12em;height:2.9em}
+.rh-town nav button+button:before{content:'';position:absolute;left:0;width:1px;height:48%;background:#e7c07769}
+.rh-town nav #rh-return{color:#ffdb8c;background-color:#ae743523}
+.rh-town nav #rh-return:hover{background-color:#4e4636}
+.rh-town nav #rh-style:before{content:'';width:1.35em;height:1.35em;background:#ebc382;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 7Q7 1 12 1T16 7L19 10L22 20L15 22L12 13L9 22L2 20L5 10ZM8 7L12 11L16 7M6 14L11 10M18 14L13 10' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .rh-town nav button:hover,.rh-town #rh-interact:hover{background-color:#243a4d}
 .rh-town .rh-pages{display:flex;gap:1.6em;flex-wrap:wrap}
 .rh-town .rh-pages button:not([hidden]){border-block:1px solid #be9e68a6;color:#ffdd99;padding:.45em 0;display:flex;gap:.65em;align-items:center}
 .rh-town .rh-pages button:hover{color:#fff}
 .rh-town nav svg{width:1.35em;height:1.35em;color:#eace97}
-.rh-town nav .rh-invite,.rh-town nav .rh-invite:hover{color:#171925;background:#ffda98}
+.rh-town nav #rh-return.rh-invite,.rh-town nav #rh-return.rh-invite:hover{color:#171925;background:#ffda98}
 body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{top:auto;bottom:4vh;right:auto;left:3vw}
 @media(max-width:720px){
  body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{visibility:hidden}
 }
-.rh-town kbd{font:600 .85em Barlow,sans-serif;border:1px solid #ead9bf80;min-width:1.68em;padding:.12em .35em;border-radius:2px}
+.rh-town kbd{font:700 .85em Barlow,sans-serif;border:1px solid #ead9bf80;border-bottom-width:2px;min-width:1.68em;padding:.12em .35em;border-radius:3px;background:#152437;color:#ffedc8}
 .rh-town footer{position:absolute;left:3vw;right:3vw;bottom:4.3vh;justify-content:space-between;font-size:1em}
-.rh-town #rh-interact{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font:1.15em Georgia,serif;gap:.9em;
-  border-color:#eeca8d;white-space:nowrap;padding:.6em 1.5em .6em .9em}
-.rh-guide{font:italic 1.09em/1.44 Georgia,serif;max-width:min(27vw,24em);color:#fff4d8}
-.rh-walk{color:#f5ebd7;letter-spacing:.025em;font-weight:600;white-space:pre-wrap;font-size:.92em}
+.rh-town #rh-interact{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font:1.11em Georgia,serif;gap:.9em;
+  border:1px solid #eeca8d;background:#0b182bea;box-shadow:inset 0 0 0 3px #14263a,inset 0 0 0 4px #c59b5e6b;
+  white-space:nowrap;padding:.6em 1.5em .6em .9em}
+.rh-town #rh-interact kbd{background:#ffdf9a;border-color:#d4a05f;color:#101e30}
+.rh-guide{font:normal 1.06em/1.42 Georgia,serif;max-width:min(29vw,26em);color:#fff7e4;position:relative;
+  border-left:1px solid #f4cf82a6;padding:.38em 1.6em .42em 1.15em;text-wrap:pretty;
+  background:linear-gradient(90deg,#071520eb,#081423a8 83%,transparent)}
+.rh-guide:before{content:'';position:absolute;left:0;top:50%;translate:-55% -50%;width:.42em;height:.42em;rotate:45deg;
+  background:#ffdb94;border:2px solid #13212e;outline:1px solid #e3bc76}
+.rh-walk{color:#f9e6be;letter-spacing:.035em;font-weight:600;white-space:pre-wrap;font-size:.92em;padding:.4em .7em;background:#081624c4}
 .rh-town.rh-reading :is(footer,nav){display:none}
 .rh-town .rh-speech,.rh-town .rh-journal{pointer-events:auto;position:absolute;overflow:auto;
   background:linear-gradient(114deg,#142b39fa,#0c1728fa 90%);border:1px solid #dcb474;box-shadow:inset 0 0 0 4px #132232,inset 0 0 0 5px #d8b57355,0 12px 58px #02071380;
@@ -48,7 +63,9 @@ body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{top:a
 .rh-speech p,.rh-journal p {font:1.18em/1.56 Georgia,serif;margin:.64em 0 1.14em;color:#f5eddb}
 .rh-town .rh-choices{clear:left;display:flex;flex-wrap:wrap;gap:.4em .8em;border-top:1px solid #e4be8060;padding-top:.95em}
 .rh-town .rh-choices button{display:flex;align-items:center;gap:.72em;text-align:left;padding:.45em .65em;color:#ffe1ac;font-size:1em;line-height:1.3}
-.rh-town .rh-choices b{color:var(--rh-gold);font-size:.77em;font-weight:600;padding:.05em .42em;border:1px solid #e7ca8b66}
+.rh-town .rh-choices b{color:var(--rh-gold);font-size:.82em;font-weight:600;padding:.05em .42em;border:1px solid #e7ca8b66}
+.rh-town .rh-choices button:focus-visible{outline:1px solid #d4ad6c;outline-offset:0;background:#dfb46820}
+.rh-town .rh-choices button:focus-visible b{background:#f0cf8f;color:#142036;text-shadow:none}
 .rh-town .rh-close{position:absolute;right:.75em;top:.62em;width:1.7em;height:1.7em;font-size:1.45em;color:#f4d195}
 .rh-town .rh-journal{top:4vh;right:2.8vw;bottom:4vh;width:min(94vw,30em);padding:2.6em}
 .rh-journal h2{font-size:2.5em}
@@ -61,9 +78,9 @@ body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{top:a
   .rh-town .rh-walk{display:none}
   .rh-town #rh-interact{left:auto;right:0;transform:none}
   .rh-town .rh-guide{max-width:47vw}
-  .rh-town header svg,.rh-town nav svg{display:none}
+  .rh-town header svg,.rh-town nav svg,.rh-town nav #rh-style:before{display:none}
   .rh-town header h2{font-size:1.34em}
-  .rh-town nav{top:3vh;gap:.25em}
+  .rh-town nav{top:3vh}
   .rh-town nav button{font-size:.85em;padding:.6em}
 }
 @media(max-width:720px){
@@ -73,6 +90,10 @@ body:has(.rh-town:not([hidden]) .rh-journal:not([hidden])) #update.in-game{top:a
 }
 @media(max-width:520px){
   .rh-town header{max-width:41%}
+  .rh-town header:after{left:0;right:-1em}
+  .rh-town nav{width:52%;flex-wrap:wrap;justify-content:end}
+  .rh-town nav button{flex:auto}
+  .rh-town nav #rh-return:before{display:none}
   .rh-town footer{display:block}
   .rh-town #rh-interact{position:static;margin:1em auto 0;font-size:1em}
   .rh-town .rh-guide{display:block;max-width:100%}

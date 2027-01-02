@@ -101,7 +101,7 @@ function crown(brush,x,y,a,b,t,far,freed) {
   }
 }
 
-function leg({at,line:l,poly:p,dot:d},x,y,kx,ky,hx,hy,tx,ty,far,hind) {
+function leg({at,line:l,poly:p,dot:d},x,y,kx,ky,hx,hy,tx,ty,far,hind,curl) {
   const fur=far?'shadow':'snow',half=far?'indigo':'cold',shine=far?'cold':'fur'
   at()
   // Upper haunch, hock, elongated cannon and cloven hoof.
@@ -122,16 +122,16 @@ function leg({at,line:l,poly:p,dot:d},x,y,kx,ky,hx,hy,tx,ty,far,hind) {
   l(far?'copper':'coin',-3,-2,3,-2,2)
   d(far?'coin':'cream',-2,-2,3)
   d(far?'aqua':'jade',0,1)
-  at(tx,ty)
+  at(tx,ty,-curl)
   p('ink',-2,-1,3,-1,3,3,1,3,1,5,-7,5,-6,3)
   p('indigo',-1,0,2,0,0,4,-5,4)
   l(far?'shadow':'coin',-3,1,1,1)
   d(far?'aqua':'jade',-5,3,2)
 }
 
-function hartHead(brush,x,y,a,dip,t,blink,freed){
+function hartHead(brush,x,y,a,dip,t,blink,freed,swing){
   const {at,poly:p,line:l,dot:d}=brush
-  crown(brush,x-7,y-7,a*.72,dip*.32,t,true,freed)
+  crown(brush,x-7,y-7,a*.72,swing+.17*dip,t,true,freed)
   at(x,y,a)
   p('ink',-11,-3,-18,-9,-21,-14,-12,-13,-5,-8,-4,-4)
   p('cold',-10,-5,-17,-10,-19,-13,-12,-12,-6,-8)
@@ -166,38 +166,53 @@ function hartHead(brush,x,y,a,dip,t,blink,freed){
   p('coin',-7,-8,-3,-11,1,-9,-3,-4)
   d('jade',-5,-9,3,3)
   d('glow',-5,-9)
-  crown(brush,x-1,y-8,a*.85,-dip*.4,t,false)
+  crown(brush,x-1,y-8,a*.85,swing-.17*dip,t,false)
 }
 
 export function drawBellhart(brush,pose){
   const {at,poly:p,line:l,dot:d}=brush
-  const {t,dip,step,rear,fall,blink,run=0,gait=0}=pose
-  const lift=Math.round(Math.sin(t*1.94)-rear*10+fall*16)
-  const y=-49+lift
+  const {t,dip=0,step=0,rear=0,fall=0,blink,run=0,gait=0}=pose
+  const {sin,cos,max,min,round}=Math
+  const energy=pose.reduced?0:1,brace=(pose.brace??0)*energy,strike=(pose.strike??0)*energy
+  const rock=run*sin(gait-.55)
+  const arch=.29*rear-.11*strike-.08*brace+.1*rock
+  const shift=round(5*brace-5*strike+6*rear-2*rock)
+  const y=-49+round(sin(t*1.94)-rear*9+fall*16+8*brace+3*strike-3*rock)
+  // Rotate the entire rib cage around the sternum. Keep the bases of
+  // the limbs, tail and neck on it while the hooves press into the deck.
+  const px=(u,v)=>shift+u*cos(arch)-v*sin(arch)
+  const py=(u,v)=>y+v*cos(arch)+u*sin(arch)
+  const flick=.14*sin(t*2.7)+.09*sin(t*4.9+.7)
   // Long haired tail split into three plumes, blowing up behind the croup.
-  at(26,y,.1*Math.sin(t*2.7)-.24*rear)
+  at(px(26,0),py(26,0),flick-.58*rear+.62*brace-.42*strike+.34*run*sin(gait-.91))
   p('ink',-3,-6,6,-11,16,-12,24,-16,22,-9,30,-12,24,-4,26,-1,18,4,8,7,3,13,-3,6)
   p('cold',-1,-5,6,-10,16,-11,22,-14,19,-8,27,-10,21,-3,24,-2,17,3,5,6,3,10,-1,5)
   p('snow',0,-5,7,-9,16,-10,21,-13,16,-6,25,-9,15,0,10,1,11,4,1,4)
   p('fur',2,-6,8,-9,17,-10,12,-7,18,-7,5,-3)
   p('aqua',3,0,9,-4,8,-2,16,-4,10,0,12,1,5,4)
   l('jade',6,2,10,0)
-  const kneel=fall*12
+  const kneel=fall*12+brace*5
   const hind=(x,k,h,u,far,phase)=>{
-    const shift=run*Math.sin(gait+phase),fold=run*Math.max(0,Math.cos(gait+phase))
-    leg(brush,x,y+3,k+8*shift,-33+kneel-5*fold,h+14*shift,-23+kneel-5*fold,
-      u+20*shift,-5-13*fold,far,true)
+    const sweep=run*sin(gait+phase),fold=run*max(0,-cos(gait+phase))
+    const push=far?strike:.52*strike
+    leg(brush,px(x,3),py(x,3),k+shift+10*sweep-10*fold-6*brace+7*push,-33+kneel-7*fold,
+      h+16*sweep-6*fold+7*push+3*brace,-23+kneel-7*fold+4*push,
+      min(63,u+21*sweep+11*push),-5-15*fold,far,true,.89*fold)
   }
   const front=(x,k,h,u,far,phase)=>{
-    const shift=run*Math.sin(gait+phase),fold=run*Math.max(0,-Math.cos(gait+phase))
-    leg(brush,x,y+3,k+8*shift,-36+lift*.5-4*fold,h+16*shift,-23+kneel-6*fold-rear*2,
-      u+22*shift,-5-rear*12-18*fold,far,false)
+    const sweep=run*sin(gait+phase),fold=run*max(0,-cos(gait+phase))
+    const tuck=rear*(far?.61:1)
+    const reach=(far?.24:1)*strike
+    const paw=far?brace*.13:brace
+    leg(brush,px(x,3),py(x,3),k+shift+7*sweep-8*reach-4*fold,-36+(y+49)*.59-5*fold-8*tuck,
+      h+16*sweep-12*fold-16*tuck-9*reach-6*paw,-23+kneel-9*fold-15*tuck-5*paw,
+      u+23*sweep-10*reach+5*paw,-5-24*tuck-17*fold-12*paw,far,false,.92*tuck+.65*fold+.75*paw)
   }
-  hind(24,23,35,40,true,Math.PI)
-  front(-18,-14,-10+step*5,-7+step*8,true,0)
-  front(-24,-27,-30-step*6,-34-step*10,false,.89)
-  hind(20,14,25,23+step*5,false,Math.PI+.85)
-  at(0,y)
+  hind(24,23,35,40,true,Math.PI+.54)
+  front(-18,-14,-10+step*5,-7+step*8,true,.85)
+  front(-24,-27,-30-step*6,-34-step*10,false,0)
+  hind(20,14,25,23+step*5,false,Math.PI-.37)
+  at(shift,y,arch)
   // Athletic torso. The dark lower markings continue down the cannons.
   p('ink',-34,-12,-21,-19,-11,-14,0,-12,15,-14,26,-14,34,-11,38,-5,37,6,30,15,23,18,14,17,9,12,0,14,-7,17,-16,17,-20,20,-28,17,-32,11,-35,7)
   p('cold',-33,-11,-21,-18,-12,-13,0,-11,16,-13,25,-13,33,-10,37,-5,36,5,30,14,23,16,15,15,10,10,0,13,-8,15,-16,15,-20,18,-27,15,-31,10,-34,7)
@@ -222,8 +237,11 @@ export function drawBellhart(brush,pose){
   p('coin',-21,-2,-17,-6,-14,-2,-17,3)
   d('cream',-18,-3,2,2)
   // Curve the neck into a mane of overlapping ivory and sea-glass feathers.
-  const hx=-32-Math.round(dip*11),hy=y-20+Math.round(dip*19+fall*14)
-  at(-21,y-6,-dip*.67+rear*.19-fall*.48)
+  const neck=-dip*.67+rear*.19-fall*.48+arch-.17*strike+.09*brace
+  const nx=px(-21,-6),ny=py(-21,-6)
+  const hx=max(-46,round(nx-11*cos(neck)+15*sin(neck)-3*dip))
+  const hy=max(-85,round(ny-14*cos(neck)-11*sin(neck)+7*dip+fall*7+1.6*rock))
+  at(nx,ny,neck)
   p('ink',-19,-24,-9,-28,-1,-24,2,-20,13,-17,9,-14,19,-11,16,-7,21,-3,14,-2,16,3,7,3,6,13,-4,16,-3,21,-12,17,-14,21,-20,11,-22,0)
   p('cold',-18,-23,-9,-27,-2,-22,0,-18,11,-16,7,-13,16,-11,14,-7,19,-4,12,-3,13,1,5,1,5,11,-6,15,-5,19,-13,14,-14,18,-18,9,-21,-1)
   p('dusk',-18,-22,-10,-26,-3,-22,1,-18,8,-16,3,-15,14,-10,10,-7,15,-4,10,-3,6,-5,5,6,0,10,1,6,-6,13,-8,9,-14,16,-15,8,-17,10,-20,-6)
@@ -239,9 +257,10 @@ export function drawBellhart(brush,pose){
   l('coin',-11,5,1,-2)
   l('cream',-5,1,-3,-1)
   d('jade',-8,2,2,2)
-  const angle=.12*Math.sin(t*2.8)-.47*dip
-  const bx=-32-dip*2,by=y+1+dip*5
+  const swing=.56*brace-.54*strike+.44*rear+.41*run*sin(gait-1.04)
+  const angle=.12*sin(t*2.8)-.29*dip+swing
+  const bx=nx-11*cos(neck)-7*sin(neck),by=ny+7*cos(neck)-11*sin(neck)
   bell(brush,bx,by,angle)
-  hartHead(brush,hx,hy,-.09-dip*.65+rear*.22,dip,t,blink,pose.freed)
+  hartHead(brush,hx,hy,-.09-dip*.65+rear*.43+.12*rock-.2*strike,dip,t,blink,pose.freed,swing)
   return {chime:{x:bx-5*Math.sin(angle),y:by+5*Math.cos(angle)}}
 }

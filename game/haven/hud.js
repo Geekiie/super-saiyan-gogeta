@@ -16,6 +16,15 @@ const note = glyph('<path d="M8 18V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18"
 const sword = glyph('<path d="M4 20l5-5m-4-4 8 8m-6-6 11-11 4 0v4L11 17M3 19l2 2"/>')
 const shield = glyph('<path d="M12 2l8 3v6q-1 7-8 11-7-4-8-11V5zM12 7v9"/>')
 const plus = glyph('<path d="M4 12h16M12 4v16"/>')
+const implementsArt={
+  longsword:glyph('<path d="M2 21l6-6m-4-4 9 9m-7-7L17 2h5v5L11 18M9 15 19 5M2 19l3 3"/><path fill="currentColor" stroke="none" d="m10 16 12-14v5L11 18Z"/>'),
+  hammer:glyph('<path d="m2 20 10-10 2 2L4 22zM6 5l4-4 13 13-4 4zM8 7l4-4m5 13 4-4"/><path fill="currentColor" stroke="none" d="M6 5l4-4 2 2-4 4zm11 11 4-4 2 2-4 4z"/>'),
+  daggers:glyph('<path d="M2 3l7 3 8 10-2 2L5 10zM22 3l-7 3-2 3 3 3 3-2zM8 13l-2 3 3 2 2-3m-7-1 7 6m9-6-7 6m3-3 4 5m-12-5-4 5"/>')
+}
+const bookIcon=glyph('<path d="M2 4q5-1 10 2 5-3 10-2v15q-5-1-10 2-5-3-10-2zM12 6v15M5 8l4 1M5 12l4 1M15 9l4-1M15 13l4-1"/>')
+const star=glyph('<path d="m12 1 2 8 8 3-8 2-2 9-2-9-8-2 8-3Z"/><path d="M3 3v4M1 5h4m14 12v4m-2-2h4"/>')
+const cloak=glyph('<path d="M8 7Q7 1 12 1t4 6l3 3 3 10-7 2-3-9-3 9-7-2 3-10zM8 7l4 4 4-4M6 14l5-4m7 4-5-4"/>')
+const pulse=glyph('<path d="M1 12h4l2-5 3 12L14 3l3 13 2-4h4"/>')
 const time = t=>Math.floor(Math.max(0,t)/60000)+':'+String(Math.floor(Math.max(0,t)/1000)%60).padStart(2,'0')
 const duration = ms=>time(Math.round(ms/1000)*1000)
 const legend = k=>k.replace(/^(Key|Digit)/,'').replace('Arrow','').replace('Numpad','N')
@@ -36,9 +45,9 @@ export function createHud(ctx,parent,actions) {
       <select id="rh-track" aria-label="Choose a song" hidden></select>
       <div class="rh-detail"></div>
       <div class="rh-loadout" role="group" aria-label="Weapon arrangement">
-        <button data-weapon="longsword" title="Prelude · 90 notes, six holds" aria-pressed="true">Longsword</button>
-        <button data-weapon="hammer" title="Anvil · 142 notes, heavy chords" aria-pressed="false">Hammer</button>
-        <button data-weapon="daggers" title="141 notes, rapid alternation" aria-pressed="false">Daggers</button>
+        <button data-weapon="longsword" title="Prelude · 90 notes, six holds" aria-pressed="true">${implementsArt.longsword}Longsword</button>
+        <button data-weapon="hammer" title="Anvil · 142 notes, heavy chords" aria-pressed="false">${implementsArt.hammer}Hammer</button>
+        <button data-weapon="daggers" title="141 notes, rapid alternation" aria-pressed="false">${implementsArt.daggers}Daggers</button>
         <button id="rh-fifth" aria-pressed="false" aria-label="Use five keys">5K</button>
       </div>
       <div class="rh-instruct">
@@ -54,13 +63,13 @@ export function createHud(ctx,parent,actions) {
         <button id="rh-learn">${shield} Learn</button>
         <button id="rh-settings">${tune} Tuning</button>
         <button id="rh-import" title="Choose local osu!mania beatmaps and audio">${plus} Import song</button>
-        <button id="rh-library" hidden>Songbook</button>
-        <button id="rh-codex">Codex</button>
-        <button id="rh-equip" title="Equip arts in Dunlin (K)" aria-haspopup="dialog">Arts</button>
-        <button id="rh-dress" aria-haspopup="dialog">Character</button>
-        <button id="rh-passport" hidden>Keeper</button>
-        <button id="rh-solo" hidden>Fight solo</button>
-        <button id="rh-best" hidden>Best replay</button>
+        <button id="rh-library" hidden>${note}Songbook</button>
+        <button id="rh-codex">${bookIcon}Codex</button>
+        <button id="rh-equip" title="Equip arts in Dunlin (K)" aria-haspopup="dialog">${star}Arts</button>
+        <button id="rh-dress" aria-haspopup="dialog">${cloak}Character</button>
+        <button id="rh-passport" hidden>${cloak}Keeper</button>
+        <button id="rh-solo" hidden>${sword}Fight solo</button>
+        <button id="rh-best" hidden>${pulse}Best replay</button>
         <button id="rh-duet" hidden title="Both players choose the same private beatmap. No music is shared.">Practice duet</button>
         <button id="rh-decline" hidden>Decline</button>
       </div>
@@ -72,14 +81,14 @@ export function createHud(ctx,parent,actions) {
   </div>
   <button class="rh-route" hidden></button>
   <div class="rh-play" hidden role="region" aria-label="Battle">
-    <div class="rh-stats"><span>Score <b></b></span><span>Accuracy <b></b></span></div>
+    <div class="rh-stats"><span>Score <b></b></span>${pulse}<span>Accuracy <b></b></span></div>
     <div class="rh-vitals">
-      <div><span>Bell keeper</span><b></b><i></i></div>
-      <div><span>The Bellhart</span><b></b><i></i></div>
+      <div><em aria-hidden="true"></em><span>Bell keeper</span><b></b><i></i></div>
+      <div><em aria-hidden="true"></em><span>The Bellhart</span><b></b><i></i></div>
       <output class="rh-count" aria-live="off"></output>
     </div>
     <div class="rh-hint" hidden></div>
-    <div class="rh-foot"><span></span><small></small><button id="rh-last" hidden>Finish take</button><button id="rh-stop">Return</button><div><i></i></div></div>
+    <div class="rh-foot">${note}<span></span><small></small><button id="rh-last" hidden>Finish take</button><button id="rh-stop">Return</button><div><i></i></div></div>
   </div>
   <dialog class="rh-dialog"><form method="dialog">
     <button class="rh-x" value="cancel" aria-label="Close">×</button>
@@ -125,6 +134,8 @@ export function createHud(ctx,parent,actions) {
     chart=arrangement??tracks[idx].chart
     const base=tracks[0].chart,entry=ctx.modules['haven/catalog.js'].encounter(base.id,base.version)
     const ray=base.id==='windray',boss=base.id==='dredger'
+    $('.rh-vitals em').innerHTML=implementsArt[chart.weapon]??note
+    $('.rh-vitals div+div em').innerHTML=boss?sun:ray?wing:crest
     opponentName=entry?.name??'The Bellhart'
     if($('.rh-intro').dataset.id!==base.id){
       $('.rh-intro').dataset.id=base.id

@@ -265,9 +265,13 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     if(t>3.2||retreat&&finishAge>2.45){hide(foe);return}
     const lead=!ending&&upcoming?.defense&&upcoming.inMs>=-120?1-ease(upcoming.inMs/300):0
     const press=!ending?(1-ease((dive-.08)/.32)):0
-    const attack=max(lead*.93,press)
+    // Bank upwind first. Fold the wings only in the last 130 ms, then
+    // carry the momentum into a climbing turn as the keeper recovers.
+    const cast=ease((lead-.51)/.49)
+    const windup=sin(PI*lead)*(1-press)
+    const attack=max(cast,press)
     const strength=reduced?.17:1
-    thrust=mix(thrust,attack,1-exp(-dt*28))
+    thrust=mix(thrust,attack,1-exp(-dt*(attack>thrust?36:21)))
     if(lastHitAge>lastHit)hurt=.86
     lastHitAge=lastHit
     hurt*=exp(-dt*10)
@@ -277,15 +281,19 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     const ready=sin(PI*stance)
     const reach=thrust*strength
     const wind=sin(phase)*.118
-    const beat=.49*lead*strength*(1-press)
+    const beat=windup*strength
+    const flare=!reduced&&!ending?sin(PI*clamp((dive-.15)/.42))*(1-lead):0
+    const stagger=!reduced&&!ending?sin(PI*clamp(lastHit/.35))*(1-thrust):0
     const turn=sin(phase-.24)
-    const bank=(turn*.19-.05+thrust*.54-hurt*.37)*strength
+    const bank=(turn*.29-.05+thrust*.59-hurt*.5)*strength-.52*beat+.4*flare
     // The rising tips lead the body. The stern curls up as the nose
     // dives toward the keeper, then rebounds above the taut line.
     const soar=liberated?strength:0
-    const x=2+.16*rest+(.124*cos(phase*.51)-thrust*1.52+.19*hurt)*strength+soar*.94*cos(time*.62)
-    const y=.19+strength*(wind+.21*ready)+.16*hit+.2*beat-reach*.18+soar*(.45+.31*sin(time*.93))
-    const z=-.06+strength*(.125*turn+.18*reach)-soar*(1.4+.69*sin(time*.62))
+    const x=2+.16*rest+(.16*cos(phase*.51)-thrust*1.55+.26*hurt)*strength+
+      .29*beat+.15*stagger+.11*flare+soar*.94*cos(time*.62)
+    const y=.19+strength*(wind+.21*ready)+.2*hit+.53*beat-.13*reach+.39*flare+
+      .13*stagger+soar*(.45+.31*sin(time*.93))
+    const z=-.06+strength*(.2*turn+.21*reach)-.36*beat-.45*flare-soar*(1.4+.69*sin(time*.62))
     const gather=won?ease(t/.18):0
     const snap=ease((t-.19)/.31)
     const lift=ease((t-.89)/2.1)
@@ -306,15 +314,16 @@ export function createFlight({T,camera,foe,prop,own,mesh,halo,createRaster,
     const center=mix(x,focusX+.38*snap,gather)+surge
     const altitude=mix(y,focusY-.51*snap-.18*bow,gather)+sail
     const depth=mix(z,-.06,gather)-(reduced?0:escape*(retreat?3:14))
-    const amplitude=reduced?.17:.38
-    const wing=clamp((.075+sin(phase+.68)*amplitude+beat-.78*reach+.28*hit)*.5+.5)*2-1
+    const amplitude=reduced?.17:.46
+    const wing=clamp((.075+sin(phase+.68)*amplitude+.86*beat-.92*reach+.48*hit+.7*flare)*.5+.5)*2-1
     const kick=sin(PI*snap)
     const current=sin(t*6.2+.8)
     const swim=mix(wing,.4+strength*(-1.08*kick+.33*bow+current*lift*.61),gather)
     const roll=mix(bank,strength*(-.32*snap+.61*arc),gather)
-    const tilt=mix((.07*sin(phase)+.81*thrust-.36*hurt-.27*beat)*strength,
+    const tilt=mix((.11*sin(phase)+.86*thrust-.56*hurt-.41*beat-.38*flare)*strength,
       (.44*bow-.39*kick-.71*arc)*strength,gather)
-    const pose={t:time,time,reduced,wing:swim,tilt,bank:roll,attack:reach,hurt:hit,
+    const pose={t:time,time,reduced,wing:swim,tilt,bank:roll,attack:reach*(1-gather),hurt:hit*(1-gather),
+      brace:beat*(1-gather),flare,
       free:liberated?1:snap,bind:liberated?0:1-snap,run:escape,freed:cutNow,blink:bow>.69||(time+1.4)%5.7<.096}
     const old=foe.x
     foe.z=depth

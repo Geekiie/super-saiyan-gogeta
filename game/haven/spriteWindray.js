@@ -47,12 +47,13 @@ export function drawTornNet({at,line:l,poly:p,dot:d},{x=0,y=0,angle=0}={}){
 
 // The whip and its two flag-like membranes respond to a traveling wave.
 // The bends start behind the last rib. The end keeps traveling as she turns.
-function train(brush,t,tilt,wing,run,free){
+function train(brush,t,tilt,wing,run,free,attack,brace,hurt,flare){
   const {at,line:l,dot:d,poly:p}=brush
-  const phase=t*3.82
+  const phase=t*3.82+.8*attack-.55*brace
   const base=-58
   const y=f=>base+round(-tilt*(5+f*7)+(-6-8*free)*f+
-    (2+12*f)*sin(phase-5*f)+8*f*wing+5*run*f)
+    (2+12*f)*sin(phase-5*f)+8*f*wing+5*run*f-
+    19*attack*f*f+9*brace*f+11*flare*f*f+hurt*12*sin(f*PI))
   at()
   function ribbon(dx,offset,curve,low,high){
     const x=s=>round(19+dx*s)
@@ -82,19 +83,19 @@ function train(brush,t,tilt,wing,run,free){
 // Each sail is drawn in a local coordinate frame. U runs from the thick
 // anterior edge to the trailing fringe. V runs from the shoulder to the tip.
 // A rippling trailing edge carries the compass marking through a bank.
-function sail(brush,head,t,wing,bank,tilt,far,free){
+function sail(brush,head,t,wing,bank,tilt,far,free,sweep){
   const {at,line:l,poly:p,dot:d}=brush
   const up=far?unit(.61+.48*wing+.22*bank):unit(.25+.75*wing-.34*bank)
   const height=far?-29-32*up:43-96*up*up
   const lag=sin(t*3.82-(far?.28:1.03))
-  const tipX=far?-36-10*up+7*lag:21+25*sin(up*PI)+5*lag
+  const tipX=far?-36-10*up+7*lag+24*sweep:21+25*sin(up*PI)+5*lag+13*sweep
   const tipY=height+3*lag+tilt*(far?6:-4)
   const rootX=far?-32:-17
   const rootY=far?-7:-3
   const inner=far?'pool':'blue'
   const underside=!far&&tipY<rootY
   const radius=clamp((tipY-rootY)/20)
-  const crease=lag*(far?3:6)-3*wing-2*free
+  const crease=lag*(far?3:6)-3*wing-2*free+(far?-8:6)*sweep
   // Sweep chordwise and along the fin separately. The raised fin's shoulder
   // leads the tip, but the free edge still trails in the previous current.
   function point(u,v){
@@ -299,12 +300,14 @@ export function drawWindray(brush,pose={}){
   const bank=clamp(pose.bank??.16*cos(time*3.82))
   const tilt=clamp(pose.tilt??pose.dip??0)
   const attack=unit(pose.attack??pose.step??0)
-  const head={x:round(-3*tilt),y:-58}
+  const hurt=unit(pose.hurt??0),brace=unit(pose.brace??0),flare=unit(pose.flare??0)
+  const sweep=attack-.52*brace-.39*flare-.62*hurt
+  const head={x:round(-3*tilt-6*sweep),y:-58+round(3*attack-4*hurt-3*brace)}
   const knot={x:head.x-38,y:head.y+10+round(tilt*9)}
-  train(brush,time,tilt,wing,run,free)
-  sail(brush,head,time,wing,bank,tilt,true,free)
+  train(brush,time,tilt,wing,run,free,attack,brace,hurt,flare)
+  sail(brush,head,time,wing,bank,tilt,true,free,sweep)
   const eyes=mantle(brush,head,tilt,time,blink,attack)
-  const tip=sail(brush,head,time,wing,bank,tilt,false,free)
+  const tip=sail(brush,head,time,wing,bank,tilt,false,free,sweep)
   if(!freed)catchline(brush,knot,eyes,tilt,time,bind)
   return {knot,eyes,wing:tip}
 }

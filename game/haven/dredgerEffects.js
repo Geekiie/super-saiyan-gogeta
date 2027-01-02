@@ -366,8 +366,12 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,solidP
     }
     const lead=!ending&&upcoming?.defense&&upcoming.inMs>=-90?1-ease(upcoming.inMs/286):0
     const press=!ending?1-ease((dive-.071)/.28):0
-    const push=lead*.69*(1-press)
-    thrust=mix(thrust,max(push,press),1-exp(-dt*27))
+    // Settle back onto the tail before the shovel comes forward. Let
+    // the fluke follow through after impact, even as the head rises.
+    const push=sin(PI*lead)*(1-press)*strength
+    const follow=ending||reduced?0:sin(PI*clamp((dive-.09)/.46))*(1-lead)*(1-still)
+    const drive=max(ease((lead-.39)/.61),press)
+    thrust=mix(thrust,drive,1-exp(-dt*(drive>thrust?31:18)))
     if(previous>lastHit)hurt=1
     previous=lastHit
     hurt*=exp(-dt*11)
@@ -383,12 +387,12 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,solidP
     const escape=retreat?ease((age-.88)/1.39):plunge
     const alpha=1-ease((escape-(reduced?0:.74))/(reduced?1:.26))
     const snap=sin(recoil*PI)
-    const pressure=attack*(.47+.13*fury)
+    const pressure=attack*(.84+.19*fury)
     const current=sin(clock*1.52)
     const offset=liberated?.52*strength*cos(clock*.77):0
-    const x=2.18+strength*(.079*current+.21*hurt+.16*(1-stance))-pressure+offset
-    const y=.027+.12*strength*current+hit*.09-.092*attack+.25*strength*sin(stance*PI)
-    const z=-.17+.053*current*strength-.52*offset-.08*attack
+    const x=2.18+strength*(.1*current+.35*hurt+.16*(1-stance))-pressure+offset+.29*push+.12*follow
+    const y=.027+.12*strength*current+hit*.2-.13*attack+.25*strength*sin(stance*PI)+.37*push+.23*follow
+    const z=-.17+.085*current*strength-.52*offset+.18*attack-.28*push-.2*follow
     const pitch=camera.rotation.x
     const anchorY=2.205-47*px*cos(pitch)-.018
     const anchorX=.348+50*px
@@ -400,7 +404,8 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,solidP
     const height=loft-(reduced?0:escape*4.38+.35*lost*sink)
     const pose={
       t:clock,attack:attack*(1-focus),hurt:hit*(1-focus),fury,still:max(still,focus*(1-recoil)),
-      tilt:mix(.41*attack-.32*hit-.24*push*strength,.26*swim-.5*jump,focus),
+      brace:push*(1-focus),follow,
+      tilt:mix(.66*attack-.46*hit-.51*push-.27*follow,.26*swim-.5*jump,focus),
       freed,free:liberated?1:recoil,sink:reduced?0:sink,
       blink:!reduced&&((clock+2.84)%5.43<.091&&breathHold<.5||lost&&age>.51&&age<1.27),reduced}
     hide(prop)
@@ -444,6 +449,7 @@ export function createBreach({T,camera,foe,prop,mesh,halo,poseActor,point,solidP
     }else hide(foe)
     const intensity=(1-still)*alpha
     if(fx&&!reduced&&intensity>.01){
+      if(!ending&&dive<.48&&still<.6)spray(1.21,depth,dive,.61+.18*fury,fury>.5)
       for(let i=0;i<3;i++){
         const u=(clock*.48+.3333*i)%1
         ripple(foe.x,depth,.36+u*1.48,.085+attack*.05,clock+i*3,

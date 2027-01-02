@@ -4,7 +4,7 @@
   position:absolute;left:46vw;bottom:max(8.8vh,4vh + 27px);width:min(30vw,26em);
   font:700 clamp(11px,min(1vw,1.8vh),19px)/1 Barlow,sans-serif;
   font-variant-numeric:tabular-nums;pointer-events:none;color:#fff2ce;
-  border-block:1px solid #dcba7aab;background:#08172aec;
+  border-block:1px solid #dcba7aab;background:linear-gradient(105deg,#081625f5,#12273de7);
   padding:.46em .95em .35em;clip-path:polygon(.52em 0,calc(100% - .52em) 0,100% .52em,
     100% calc(100% - .52em),calc(100% - .52em) 100%,.52em 100%,0 calc(100% - .52em),0 .52em)
 }
@@ -16,7 +16,7 @@
 .rh-arts-hud strong {font-weight:800;color:#a8f2e6;white-space:nowrap;min-width:3.1em}
 .rh-arts-hud .ra-pool {position:relative;flex:1;min-width:2em;height:.4em;background:#253c54;outline:1px solid #779692}
 .rh-arts-hud .ra-pool i,.rh-arts-hud .ra-window {display:block;transform-origin:left}
-.rh-arts-hud .ra-pool i {height:100%;background:#79e5d8;border-top:1px solid #d6fff2}
+.rh-arts-hud .ra-pool i {height:100%;background:linear-gradient(#99fbf4,#39b7a9);border-top:1px solid #d6fff2}
 .rh-arts-hud .ra-pool:before,.rh-arts-hud .ra-pool:after {
   content:'';position:absolute;inset:-1px auto -1px 40%;width:2px;background:#071321;z-index:1
 }
@@ -38,7 +38,7 @@
 .rh-arts-hud kbd {
   display:block;flex:none;font:700 1.05em/1 Barlow,sans-serif;letter-spacing:.02em;
   min-width:1.6em;padding:.2em .32em;text-align:center;color:#fff2da;white-space:nowrap;
-  background:#1b2c44;border:1px solid #9fa9af;border-top-color:#e8d5ae;border-bottom-width:2px;border-radius:3px
+  background:#152437;border:1px solid #ead9bf80;border-top-color:#e8d5ae;border-bottom-width:2px;border-radius:3px
 }
 .rh-arts-hud .ra-chords>kbd {font-size:.93em;letter-spacing:.055em;padding:.31em .44em}
 .rh-arts-hud[data-count="4"] .ra-chords {gap:.34em}

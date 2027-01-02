@@ -115,18 +115,18 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
   let time=0,finishAge=0,ending=null,lastPhase='',reduced=false,quiet=false
   let lastHit=10,dive=10,nextFrame=0,fullCombo=false,stance=1,linked=false
   const attacks=[
-    {load:-1.37,follow:.47,arm:1,curve:-.52,reach:49,depth:1.36,rise:.12}, // cut
-    {load:.56,follow:-1.05,arm:-6,curve:.73,reach:47,depth:1.38,rise:.28}, // rising
-    {load:-.68,follow:-.1,arm:-2,curve:.02,reach:53,depth:1.49,rise:.04}, // thrust
-    {load:.5,follow:-.59,arm:-4,curve:.52,reach:49,depth:1.27,rise:.09}, // return
-    {load:-1.45,follow:.27,arm:-2,curve:-.27,reach:51,depth:1.4,rise:.4}, // airborne
-    {load:.31,follow:-.85,arm:-7,curve:.64,reach:49,depth:1.42,rise:.09}, // riposte
+    {load:-1.44,follow:.51,arm:1,curve:-.52,reach:49,depth:1.46,press:4}, // cut
+    {load:.56,follow:-1.25,arm:-6,curve:.73,reach:48,depth:1.44,press:-3}, // rising
+    {load:-.68,follow:-.19,arm:-2,curve:.02,reach:53,depth:1.72,press:3}, // thrust
+    {load:.5,follow:-.74,arm:-4,curve:.52,reach:49,depth:1.31,press:1}, // return
+    {load:-1.45,follow:.49,arm:-2,curve:-.27,reach:51,depth:1.5,press:2}, // airborne
+    {load:.31,follow:-1.15,arm:-7,curve:.64,reach:49,depth:1.64,press:-1}, // riposte
   ]
   // Alternate rising and descending cuts. The previous swing's follow-
   // through becomes the start pose for the next, even at high densities.
   function choose(o,lane) {
     if(o.defense && !o.miss)return 5
-    const next=(o.strike+lane*2)%attacks.length
+    const next=(o.strike+(lane??0)*2)%attacks.length
     return next===o.attack?(next+1)%attacks.length:next
   }
   function poseActor(o,x,y,motion,pose,flash=0){
@@ -256,15 +256,30 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       o.attack=choose(o,event.lane)
       // A partner has no local preview of incoming notes. Let the hammer's
       // first weight shift carry it upwards once, even in a long roll.
-      if(o.elapsed>.42&&event.remote&&o.weapon==='hammer'&&!event.defense&&!miss)o.vaultAge=0
+      const weight=o.elapsed>.42&&event.remote&&o.weapon==='hammer'
       o.strike++
       o.dodge=!!event.defense && o.strike%3!==1
+      // A high leap clears the antlers. On the return stroke the keeper
+      // slips under them. A fast follow-up never cancels a jump in flight.
+      o.duck=o.dodge&&o.strike%3===0
+      if(!miss&&!reduced&&(o.vaultAge??1)>=(o.flightTime??0)) {
+        const leap=!event.defense&&o.attack===4&&o.weapon!=='hammer'
+        const spring=o.dodge&&!o.duck
+        if(spring||leap||weight&&!event.defense) {
+          o.vaultAge=0
+          o.flightTime=spring?.30:leap?.26:.23
+          o.apex=spring?.65:leap?.72:.44
+        }
+      }
       o.from=o.angle
       o.elapsed=0
       o.defense=!!event.defense
       o.miss=miss
       o.hurt=o.miss && o.defense?1:0
-      if(o.defense)dive=0
+      if(o.defense){
+        if(dive>.085)foe.sweep=o.duck
+        dive=0
+      }
       if(!o.miss && !o.defense)lastHit=0
     }
     const phase=event.lane+o.strike*1.61
@@ -425,27 +440,30 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const recovery=1-ease((e-(heavy?.18:knives?.07:.105))/(knives?.2:.26))
     const power=reduced?.28:1
     const burst=recovery*power
-    const lift=power*clamp(sin(min(PI,e*PI/.27)))
     const incoming=!!view.upcoming?.defense
     const guard=o.defense && !o.miss
     const evade=guard && o.dodge
-    const target=fall?0:o.miss?-.29:o.defense?(evade?-.39:.12):
-      action.depth+(knives?.44:heavy?.1:0)
+    const low=evade&&o.duck
+    const bounce=ease((e-.058)/.093)*(1-ease((e-.151)/.155))
+    const target=fall?0:o.miss?-.47:o.defense?(low?.23:evade?-.71:.24-.31*bounce):
+      action.depth+(knives?.45:heavy?.16:0)-bounce*(heavy?.1:knives?.34:.19)
     // A gathered step rolls off the rear toe. The leading heel plants
     // before the blade completes its follow-through.
-    const preStep=anticipation*(incoming?-.16:knives?1.23:.95)
+    const lead=anticipation*(1-ease((.29-e)/.17))
+    const coil=lead*(1-lead)*4
+    const preStep=anticipation*(incoming?-.05:knives?1.35:1.07)-coil*.34
     const leap=flight?(knives?1.6:heavy?1.27:1.25):(knives?1.44:1.18)
     // With different arrangements the rear player can lunge while the
     // lead is holding still. Keep both profiles clear at that crossing.
-    const line=remote?min(target,.56+keeper.move*.57):target
+    const line=remote?min(target,.53+keeper.move*.64):target
     const goal=final?leap*power*(1-ease((e-.28)/.42)):
-      mix(preStep,line,1-ease((e-.11)/.28))*power
+      mix(preStep,line,1-ease((e-(heavy?.16:evade?.14:.102))/(knives?.19:.27)))*power
     const old=o.move
     // Bound the root's maximum stride per second, particularly on an
     // unexpected strike. The arm and impact still answer immediately.
     const stride=knives?36:30
-    const maxStep=stride*o.r/PPM*dt*(remote?10:8)
-    const push=(goal-old)*(1-exp(-dt*(e<.1?24:17)))
+    const maxStep=stride*o.r/PPM*dt*(evade?14:remote?10:12)
+    const push=(goal-old)*(1-exp(-dt*(e<.1?37:21)))
     // The rescue is an authored aerial cut with its own timing. The
     // blade must reach the tether at the exact frame the net comes free.
     o.move=final?mix(old,goal,1-exp(-dt*(e<.1?39:17))):old+min(maxStep,max(-maxStep,push))
@@ -454,11 +472,12 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     if(remote&&!ending)o.z-=.69*travel
     const overhead=remote&&heavy&&!o.defense&&!o.miss
     const recoil=heavy&&e<.32?ease((e-.06)/.12)*(1-ease((e-.19)/.14)):0
-    const angle=evade?-.72:guard?-1.39:o.miss?.56:overhead?-.88-.31*recoil:
-      heavy?.2-.35*recoil:knives?(o.strike%2?-.58:.25):action.follow
+    const angle=low?.32:evade?-1.21+.73*bounce:guard?-1.41+.28*bounce:o.miss?.56:overhead?-.88-.31*recoil:
+      heavy?.24-.58*recoil:knives?(o.strike%2?-1.16+.48*bounce:.54-.41*bounce):
+      action.follow+(action.follow<0?.23:-.22)*bounce
     const ready=fall?.38:restingAngle(weapon,time,remote)
     const prep=incoming?-1.03:heavy?-1.35:knives?(o.strike%2?-.83:.45):attacks[choose(o,view.upcoming?.lane??0)].load
-    const drive=evade||guard||o.miss?ease((e+.033)/.115):ease((e+.047)/(heavy?.122:.107))
+    const drive=guard||o.miss?ease((e+.025)/.102):ease((e+.037)/(heavy?.128:knives?.078:.106))
     const follow=mix(o.from??ready,angle,drive)
     o.angle=mix(mix(ready,prep,anticipation),follow,recovery)
     o.angle=mix(o.angle,.43,fall)
@@ -472,21 +491,37 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     const height=flight?(knives?.49:heavy?.35:.08):(knives?.8:.51)
     const age=o.vaultAge??1
     o.vaultAge=age+dt
-    const vault=.44*power*ease((age+.015)/.06)*(1-ease((age-.13)/.17))
+    const u=clamp(age/(o.flightTime||1))
+    const vault=reduced?0:(o.apex||0)*4*u*(1-u)
+    const landing=age-(o.flightTime||0)
+    const settle=reduced||!o.apex?0:ease((landing+.026)/.057)*(1-ease((landing-.031)/.098))
     const y=final?height*power*sin(PI*clamp(finishAge/.45)):
-      (vault+lift*(evade?.38:o.defense||heavy||o.miss?0:o.attack===4?action.rise:0))*(1-fall)
+      vault*(1-fall)
+    if(!ending&&!remote&&!reduced)o.z+=.23*vault+.19*burst*low
     const x=rest+move
+    const compress=guard?(low?8:evade?-1:4):heavy?6:action.press
+    const lean=2+travel*5.5+burst*(low?4:evade?-8:guard?-4:o.miss?-7:0)-lead*2.8
     const pose={
       heads,partner:remote||view.spectating,
-      stance,attack:o.attack??0,swing:e,guard,evade,reduced,miss:o.miss,
+      stance,attack:o.attack??0,swing:e,guard,evade,duck:low,reduced,miss:o.miss,
       t:time*(reduced?.4:1)+(remote?2:0),blink:fall>.5||(time+1.1+(remote?1.9:0))%4.1<.083,
-      lean:2+travel*6-guard*burst*(evade?9:4)-o.hurt*burst*7+fall*6-anticipation*2,
-      drop:bob*1.25+travel*(heavy?6:3)+guard*burst*5+fall*13+anticipation*2,
-      wake:travel+burst*.27,step:travel,arm:(overhead?-24:action.arm)*burst-guard*burst*11+fall*5,
+      lean:final?2+travel*6:mix(lean,8,fall),
+      drop:final?bob*1.25+travel*(heavy?6:3):mix(min(8,bob*1.15+compress*burst+settle*5+coil*4+lead*1.75),13,fall),
+      wake:travel+burst*.4+vault*.54,step:travel,arm:(overhead?-24:guard?low?1:-11:action.arm)*burst-5*lead+fall*5,
       footTravel:!ending&&!reduced&&stance>.98?move*PPM/o.r:undefined,stride,
       angle:o.angle,reach:mix(49,action.reach,burst),fall,together:view.peer,weapon
     }
-    poseActor(o,x,y,(o.move-old)*1.8,pose,quiet?0:o.hurt*burst)
+    poseActor(o,x,y,dt?Math.sign(move-old)*min(.36,Math.abs(move-old)/dt*.036):0,pose,quiet?0:o.hurt*burst)
+    if(!reduced&&!ending&&o.apex&&landing>=0&&landing<.165){
+      const v=landing/.165
+      for(let i=0;i<8;i++){
+        const sign=i%2?1:-1
+        const d=.24+(.43+.082*i)*v
+        const h=.035+(.04+.032*(i%4))*4*v*(1-v)
+        lozenge(x+sign*d,h,o.z+.07,sign*.35*(1-2*v),.105*(1-v),.023,
+          i%3===0?gold:white,(1-v)*.76)
+      }
+    }
     if (view.spectating&&!remote) o.tip=ally.paint(pose)
     ribbon(o,x,y,dt,remote)
     if(o.held.size)sustain(o,x,y)
@@ -512,7 +547,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       path.length=0
       return
     }
-    const short=o.weapon==='daggers',life=short?(remote?.055:.094):.155
+    const short=o.weapon==='daggers',life=short?(remote?.055:.108):.163
     for(const p of path)p.age+=dt
     if(!path.length||o.frame!==path.at(-1).frame)path.push(edgePose(o,o.frame))
     while(path.length && path[0].age>life)path.shift()
@@ -523,8 +558,11 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       const vx=l*cos(theta),vy=l*sin(theta)
       const gy=mix(a.gy,b.gy,u),height=max(.05,gy+vy)
       const q=1-mix(a.age,b.age,u)/life
-      const w=(short?.18:.205)*(.18+.82*q)
-      return {x:mix(a.gx,b.gx,u)+vx,y:height*co,z:o.z+.085+height*si,
+      const w=(short?.27:.33)*(.08+.92*q)
+      // The keeper can overtake an arc in a single dash. Use the same
+      // pitched plane as the live sprite, behind it by two source pixels.
+      const floor=o.sprite.position.y
+      return {x:mix(a.gx,b.gx,u)+vx,y:floor+(height-floor)*co,z:o.z-.065+(height-floor)*si,
         dx:vx*w,dy:vy*w*co,dz:vy*w*si,q}
     }
     const strip=(a,b,k,l,c,alpha)=>{
@@ -541,7 +579,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
         const q=sample(a,b,j/steps,turn)
         strip(p,q,0,1,ink,quiet?.35:.74)
         strip(p,q,0,.17,white,quiet?.46:.94)
-        if(!quiet && j%6!==0)strip(p,q,1.18,1.31,ink,.62)
+        if(!quiet && j%6!==0)strip(p,q,1.13,1.21,ink,.62)
         p=q
       }
     }
@@ -588,22 +626,58 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       hart.sprite.visible=hart.ground.visible=hart.cast.visible=hart.ghost.visible=false
       return
     }
-    const lead=ending===null && upcoming?.defense && upcoming.inMs>=-130 ?
-      1-ease(upcoming.inMs/275):0
-    const headbutt=mix(lead*.84,1,1-ease((dive-.08)/.3))*(reduced?.38:1)
+    // Rock back on the haunches, kick off, then follow the antlers past
+    // the mark. Only the judgement supplies contact and recoil. If a
+    // peer has no preview of this swing the same stride limit applies.
+    const warning=ending===null && upcoming?.defense && upcoming.inMs>=-130
+    const lead=warning?1-ease((upcoming.inMs-40)/278):0
+    const charge=warning?1-ease(upcoming.inMs/152):0
+    const strength=reduced?.32:1
+    const brace=lead*(1-charge)*strength*ease((dive-.175)/.14)
+    const strike=max(charge*.85,1-ease((dive-.088)/.29))*strength
+    const headbutt=strike*(hart.sweep?.79+.21*ease((dive-.11)/.14):1)
     const freeLift=freed?sin(PI*clamp((t-.18)/.46)):0
-    const hurt=(1-ease(lastHit/.32)+freeLift*.76)*(reduced?.28:1)
-    const step=headbutt+hurt*.25
-    const target=-1.63*headbutt+.24*hurt
+    const flinch=1-ease(lastHit/.32)
+    const hurt=(flinch+freeLift*.76)*(reduced?.28:1)
+    // A stagger starts in the neck. Weight then travels back to the
+    // hind feet before the forelegs hit the stones on the next beat.
+    const recoil=flinch*ease((lastHit+.015)/.086)*strength
+    const stagger=sin(PI*clamp((lastHit-.032)/.203))*strength
+    const step=headbutt+hurt*.25-brace*.27
+    const target=-1.72*strike+.26*brace+.41*recoil+.18*freeLift*strength
     const old=hart.move
-    hart.move=mix(old,target,1-exp(-dt*26))
+    const maxStride=dt*(strike>.16?17:10)
+    hart.move+=max(-maxStride,min(maxStride,(target-old)*(1-exp(-dt*32))))
     const gather=1-stance,stomp=sin(stance*PI)
-    const pose={t:time*(reduced?.32:1),dip:headbutt*.79-hurt*.17+bow*.28-trot*.09+gather*.52-stomp*.21,freed,
-      step:step+stomp*.31,rear:hurt*.52+stomp*.18,fall:bow*.3,run,gait,blink:bow>.48 || (time+2.8)%5.6<.09}
+    const dip=headbutt*.92-brace*.25-hurt*.24+bow*.28-trot*.09+gather*.52-stomp*.21
+    const advance=dt?(hart.move-old)/dt:0
+    const pace=reduced||ending?0:clamp(Math.abs(advance)/15)
+    const pose={t:time*(reduced?.32:1),dip:max(-.33,min(.95,dip)),freed,brace,strike,reduced,
+      step:step+stomp*.31,rear:min(.8,hurt*.43+recoil*.3+brace*.45+stomp*.18),fall:bow*.3,
+      run:run+.39*pace,gait:ending?gait:-hart.move*3.35,
+      blink:bow>.48 || (time+2.8)%5.6<.09}
     hart.z=-.06-(reduced?0:retreat?.63*back:.94*ease((t-1.22)/.46))
-    const leap=run*(retreat?.057:.21)*(1+sin(gait))
+    const leap=run*(retreat?.057:.21)*(1+sin(gait))+.145*stagger+.105*brace
     const travel=reduced?0:escape*(retreat?6.8:-11)
-    poseActor(hart,2+hart.move+travel+gather*.32,leap,(hart.move-old)*1.42,pose,quiet?0:hurt)
+    poseActor(hart,2+hart.move+travel+gather*.32,leap,advance*.022,pose,quiet?0:hurt*(1-ease(lastHit/.15)))
+    if(!ending&&!reduced&&intensity){
+      // Shed amber from the tines on the downswing, and frost from the
+      // shoulder on impact. Keep the trails behind the foreground keeper.
+      const x=hart.x,z=hart.z-.21
+      if(strike>.05)for(let i=0;i<5;i++){
+        const v=(i+1)/6
+        const a=.39+v*.22
+        const length=(.22+.22*sin(v*PI))*strike
+        lozenge(x-.95+v*.72,1.72+v*.49+.63*(1-strike),z,a,length,.024,gold,strike*.82)
+      }
+      if(lastHit<.24)for(let i=0;i<9;i++){
+        const u=lastHit/.24,v=i/8
+        const a=-.55+v*1.68
+        const d=.38+(1-(1-u)**3)*(.53+.21*sin(i*2.1))
+        lozenge(x-.93+cos(a)*d,1.38+sin(a)*d-.28*u*u,z,a,.19*(1-u),.027,
+          i%3?aqua:white,.86*(1-u))
+      }
+    }
     hart.cast.material.opacity*=material.opacity
     hart.ground.material.opacity*=material.opacity
     lastHit+=dt;dive+=dt
@@ -743,7 +817,7 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
       }
       let {x,y,z}=e.contact
       const {phase}=e
-      if(e.remote&&e.weapon!=='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
+      if((e.remote||e.weapon==='daggers')&&e.weapon!=='hammer'&&!e.miss&&!e.defense&&actor.tip&&!e.replaced){
         // Follow a quick step until the far hand reaches extension.
         if(age<.09)Object.assign(e.contact,edgePose(actor,actor.frame))
         x=e.contact.x;y=e.contact.y;z=e.contact.z
@@ -887,6 +961,8 @@ export function createDuellists(ctx,scene,camera,encounter='bellhart') {
     for(const o of [keeper,ally,foe]) {
       o.move=o.hurt=o.strike=0
       o.vaultAge=1
+      o.flightTime=o.apex=0
+      o.duck=o.sweep=false
       o.held.clear()
       o.ribbon.length=0
       o.attack=undefined
