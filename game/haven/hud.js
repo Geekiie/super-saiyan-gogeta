@@ -50,6 +50,10 @@ export function createHud(ctx,parent,actions) {
         <button data-weapon="daggers" title="141 notes, rapid alternation" aria-pressed="false">${implementsArt.daggers}Daggers</button>
         <button id="rh-fifth" aria-pressed="false" aria-label="Use five keys">5K</button>
       </div>
+      <div class="rh-remix" role="group" aria-label="Local beatmap changes" hidden>
+        <button data-mod="mirror" aria-pressed="false">${glyph('<path d="M12 2v20M8 5v14H2Zm8 0v14h6Z"/>')} Mirror lanes</button>
+        <button data-mod="guards" aria-pressed="false">${shield} Guard phrases</button>
+      </div>
       <div class="rh-instruct">
         <div class="rh-keys"></div>
         <span>${sword} Strike</span><span>${shield} Guard</span>
@@ -116,6 +120,8 @@ export function createHud(ctx,parent,actions) {
   const fifth=$('#rh-fifth')
   fifth.onclick=actions.fifth
   const buttons = [...ready.querySelectorAll('button')]
+  const mods=ui.querySelectorAll('[data-mod]')
+  for(const button of mods)button.onclick=()=>actions.localMod(button.dataset.mod)
   const fields = ui.querySelectorAll('.rh-stats b,.rh-vitals b')
   const bars = ui.querySelectorAll('.rh-vitals i,.rh-foot i')
   const foot = $('.rh-foot span'), stamp = $('.rh-foot small'), count = $('.rh-count')
@@ -153,14 +159,16 @@ export function createHud(ctx,parent,actions) {
     $('.rh-song span').textContent = chart.title
     $('#rh-learn').hidden=boss || ray || chart.keys!==4 || !!chart.local || !ctx.modules['haven/tutor.js']
     $('#rh-equip').hidden=!!chart.local
-    $('.rh-weapon').hidden=$('.rh-loadout').hidden=!!chart.local
+    $('.rh-weapon').hidden=!!chart.local
+    $('.rh-remix').hidden=!chart.local
+    for(const button of mods)button.setAttribute('aria-pressed',String(!!chart.modifiers?.[button.dataset.mod]))
     fifth.hidden=!entry?.fifth||!!chart.local
     fifth.setAttribute('aria-pressed',String(chart.keys===5))
     rank()
     for (const button of ui.querySelectorAll('[data-weapon]')) {
       const weapon=button.dataset.weapon
       const label=weapon==='longsword'?'Melody and holds':weapon==='hammer'?'Heavy chords':'Rapid alternation'
-      button.title=label+' · '+entry.heads[weapon]+' notes'
+      button.title=chart.local?'Change the weapon animation and keep the mapped notes.':label+' · '+entry.heads[weapon]+' notes'
       button.setAttribute('aria-pressed', String(chart.weapon===button.dataset.weapon))
       button.onclick=()=>actions.weapon(button.dataset.weapon)
     }
@@ -175,6 +183,9 @@ export function createHud(ctx,parent,actions) {
       chart.notes.length+' notes'].map(s=>s.replaceAll(' ','\u00a0')).join('  ·  ')
     $('.rh-how').textContent=chart.seed!=null?'Variable chart · Unranked, no personal best saved.':
       'Tap either color on the line. Release holds at the tip.'
+    if(chart.local) $('.rh-how').textContent=chart.modifiers?.guards?
+      'Guard every fourth measure. The original hit times stay fixed.':
+      chart.modifiers?.mirror?'Lanes are reversed. The original hit times stay fixed.':'Original beatmap. Change weapons without moving notes.'
     if(!fifth.hidden&&chart.keys===5){
       const center=padKeys?.[2]??legend(settings.bindings[5][2])
       $('.rh-how').textContent='Ring the center bell with '+center+'. '+(chart.seed!=null?'Variable chart · Unranked.':'Your partner can stay on four keys.')

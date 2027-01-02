@@ -145,7 +145,7 @@ function timingPoint(row) {
   const inherited = f[6] == null ? beatLength < 0 : f[6].trim() === '0'
   if (inherited) {
     check(beatLength < 0,error)
-    return {time,inherited,velocity:Math.max(.1,Math.min(10,-100/beatLength))}
+    return {time,inherited,velocity:Math.max(.01,Math.min(10,-100/beatLength))}
   }
   const meter = f[2] == null ? 4 : numeric(f[2],error)
   check(beatLength > 0 && beatLength <= maxTime && Number.isSafeInteger(meter) && meter > 0,error)
@@ -365,6 +365,32 @@ export async function loadLibrary(files, {onWarning} = {}) {
   await collect(loose)
   if (!results.length) throw firstError ?? new Error('Select a 4–7K osu!mania .osz or an .osu chart with its audio.')
   return results.sort((a,b)=>a.chart.keys-b.chart.keys || a.chart.notes.length-b.chart.notes.length)
+}
+
+// Local changes are a view of the full score. Apply them before slicing a
+// practice section so that a bar never changes roles on a loop or retry.
+// Each fourth measure is the opponent's answer. A tempo change is a new
+// measure boundary. Keep counting measures across the change.
+export function practicePart(chart,{weapon='longsword',mirror=false,guards=false}={}) {
+  check(chart.local && ['longsword','hammer','daggers'].includes(weapon),'Choose a local chart and weapon.')
+  const result={...chart,weapon,modifiers:{mirror:!!mirror,guards:!!guards}}
+  if(!mirror&&!guards)return result
+  const {keys,tempoMap}=chart
+  let point=0,origin=0,bar=2000,count=0
+  result.notes=chart.notes.map(n=>{
+    while(point<tempoMap.length && tempoMap[point].time<=n.time) {
+      const p=tempoMap[point]
+      if(point>0) count+=Math.ceil(Math.max(0,p.time-origin-.5)/bar)
+      origin=p.time
+      bar=p.beatLength*p.meter
+      point++
+    }
+    const measure=count+Math.floor((n.time-origin+.5)/bar)
+    return {...n,lane:mirror?keys-1-n.lane:n.lane,defense:!!guards&&measure%4===3}
+  })
+  // Keep tied heads in the same deterministic order as a fresh import.
+  if(mirror)result.notes.sort((a,b)=>a.time-b.time || a.lane-b.lane)
+  return result
 }
 
 // Only these two readers survive browsing. Drop the parsed chart, source

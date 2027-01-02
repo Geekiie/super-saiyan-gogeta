@@ -30,6 +30,12 @@
 .rh-loadout button{font:600 1em/1.2 Barlow,sans-serif;color:#c9d4e0;padding:.8em .24em;gap:.4em;position:relative;flex:1 1 auto}
 .rh-loadout button svg{width:1.4em;height:1.4em}
 .rh-loadout button[aria-pressed=true]{color:#ffe1a5;background:linear-gradient(0deg,#d8a45142,transparent)}
+.rh-remix{display:flex;border-bottom:1px solid #ead6ae38;background:#060e1e75}
+.rh-remix button{flex:1;font:600 .98em/1.2 Barlow,sans-serif;padding:.72em .1em;gap:.5em;color:#c9d4e0;border-bottom:2px solid transparent}
+.rh-remix button svg{width:1.15em;height:1.15em}
+.rh-remix button:hover{transform:none;background-color:#fff2cb14}
+.rh-remix button[aria-pressed=true]{color:#a7e9ff;border-bottom-color:currentColor;background:#326a9140}
+.rh-remix [data-mod=guards][aria-pressed=true]{color:#ffb0a1;background:#963b3538}
 .rh-loadout button:hover,.rh-options button:hover{transform:none;background-color:#fff2cb14;color:#fff}
 .rh-loadout #rh-fifth{border-left:1px solid #ead6ae52;font:700 .92em Barlow,sans-serif;white-space:nowrap}
 .rh-loadout #rh-fifth:disabled{opacity:.82;color:#c0c7d4;cursor:help}

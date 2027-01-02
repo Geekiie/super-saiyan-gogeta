@@ -23,6 +23,7 @@ export function createHaven(ctx) {
     owner:null, frozen:false, selecting:false, weapon:'longsword'
   }
   const s=session, {pressed,holds}=s
+  const localPart=s.localPart??={weapon:'longsword',mirror:false,guards:false}
   let audio=s.audio
   const active=()=>s.phase==='intro'||s.phase==='playing'
   const entry=()=>s.tracks[s.index]
@@ -72,7 +73,17 @@ export function createHaven(ctx) {
       const chart=mod('tutor').lesson(entry().chart)
       prepare({chart,practice:true,lesson:true,end:chart.duration})
     },
-    weapon:id=>{ if (!s.selecting && !ensemble.waiting) {s.weapon=id;select(s.index)} },
+    weapon:id=>{
+      if(s.selecting||ensemble.waiting)return
+      if(entry().chart.local)localPart.weapon=id
+      else s.weapon=id
+      select(s.index)
+    },
+    localMod:name=>{
+      if(s.selecting||ensemble.waiting||!entry().chart.local)return
+      localPart[name]=!localPart[name]
+      select(s.index)
+    },
     unlocked:()=>claims?.hunter?.rank==='F',
     fifth:()=>{
       if(!s.selecting&&!ensemble.waiting&&claims.hunter?.rank==='F'){
@@ -80,7 +91,7 @@ export function createHaven(ctx) {
         select(s.index)
       }
     },
-    duet:()=>prepare({chart:entry().chart,practice:true,duet:true}),
+    duet:()=>prepare({chart:s.selected,practice:true,duet:true}),
     decline:()=>{ensemble.decline();hud.status('')},
     settings:()=>tuning.open(s.selected.keys),
     best:()=>s.best && prepare({chart:s.selected,replay:s.best.replay})
@@ -251,7 +262,7 @@ export function createHaven(ctx) {
     return mod('bellhartFive').arrangeFive(chart)
   }
   function arrangement(chart,weapon=s.weapon) {
-    if (chart.local) return chart
+    if (chart.local) return mod('library').practicePart(chart,localPart)
     const part=!weapon||weapon==='longsword'?chart:
       mod('quantum').arrange(chart,{weapon,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
     return withBell(part)
@@ -389,7 +400,11 @@ export function createHaven(ctx) {
       }
       if (plan.duet && paired()) {
         phase('ready')
-        if (!ensemble.ready(plan.chart,plan.arts,plan.relic)) throw Error('Could not request a duet. Try again.')
+        // A private duet matches the source files. Each player may mirror
+        // lanes or add guards independently on the shared song clock.
+        const original=plan.chart.local?entry().chart:plan.chart
+        if (original.id!==plan.chart.id || !ensemble.ready(original,plan.arts,plan.relic))
+          throw Error('Could not request a duet. Try again.')
       } else {
         ensemble.decline()
         plan.duet=false
