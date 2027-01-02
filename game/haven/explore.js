@@ -253,6 +253,8 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
   }
   function receive(msg) {
     if(msg.online===false)s.partnerLook=undefined
+    if(msg.online===false||msg.op==='travel')
+      s.partnerWeapon=msg.online!==false&&['longsword','hammer','daggers'].includes(msg.weapon)?msg.weapon:undefined
     if(msg.online===false||msg.op==='travel')s.partnerRelic=msg.online!==false&&[1,2,3].includes(msg.relic)?msg.relic:0
     if(msg.op==='travel'&&mod('appearance').validLook(msg.look))s.partnerLook=msg.look
     if (msg.op==='travel' && msg.zone===journey.zone) {
@@ -267,7 +269,7 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
     lastPacket=now
     stopped=idle
     const {x,z,yaw,speed}=player
-    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:s.weapon,look:s.look,...(relic&&{relic})})
+    state.channel.send({type:'haven',op:'travel',zone:journey.zone,x,z,yaw,speed,weapon:player.weapon,look:s.look,...(relic&&{relic})})
   }
   function nearby(npcs) {
     if (journey.zone==='dunlin' && Math.hypot(travel.player.x-43,travel.player.z-6)<3.72)
@@ -400,7 +402,9 @@ export function createExplore(ctx,root,s,ensemble,onAction,hunter) {
       down:padY+move('KeyS','ArrowDown')-move('KeyW','ArrowUp'),
       run:run||!!move('ShiftLeft','ShiftRight')}))
     const partner=travel.partner
-    player.weapon=s.weapon
+    // Keep the equipped weapon in the existing appearance packet. This lets
+    // private duet partners see each other's actual weapon during the count-in.
+    player.weapon=s.plan?.duet&&s.plan.chart.local?s.plan.chart.weapon??s.weapon:s.weapon
     if (partner) partner.weapon=otherWeapon
     folio?.visit(journey.zone,player.x,player.z)
     send(player,view.relic)

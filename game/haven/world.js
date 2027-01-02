@@ -843,7 +843,8 @@ export function createHaven(ctx) {
     const impact=active()&&!s.finalPose&&age<.42?drive*Math.sin(Math.PI*age/.42)*Math.exp(-age*4.7):0
     const view={phase:s.phase,impact,blocked:tailor.isOpen||profile.isOpen||arts.book.isOpen,weapon:(s.plan?.chart??s.selected).weapon??'longsword',
       relic:s.plan?.relic??claims.relic,partnerRelic:s.partnerRelic,
-      partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon,fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
+      partnerWeapon:ensemble.partnerWeapon??s.verdict?.partner?.weapon??(s.plan?.chart.local?s.partnerWeapon:undefined),
+      fullCombo:s.plan?.chart?.id==='dredger'&&s.plan.duet&&(s.verdict||ensemble.active)?
         !!(s.verdict?.verified&&s.verdict.personal?.fullCombo&&s.verdict.partner?.fullCombo):s.judge?.stats.fullCombo??false,
       upcoming,reconnecting:ensemble.reconnecting,peer:!!(s.plan?.duet && (ensemble.active||s.verdict?.verified)),reduceMotion,
       reduceFlashes,flashes:!reduceFlashes,reducedMotion:reduceMotion,impactStrength:shaking,shake:shaking*(settings.cameraShake??1),

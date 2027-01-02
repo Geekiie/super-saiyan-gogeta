@@ -377,7 +377,7 @@ export function createSetlist(ctx,root,session,actions) {
     track.querySelector('b').textContent=row.title
     track.querySelector('small').textContent=subtitle
     track.querySelector('.rs-notes').textContent=featured?row.stars.toFixed(2)+' ★':row.count+' notes'
-    track.querySelector('.rs-length').textContent=featured?(item?'Play':'↗'):time(row.finalImpact)
+    track.querySelector('.rs-length').textContent=featured?(item?'Play':''):time(row.finalImpact)
     track.title=[row.title,subtitle].join('  ·  ')
     if(featured){
       const link=document.createElement('a')
