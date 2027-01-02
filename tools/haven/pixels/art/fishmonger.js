@@ -29,11 +29,11 @@ const front=cel(8,[
   '..............irrri'
 ])
 const quarter=cel(8,[
-  '...........iiiiii',
-  '.........iimnnnpnii',
-  '........imnppnnmmmmi',
-  '.......imnpnnnmmnnnmi',
-  '......inpnnnmmmqqqmmi',
+  '............iiiiii',
+  '..........iimnnnpnii',
+  '.........imnppnnmmmmi',
+  '........imnpnnnmmnnnmi',
+  '.......inpnnnmmmqqqmmi',
   '......imnnnmqqqibccbi',
   '.....innwwmqibccdccbbi',
   '.....imwmwqibcddcbabbi',
@@ -51,13 +51,13 @@ const quarter=cel(8,[
   '.....ii'
 ])
 const side=cel(8,[
-  '..........iiiiii',
-  '........iimnnnpnii',
-  '.......imnppnnnnmmi',
-  '......imnpnnnmmnnmmi',
-  '.....inpnnnmmmqqqmmi',
-  '.....imnnnmqqqibccbi',
-  '....imnnwwmqibccdccbi',
+  '............iiiiii',
+  '..........iimnnnpnii',
+  '.........imnppnnnnmmi',
+  '........imnpnnnmmnnmmi',
+  '.......inpnnnmmmqqqmmi',
+  '......imnnnmqqqibccbi',
+  '.....imnnwwmqibccdccbi',
   '....inmmwmqmibcddcbbi',
   '....immmnwmibddccbtbi',
   '.....iqmwnibccbbaatbi',
@@ -73,11 +73,11 @@ const side=cel(8,[
   '....ii'
 ])
 const turn=cel(8,[
-  '...........iiiiii',
-  '.........iimnnnpnii',
-  '........imnppnnnnmmi',
-  '.......imnpnnnmmnnmmi',
-  '......inpnnnmmmnnmmbi',
+  '............iiiiii',
+  '..........iimnnnpnii',
+  '.........imnppnnnnmmi',
+  '........imnpnnnmmnnmmi',
+  '.......inpnnnmmmnnmmbi',
   '......imnnnnnmmmnnmbbi',
   '......imnmmmnnnmmnwwbi',
   '......innnnmmmmmmwmwbi',
