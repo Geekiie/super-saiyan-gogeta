@@ -1,19 +1,19 @@
 # Rhythm Haven · Music and beatmapping
 
-The campaign opens with *A Bell Beneath the Reeds*. Its handbell answers a dry drum. The same bell falls onto the paving when the player cuts the ferry chain. Keep the attack of the bell audible under the weapon sound. A clean gap before a release matters as much as an accent on a strike.
+The campaign opens with *A Bell Beneath the Reeds*. Strings carry the lead over rock drums. A piano and brass bell answer in the quiet passage. Keep the bell audible under weapon effects and leave space around the sustained releases.
 
 ## Recordings and provenance
 
 | Asset | Source | SHA-256 of local PCM master | Delivery |
 | --- | --- | --- | --- |
-| [A Bell Beneath the Reeds, version 1](../../game/haven/music/bellhart.json) | Original instrumental generated for this production with Sound. Stereo, 48 kHz, 66 seconds. | `369c597ddac12a27ef3452d71043abab220d28f70477c00cdf54ea526ec04ad9` | One full mix, Vorbis quality 5. No stems. |
+| [A Bell Beneath the Reeds, recording 2](../../game/haven/music/bellhart.json) | Original Sound performance edited to the existing charts. Stereo, 48 kHz, 66 seconds. | `9fa7a74c5af9027109def62314c2a199324381d0166c000e94d01fb5affddb86` | Vorbis quality 5. The score remains at version 1. |
 | [A Net Full of Stars, version 1](../../game/haven/music/windray.json) | Original instrumental from Sound. Stereo, 48 kHz, 79 seconds. | `7f88bd502d6043ca004540fada5661afb98d5cb01c5f26a35488d6a06f92c009` | One full mix, Vorbis quality 5 at −4.7 dB. No stems. |
 | [When the River Held Its Breath, version 1](../../game/haven/music/dredger.json) | Original Sound instrumental for the Dredger. Stereo, 48 kHz, 129 seconds. | `49fbdc462094a054f69267075c6f029bd24d3f90467a9471ab19d6efa243766c` | One full mix, Vorbis quality 5 at 0 dB. No stems. |
 | [All Hands, version 1](../../game/haven/music/oar.json) | Original Sound instrumental for Hob’s Hunter trial. Stereo, 48 kHz, 46 seconds. | `d5ad99d85dcfa59ade624ab41a8029d91e9a000052e3477278f3f005885d5eea` | One full mix, Vorbis quality 5 at −1.9 dB. Also serves the five-key rehearsal. |
 | [Ferry bell, version 1](../../game/audio/haven.json) | Original isolated Sound effect. Stereo, 48 kHz, 8 seconds. | `35b6f9001d0585e722434780ce880348bbabcbc3cda926f7f800ea7ba4c17f98` | Trim from 0.355 s to 3.655 s, gain +5 dB, final 450 ms fade. |
 | [Hob’s copper pans](../../game/audio/haven.json) | Original Sound effect, one wooden spoon strike on a copper pot, 5 s master. | `7aca6cda19e1c279575e7eab1a2c1287c00706c9039aa245105dc8a7a380cf02` | Trim 0.410–1.160 s, final 150 ms fade. Four playback rates from left to right, 0.73, 0.87, 1.095 and 1.30. A softer ring marks successful releases. |
 | [The sounding vault](../../game/audio/haven.json) | Original isolated brass bell from Sound, 5 s master. | `d220937b313fd20af01b48a30a8b518695733763f8e48ca5c23f0399c6b3abdd` | Trim 0.249–1.749 s with a 350 ms fade. Play at 0.8, 1, 1.2 or 1.6 times the recorded rate. |
-| [Paper Boats at Dunlin](../../game/audio/dunlin.json) | Original Sound chamber theme, 91 s master | `91364edf072c71e66966c2d3d658bd0df8d7afe11c33f305673189415b20cc88` | 87 s exploration loop. Lower gain indoors and through dialogue. |
+| [The Lantern Tide](../../game/audio/dunlin.json) | Original Sound composition, 88 s stereo master | `5449c2067e008533ae12f34b4960b6884009f61bf3207dfab652e78c130449bc` | 72.27 s exploration loop. Blend the first 5.44 s over 72.27–77.71 s with a quarter-sine fade out and a half-sine fade in. Vorbis quality 5, −3 dB. |
 | [The Kilns at Wick End](../../game/audio/alder.json) | Original Sound chamber theme, 97 s master | `ae09dbe12e44741ef31217cf2728d63afd8aa92f4143f7b0b4a854591fc947dd` | 94 s exploration loop with a 3 s equal-power seam. The bell puzzle plays the ferry bell at 0.68×, 1× and 1.4×. |
 | [A Sail for the Thimble](../../game/audio/latch.json) | Original Sound chamber theme, 103 s stereo master | `064061c9d69445d9fcbf4c3c3e1666bcc2bb250bd76f1c41bff8a939eb36cd74` | 100 s loop. Trim to 102.8 s, overlap the first and last 2.8 s with a quarter-sine crossfade, gain −2 dB. The sounding post lowers the music for three copper knocks at 0, 220 and 920 ms. |
 | [The Weight of a Cup](../../game/audio/dry.json) | Original Sound chamber theme for the Dry Bell. Stereo, 48 kHz, 99 seconds. | `f9c3e4096a3a68e1fde7716d640f8a1b1db299a001d133f6d6207374fcac49ab` | 95 s exploration loop. Overlap the ends by four seconds with a quarter-sine crossfade, gain +9 dB, Vorbis quality 4. |
@@ -21,7 +21,7 @@ The campaign opens with *A Bell Beneath the Reeds*. Its handbell answers a dry d
 
 The source masters and matching continuation files are held locally in the ignored production directory `output/haven-source`. Check the hashes before editing. External collaborators have only the packaged mixes. Archive the masters in authorized project storage before release. These are generation records. No separate exclusive rights clearance has been obtained.
 
-[Source prompts](music/source-prompts.json) describe intentions. Measure the delivered performance directly. In the Bellhart score the last orchestral chord occurs around second 55, considerably earlier than requested in the prompt. The quiet tail permits a finishing stroke and a transition into results.
+[Source prompts](music/source-prompts.json) preserve both takes. The [Bellhart edit](../../tools/haven/reed_mix.py) uses the new 66 s performance (source SHA-256 `2eaef304ee8529efd7fbfbdf3fd67f709cca51c9c5bf042e66cd9d9c542e5232`) and the sounding vault bell. It matches attacks across the three weapon charts, splices in the decays and leaves the judgement times intact. Listen for the string lead at 8 s, piano at 24 s, staccato return at 32 s, full band at 40 s and piano reprise at 57 s. Integrated loudness is about −17.4 LUFS for this mix and −18.3 LUFS for the town loop.
 
 ### The Bellhart · A voice for the thumb
 
@@ -77,7 +77,7 @@ The [importer](../../game/haven/library.js) accepts ordinary unencrypted stored 
 
 ## Authoring
 
-1. Keep the PCM timeline intact. Measure a 500 ms pulse from the 12 ms grid origin for the Bellhart. Run `python tools/haven/analyze_audio.py master.wav --pulse 500 --origin 12` with NumPy and SciPy, then review each proposed transient by ear. Re-encoding this recording produced zero sample lag in 59 one-second analysis windows.
+1. Keep the PCM timeline intact. Measure a 500 ms pulse from the 12 ms grid origin for the Bellhart. Run `python tools/haven/analyze_audio.py master.wav --pulse 500 --origin 12` with NumPy and SciPy, then review each proposed transient by ear. Run `python tools/haven/reed_mix.py` to reproduce the second recording and audit the decoded transients for all three weapon parts.
 2. Use `npm run haven:editor`. Open [the local workbench](http://127.0.0.1:5219/). Search for a song, jump between phrases and loop a passage. See [editor workflow](../../tools/haven/editor/README.md) for JSON interchange. Save edits to disk before closing the browser.
 3. Identify melody, drum, sustain and reply phrases. Map one audible layer before adding simultaneous inputs. Study the [mania mapping guide](https://osu.ppy.sh/wiki/en/Guides/osu%21mania_mapping_guide) for pattern vocabulary. The opening [Prelude](../../game/haven/bellhart.js) contains ten phrases. Its final two notes share the 55,034 ms accent.
 4. Encode alternatives as whole phrases. [Quantum Notes](../../game/haven/quantum.js) selects an arrangement before play, retaining the generator version and seed. Validate finger strain, chord overlap and the opening note after each rest. The hammer foregrounds the drum. Daggers pick out treble movement. Arrangement counts never increase the song count.

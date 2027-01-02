@@ -1,9 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {home,mark,frameCamera,sites,separateCast} from '../game/haven/fieldCamera.js'
+import {home,mark,frameCamera,sites,separateCast,scrollZoom,followZoom,focusKeeper} from '../game/haven/fieldCamera.js'
 import {createLatchTerrain} from '../game/haven/latchSurvey.js'
 import {createDunlinTerrain} from '../game/haven/dunlin.js'
+
+test('Wheel steps, trackpad motion and line scrolling agree and the follow rate is independent of refresh',()=>{
+  const one=scrollZoom(1,{deltaY:-100})
+  assert.ok(one>1)
+  assert.equal(one,scrollZoom(1,{deltaY:-3,deltaMode:1}))
+  let small=1
+  for(let i=0;i<10;i++)small=scrollZoom(small,{deltaY:-10})
+  assert.ok(Math.abs(one-small)<1e-9)
+  assert.ok(Math.abs(scrollZoom(one,{deltaY:100})-1)<1e-9)
+  assert.equal(scrollZoom(1,{deltaY:NaN}),1)
+  for(const [fight,lo,hi] of [[false,.72,2.5],[true,.8,1.06]]) {
+    assert.equal(scrollZoom(hi,{deltaY:-120},fight),hi)
+    assert.equal(scrollZoom(lo,{deltaY:120},fight),lo)
+  }
+  for(const fps of [30,60,120]){
+    let z=1
+    for(let i=0;i<fps/10;i++)z=followZoom(z,2,1/fps,false)
+    assert.ok(Math.abs(z-(2-Math.exp(-1.8)))<1e-9)
+    assert.equal(followZoom(z,1,0,true),1)
+  }
+})
+
+test('The close view preserves the keeper anchor at the edges of the tavern',()=>{
+  for(const x of [-6,0,6])for(const z of [-4,0,4]){
+    const camera=new PerspectiveCamera(38,1.6,.25,170)
+    camera.position.set(x*.3,11.35,15.62+z*.266)
+    camera.rotation.set(-.573,0,0)
+    const project=()=>{
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return new Vector3(x,.89,z).project(camera)
+    }
+    const start=project()
+    focusKeeper(camera,2.5,x,0,z)
+    assert.ok(project().distanceTo(start)<1e-8)
+    assert.equal(camera.zoom,2.5)
+  }
+})
+
+test('A strike follows the blade without shifting the lanes, and camera controls can suppress it',()=>{
+  const view={phase:'playing',battleZoom:1.06}
+  const baseline=pose(1.6,view)
+  for(const impact of [-.46,.46]){
+    const frame=pose(1.6,{...view,impact})
+    assert.equal(frame.camera.projectionMatrix.elements[8],baseline.camera.projectionMatrix.elements[8])
+    assert.equal(Math.sign(frame.camera.zoom-baseline.camera.zoom),Math.sign(impact))
+    for(const reduced of [{cameraMotion:0},{reduceMotion:true}]){
+      const still=pose(1.6,{...view,...reduced,impact})
+      assert.deepEqual(still.camera.matrixWorld.elements,baseline.camera.matrixWorld.elements)
+      assert.deepEqual(still.camera.projectionMatrix.elements,baseline.camera.projectionMatrix.elements)
+    }
+  }
+})
 
 // Follow Dunlin's update order. In particular a lens shift made before
 // updateProjectionMatrix would silently disappear on every frame.

@@ -295,7 +295,7 @@ try {
     for(const msg of travel)for(const k of Object.keys(msg))
       assert.ok(['type','op','zone','x','z','yaw','speed','weapon','look'].includes(k),'Unexpected travel field '+k)
     const themes=await page.evaluate(()=>window.themes)
-    assert.deepEqual(themes,i?[87,100,87]:[87,100,87,100,87])
+    assert.deepEqual(themes,i?[72,100,72]:[72,100,72,100,72])
     Object.assign(evidence[i],{name,themes,packets:travel.length,viewport:page.viewportSize()})
   }
   await restored(a)

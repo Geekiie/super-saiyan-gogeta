@@ -10,6 +10,7 @@ import { validLook } from '../../game/haven/appearance.js'
 
 const tour=process.argv.includes('--tour'), video=process.argv.includes('--video')
 const hooks=process.argv.includes('--hooks')
+const zoom=process.argv.includes('--zoom')
 const atlas='.rh-folio[open]'
 const survey=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('haven.map.1.Aster')))
 const release=process.argv.find(arg=>arg.startsWith('--public'))
@@ -51,6 +52,20 @@ const frames=(p,n)=>p.evaluate(n=>new Promise(resolve=>{
   function tick() { if (--n>0) requestAnimationFrame(tick); else resolve() }
   requestAnimationFrame(tick)
 }),n)
+async function lensCheck(p,name,scroll,receive=true){
+  // Observe real wheel consumption. Store full frame captures so an
+  // off-axis room or the performance lens can be inspected independently.
+  const view=p.viewportSize()
+  await p.mouse.move(view.width*.59,view.height*.45)
+  await p.evaluate(()=>{window.wheelCheck=[];window.addEventListener('wheel',e=>{
+    queueMicrotask(()=>window.wheelCheck.push(e.defaultPrevented))
+  },{once:true})})
+  await p.mouse.wheel(0,scroll)
+  await p.waitForFunction(()=>window.wheelCheck.length)
+  assert.equal(await p.evaluate(()=>window.wheelCheck[0]),receive,name)
+  await p.waitForTimeout(530)
+  await shot(p,'zoom-'+name)
+}
 
 async function open(code) {
   const viewport=code?{width:1056,height:660}:{width:1440,height:900}
@@ -238,6 +253,10 @@ async function visitMill(p,q) {
   await visible(p,'.rh-play')
   await p.waitForFunction(()=>document.querySelector('.rh-foot span').textContent.includes('first toll'))
   await shot(p,'practice')
+  if(zoom){
+    await lensCheck(p,'duel-wide',460)
+    await lensCheck(p,'duel-close',-460)
+  }
   await p.click('#rh-stop')
 }
 
@@ -306,10 +325,16 @@ try {
   await done(x=>zone(x,'dunlin'))
   await done(x=>peer(x,true))
   await shot(p,'dunlin')
+  if(zoom){
+    await lensCheck(p,'wide',400)
+    await lensCheck(p,'closer',-400)
+    await lensCheck(p,'close',-400)
+  }
   const initial=await survey(p)
   assert.ok(initial.dunlin && !initial.alder)
   await p.keyboard.press('m')
   await panel(p,atlas)
+  if(zoom)await lensCheck(p,'map',120,false)
   await stayStill(p)
   assert.equal(await p.locator('.rf-sheets button').count(),1)
   await shot(p,'first-map')
@@ -357,6 +382,10 @@ try {
   await interact(p,'tavern')
   await zone(p,'tavern')
   await Promise.all([peer(p,false),peer(q,false)])
+  if(zoom){
+    await lensCheck(p,'room',-200)
+    await lensCheck(p,'room-wide',400)
+  }
   await checkJournal(p,/Reedwake/,true)
   await p.click('#rh-map')
   await panel(p,atlas)

@@ -299,9 +299,9 @@ async function verifyRoom({p,sockets,travel,data},code){
   for(const m of travel)for(const k of Object.keys(m))
     assert.ok(['type','op','zone','x','z','yaw','speed','weapon','look'].includes(k),'Unexpected travel field '+k)
   data.packets=travel.length
-  await p.waitForFunction(()=>window.themes.at(-1)===87)
+  await p.waitForFunction(()=>window.themes.at(-1)===72)
   data.themes=await p.evaluate(()=>window.themes)
-  assert.deepEqual(data.themes,[87,95,87],'Expected Dunlin, Dry Bell, Dunlin')
+  assert.deepEqual(data.themes,[72,95,72],'Expected Dunlin, Dry Bell, Dunlin')
 }
 async function restored(seat){
   const {p,i}=seat

@@ -254,6 +254,12 @@
   "bellhart": {
     "seconds": 66,
     "caption": {
+      "description": "Original instrumental battle music for a high-level fantasy rhythm game, tightly locked to 120 BPM, straight 4/4, no tempo drift. First downbeat at 0.00, 2 seconds per bar. Double time energy, gorgeous virtuoso melodic speed with fierce modern rock drums playing bright eighths, orchestral strings in rhythmic unison, lucid lead violin, arpeggiating grand piano, strong electric bass and sparkling resonant handbell accents. Modern hi-fi stereo production, memorable sharp melodic phrases, heroic and bittersweet, fast, bold, exciting anime action. No vocals or ambience. Start immediately on an emphatic drum and chiming bell groove, 4 bars with attacks on every beat. At 8s the soaring violin launches the main theme, 16s a different answer with stomping drums. At 24s a brief suspended piano motif. 32s heavy staccato strings and rock drums race back, 40s towering orchestral chorus, hook returns in triumph at 48s. At 56s a huge unison final chord, 4s sustain then a very delicate piano & bell epilogue, close out at 65s."
+    }
+  },
+  "bellhart_v1": {
+    "seconds": 66,
+    "caption": {
       "description": "Original instrumental orchestral fantasy battle cue “A Bell Beneath the Reeds” for a duel with an elusive stag on a ruined tidal causeway at sunset. Entire piece in 4/4 at a strict, unwavering 120 BPM. An immediately audible regular pulse, physical hits on the beats, strong downbeats, spacious detailed studio sound. Two bars of dry low frame drum, pizzicato cello and bronze handbell establish the meter. An agile solo fiddle plays a memorable rising and answering modal folk melody in D minor over dancing short strings and crisp drum accents. At sixteen seconds the oboe and horns answer the fiddle, with displaced stomps and sharply accented rests. Build through a bright lyrical B-flat phrase with rippling harp and rising strings at 32 seconds. Triumphant full string ensemble reprises the opening fiddle theme over martial drums and brass from 48 seconds, driving into a decisive ringing orchestral final chord at 64 seconds with two seconds of natural room decay. Clear defined beats throughout, a complete tune with drama and air. No voices, no ambient sound effects, no vocals.",
       "genres": [
         "orchestral",
@@ -276,6 +282,12 @@
     }
   },
   "dunlin": {
+    "seconds": 88,
+    "caption": {
+      "description": "Compose an original instrumental fantasy adventure JRPG town theme, a wistful bustling hillside port at golden hour. Beautiful fresh instantly singable melody from the very first bar, elegant rhythmic sparkle, a buoyant swaying 6/8 meter dotted quarter 88 BPM in luminous D major. Intimate acoustic grand piano broken chords and plucked double bass, nimble nylon string guitar and warm brushed hand percussion, a clear lyrical Irish whistle answers in the foreground, sweeping live chamber strings and countermelodies crest with a surprising minor-key modulation in the second half. A warm and nostalgic emotional lift then a graceful piano return to the opening harmony for a seamless loop. High detail real instrument timbres, clean bright stereo studio mix, minimal reverb. No voices, no sound effects, no long intro."
+    }
+  },
+  "dunlin_v1": {
     "seconds": 91,
     "caption": {
       "description": "Original instrumental orchestral folk theme for a warm medieval trading port built along a tidal canal, afternoon in the little town of Dunlin. A quiet rippling harp and pizzicato double bass suggest the stroke of oars. Distinct intimate lyrical melody on wooden flute, a leisurely 6/8 dance at 80 dotted quarter beats per minute, answered by a mellow viola and two small brass bells from the other bank. Middle section has lilting strings with hand percussion, carefree but slightly bittersweet. A tiny hush, then the same opening theme with low cello harmony. Toward the end a cadence on the opening harmony with the same sparse texture as the start. A seamless long loop suitable for exploring the market streets. Light, airy, close, exquisite acoustic instruments, delicate phrasing. No vocals or effects. No borrowed melodies.",

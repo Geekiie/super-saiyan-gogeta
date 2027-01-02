@@ -14,7 +14,7 @@ The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its
 | Across the water | 8.024 | Follow a seven-note rising and falling fiddle line. |
 | Antlers lowered | 12.020 | Guard against the reflected melody. |
 | Second crossing | 15.959 | Retake the melodic line, then play the extra bells. |
-| Brass on the wind | 24.021 | Hold each bowed tone and release on the accent. No other lane interrupts a sustain. |
+| Brass on the wind | 24.021 | Follow the piano and release on the answering bell. No other lane interrupts a sustain. |
 | The hart returns | 32.009 | Apply the same release skill to defensive holds. |
 | Whitewater | 35.999 | Play the first two-hand chord and a short alternating pickup. |
 | A bell beneath the reeds | 40.003 | Hear groups of three, three and two eighth notes under the returning ensemble. |
@@ -23,7 +23,7 @@ The [authored Prelude](../../game/haven/bellhart.js) is the first encounter. Its
 
 ## Initiative and consequences
 
-[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. Following the player's layout adjustment, the default field is 28.35% of screen width with a 11.7375% gap at the left, smaller gems and 2.22 s of lookahead. The camera eases down over 980 ms. The arms and hooves settle at 830 ms and the field appears at 850 ms. The keeper and the Bellhart anticipate movements on the right.
+[Timing](../../game/haven/timing.js) resolves the musical exchange. [Highway](../../game/haven/highway.js) draws the next action, a second symbol when a change is visible, and the combo. Following the player's layout adjustment, the default field is 28.35% of screen width with a 11.7375% gap at the left, smaller gems and 1.16 s of lookahead. The camera eases down over 980 ms. The arms and hooves settle at 830 ms and the field appears at 850 ms. The keeper and the Bellhart anticipate movements on the right.
 
 | Action | Success | Miss |
 | --- | --- | --- |
@@ -141,3 +141,9 @@ Remaining design work includes distinct failure choreography, weapon mastery, fu
 ## Practice after a fight
 
 [Pattern practice](DEVELOPMENT_LOG.md#pattern-practice) identifies center notes, independent holds and taps, releases, repeated strikes, chords, guard transitions, staircases and short runs. For each candidate passage the coach weighs a miss at ten, Good at four and Great at one. At least two points of loss on the relevant pattern are required. The result suggests the highest-loss pattern, otherwise the usual phrase option remains available where applicable. A drill uses the same weapon, seed and passage. Imported songs retain private practice without automatic recommendations. No practice session awards rank, loot or a standard record.
+
+## Movement and framing
+
+The keeper steps through strikes and recovers into the next cut. Defense alternates between a parry, a leap and a low dodge. The Bellhart lowers its head to charge, the Windray dives and the Dredger coils before striking. Follow the point of contact with the blade and the push from the planted foot with dust. The camera responds to the direction of impact while the note field stays still. Reduced motion or zero camera motion suppresses the impact movement.
+
+Wheel zoom remembers separate exploration and combat settings during a visit. Combat has a tighter range to keep opponents clear of the field. Maps and menus retain their own scrolling.

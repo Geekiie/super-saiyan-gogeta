@@ -29,7 +29,7 @@ For a target at 2,000 ms, a press at transport position 2,048 ms with audio dela
 
 The [tap test](../../game/haven/settings.js) plays four warmup clicks and twelve measured clicks at 600 ms intervals. Tap Space or a pad button once per click. The suggestion **replaces** the existing input delay when applied. It measures after audio correction and ignores duplicate taps on a beat. It filters deviations from the median using three times the median absolute deviation, clamped to 15–60 ms. It needs six stable samples covering at least 67% of submitted beats, a median absolute deviation at most 32 ms and an offset within ±250 ms. Repeat after changing speakers or headsets. The visual test uses a separate moving marker.
 
-Highway approach time is 350–3,500 ms, default 2,220. Reducing it increases visual speed while every target stays on its original audio timestamp. Settings include hit line, note size, lane width, horizontal position, gem/bar/circle shapes, strike and guard colors, a blue/amber alternative, reduced motion and reduced flashes.
+Highway approach time is 350–3,500 ms, default 1,160. Reducing it increases visual speed while every target stays on its original audio timestamp. Settings include hit line, note size, lane width, horizontal position, gem/bar/circle shapes, strike and guard colors, a blue/amber alternative, reduced motion and reduced flashes.
 
 ## Clock and input contract
 
@@ -37,7 +37,7 @@ The transport schedules a decoded buffer in Web Audio. It maps performance time 
 
 On a solo pause during an active sustain, freeze the clock and preserve the judged head. Request the held lane again before resuming. A duet stays live while a menu is open. Hot replacement retains the running chart, transport and judge. New timing rules take effect on the next run.
 
-The current field is 28.35% of the viewport wide and starts at 11.7375% from the left. At an 80% hit line, the default 2.22 s approach shows about 39% more future time. The note height multiplier is 0.8. Neither playback rate nor timing windows change. The first load of layout version 4 migrates previous stock values, keeping other slider positions, custom bindings and calibration. Tested via [settings](../../server/haven-settings.test.js) and the [live play harness](../../tools/haven/play.js).
+The current field is 28.35% of the viewport wide and starts at 11.7375% from the left. At an 80% hit line, the default 1.16 s approach puts the same two notes about 91% farther apart than the previous 2.22 s setting. The note height multiplier is 0.8. Neither playback rate nor timing windows change. The first load of layout version 5 migrates the old 2,220 ms setting once for layouts 2–4. Players can select it again. Other approach values, custom bindings and calibration carry over. Tested via [settings](../../server/haven-settings.test.js) and the [live play harness](../../tools/haven/play.js).
 
 All chart, live and replay APIs use milliseconds. The judge rounds to integer microseconds internally. A positive delta is late. A negative delta is early. The first inclusive threshold that contains the absolute error determines the grade.
 

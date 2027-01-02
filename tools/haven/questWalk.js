@@ -217,7 +217,7 @@ try {
   await walk('z',12.7)
   await walk('x',-11.8)
   const alder=await score()
-  assert.ok(Math.abs(dunlin-87)<.01 && Math.abs(alder-94)<.01)
+  assert.ok(Math.abs(dunlin-72.27)<.01 && Math.abs(alder-94)<.01)
   await visit('eda','sieve')
   await walk('z',11.25)
   await walk('x',-19.6)

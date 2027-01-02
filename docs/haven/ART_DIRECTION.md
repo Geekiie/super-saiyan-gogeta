@@ -123,3 +123,9 @@ The revised traveling keeper has a 33-pixel hip height, a 17-pixel spine and a 5
 Open the Outfitter with **V**. Use **F** for the combat guard and **Z** to inspect the face. A controller uses R3 and L3 respectively. Turn with the shoulder buttons. X or Square cycles weapons in combat view without changing equipment. The two views use the same palette and head stamp as the street and battle. Check all three weapons against the window frame. No point, pommel, ribbon or boot should clip.
 
 On Umber and Ebony the lower Chestnut iris used to coincide with the cheek highlight. Keep the darker two-pixel ramp and the warm off-white on those pairings. Compare the [palette and pose tests](../../server/haven-guard.test.js) with the [two-player browser check](../../tools/haven/lookWalk.js). The [review log](DEVELOPMENT_LOG.md#guard-preview) records the visual review. Verify the count-in clears both combatants with `node tools/haven/framing.js --notice`.
+
+## Silhouettes in motion
+
+Keep the starting outfit readable from street distance. A teal tunic, scarf, belt, sheath and boots carry the silhouette. Let the supporting leg take the weight, bend the other knee and roll the foot through the step. Lead the arm swing from the shoulder and let the elbow follow. Keep residents balanced over their feet when they lean into a task. Fit hats to each turn of the head and check the brim against the brow in all eight directions.
+
+The midnight-blue rhythm field borrows its brass edges from the causeway. Reserve the brightest highlights for the strike or guard symbol, the hold and the contact line. Keep the view of the combatants open between the nameplates and the phrase cue.

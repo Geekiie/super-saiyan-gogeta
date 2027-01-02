@@ -121,7 +121,7 @@ async function visit(page,portable) {
   const code=await page.locator('#copy strong').textContent()
   check()
   await page.click('#haven-world')
-  await heard(-87)
+  await heard(-72)
   check(dunlin)
   await kilnRoad(page)
   await heard(-94)
@@ -132,7 +132,7 @@ async function visit(page,portable) {
   await page.keyboard.up('s')
   await page.keyboard.press('e')
   await page.waitForSelector('.rh-town[data-zone="dunlin"]')
-  await heard(-87,2)
+  await heard(-72,2)
   await page.click('#rh-return')
   await page.waitForSelector('#rh-start')
   check(dunlin,alder,alder)
@@ -142,14 +142,14 @@ async function visit(page,portable) {
       await page.locator('.rh-status').filter({hasText:message}).waitFor()
       await page.waitForSelector('#rh-start:enabled')
       assert.ok(await page.locator('.rh-route').isHidden())
-      assert.deepEqual(await page.evaluate(()=>window.score),[-87,-94,-87])
+      assert.deepEqual(await page.evaluate(()=>window.score),[-72,-94,-72])
     }
     check(dunlin,alder,alder,hart,hart)
   }
   await page.click('#rh-start')
   await heard(66)
   await page.click('#rh-stop')
-  await heard(-87,3)
+  await heard(-72,3)
   check(dunlin,alder,alder,hart,hart,hart)
   if(!portable) {
     const root=await page.locator('.rh-root').elementHandle()
@@ -162,7 +162,7 @@ async function visit(page,portable) {
     await root.dispose()
     assert.equal(await page.locator('#copy strong').textContent(),code)
     await page.click('#resume')
-    await heard(-87,4)
+    await heard(-72,4)
   }
   await page.click('#rh-start')
   await heard(66,2)
